@@ -24,9 +24,11 @@ install_data(
 install_data(
     'at_login.py',
     'check_theme.py',
+    'font_settings.py',
     'log_guard.py',
     'make_app_theme.py',
     'make_default_programs.py',
+    'make_font_config.py',
     'make_shell_config.py',
     'make_wayfire_config.py',
     'pick_desktop.py',

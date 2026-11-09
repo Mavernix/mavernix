@@ -159,11 +159,42 @@ search_heading = { family = "Lucida Grande", size = 12 }
 search_label = { family = "Lucida Grande", size = 13 }
 theme_installer_heading = { family = "Lucida Grande", size = 15, bold = true }
 theme_installer_text    = { family = "Lucida Grande", size = 13 }
+monospace    = { family = "Menlo", size = 11 }       # for programs: terminals, code
+document     = { family = "Helvetica", size = 12 }   # for programs: text shown as a page
 ```
 
 Sizes are in **logical pixels**, like every other length in a theme, not in points. To Linux toolkits a "point" is 1/72 inch, but to some other systems it's one screen pixel. So "13 pt" could mean two different sizes depending on who reads it. Pixels only mean one thing. (For reference, 13 pixels is what Linux toolkits call 9.75 pt at the usual 96 dots per inch.)
 
-*Not settled yet:* text rendering options (hinting, subpixel, weight adjustment) and how far each toolkit can honour them.
+`interface`, `monospace`, `document` and `window_title` also go to other programs: GTK gets them as its interface, fixed-width, document and title bar fonts, KDE's programs and Qt's KDE integration as theirs, and the foot terminal gets `monospace`. Leave one out and programs keep their own.
+
+### Kinds of font
+
+Programs and web pages often ask for a kind of font rather than a name: "a sans-serif", "a fixed-width one", "the system's". Their other names for the same kinds count too: GTK's "Sans", "mono", and "Sans Serif", which Qt asks for its interface and so gets `system_ui`. `[fonts.families]` says which families they get, best first. Families that aren't installed are skipped. The theme can carry its fonts in a `fonts/` folder.
+
+```toml
+[fonts.families]
+sans_serif = ["Helvetica", "Lucida Grande"]
+serif      = ["Times"]
+monospace  = ["Menlo", "Monaco"]
+system_ui  = ["Lucida Grande"]   # also for web pages' -apple-system and BlinkMacSystemFont
+emoji      = ["Noto Color Emoji"]
+fallback   = ["Apple Symbols", "Hiragino Kaku Gothic ProN"]   # tried after each kind's own, for characters they lack
+```
+
+A kind you leave out keeps the system's choice, and so does everything when the table is missing. While the desktop runs these come before the system's and your own fontconfig settings for the same kinds. Fonts asked for by name are found as always.
+
+### Rendering
+
+How text is drawn, for every program of the session:
+
+```toml
+[fonts.rendering]
+hinting = "none"            # "none", "slight", "medium" or "full": how far outlines are bent to the pixel grid
+antialiasing = "subpixel"   # "none", "grayscale" or "subpixel" (smoothed per colour of each pixel)
+subpixel_order = "rgb"      # for "subpixel": "rgb", "bgr", "vrgb" or "vbgr"; "rgb" if left out
+```
+
+Left out, the system's settings stay. GTK 4 draws grayscale whatever `antialiasing` says.
 
 ## Parts
 

@@ -853,6 +853,98 @@ class TestGtkSettingsFile(SessionTestCase):
                     self.assertIn("headerbar button.titlebutton.close:not(.appmenu)", css)
 
 
+class TestThemeFonts(SessionTestCase):
+    """The theme's [fonts] for programs: the session's fontconfig file, GTK's
+    and Qt's fonts and rendering, and foot's font."""
+
+    THEME = {
+        "controls": {},
+        "fonts": {
+            "interface": {"family": "Lucida Grande", "size": 13},
+            "window_title": {"family": "Lucida Grande", "size": 13},
+            "monospace": {"family": "Menlo", "size": 11},
+            "document": {"family": "Helvetica", "size": 12},
+            "families": {"sans_serif": ["Helvetica"], "monospace": ["Menlo"], "system_ui": ["Lucida Grande"],
+                         "fallback": ["Apple Symbols", "Helvetica"]},
+            "rendering": {"hinting": "none", "antialiasing": "subpixel"},
+        },
+    }
+
+    def setUp(self):
+        super().setUp()
+        sys.path[:0] = [self.folder.name, str(SESSION_SOURCE_DIR)]
+        try:
+            import make_app_theme
+            import make_font_config
+            import write_interface_settings
+        finally:
+            del sys.path[:2]
+        self.make_app_theme = make_app_theme
+        self.make_font_config = make_font_config
+        self.write_interface_settings = write_interface_settings
+
+    def test_the_themes_families_come_before_the_systems_and_its_rendering_after(self):
+        text = self.make_font_config.font_config(self.THEME, Path("/etc/fonts/fonts.conf"))
+        include = text.index("<include>/etc/fonts/fonts.conf</include>")
+        self.assertLess(text.index("<family>sans-serif</family>"), include)
+        self.assertLess(include, text.index('<edit name="hintstyle" mode="assign"><const>hintnone</const></edit>'))
+        self.assertIn('<edit name="rgba" mode="assign"><const>rgb</const></edit>', text)
+        # Each kind's own, then the fallback, each once.
+        sans = text[text.index("<family>sans-serif</family>"):]
+        sans = sans[:sans.index("</alias>")]
+        self.assertEqual(sans.count("<family>Helvetica</family>"), 1)
+        self.assertLess(sans.index("Helvetica"), sans.index("Apple Symbols"))
+        self.assertIn("<family>-apple-system</family>", text)
+        self.assertIn("<family>Sans Serif</family>", text)
+        self.assertIn("<family>sans</family>", text)
+        self.assertNotIn("<family>serif</family>", text)
+
+    def test_a_theme_without_fonts_leaves_the_systems(self):
+        text = self.make_font_config.font_config({}, Path("/etc/fonts/fonts.conf"))
+        self.assertNotIn("<alias", text)
+        self.assertNotIn("<match", text)
+        self.assertIn("<include>/etc/fonts/fonts.conf</include>", text)
+
+    def test_names_are_escaped(self):
+        theme = {"fonts": {"families": {"serif": ["Black & White"]}}}
+        text = self.make_font_config.font_config(theme, Path("/etc/fonts/fonts.conf"))
+        self.assertIn("<family>Black &amp; White</family>", text)
+
+    def test_wrong_rendering_fails(self):
+        with self.assertRaises(SystemExit):
+            self.make_font_config.font_config({"fonts": {"rendering": {"hinting": "lots"}}}, Path("/x"))
+        with self.assertRaises(SystemExit):
+            self.make_font_config.font_config({"fonts": {"families": {"serif": "Times"}}}, Path("/x"))
+
+    def test_gtk_gets_the_fonts_and_rendering(self):
+        values = self.write_interface_settings.wanted_interface_values(self.THEME)
+        self.assertEqual(values["font-name"], "Lucida Grande 9.75")
+        self.assertEqual(values["monospace-font-name"], "Menlo 8.25")
+        self.assertEqual(values["document-font-name"], "Helvetica 9")
+        self.assertEqual(values["font-hinting"], "none")
+        self.assertEqual(values["font-antialiasing"], "rgba")
+        self.assertEqual(values["font-rgba-order"], "rgb")
+        self.assertEqual(self.write_interface_settings.wanted_title_values(self.THEME),
+                         {"titlebar-font": "Lucida Grande 9.75"})
+        self.assertEqual(self.write_interface_settings.wanted_title_values({}), {})
+
+    def test_x11_gtk_programs_get_the_rendering(self):
+        self.make_app_theme.write_gtk_settings(self.THEME, self.home)
+        written = (self.home / "xdg" / "gtk-3.0" / "settings.ini").read_text().splitlines()
+        self.assertIn("gtk-xft-hintstyle=hintnone", written)
+        self.assertIn("gtk-xft-hinting=0", written)
+        self.assertIn("gtk-xft-rgba=rgb", written)
+
+    def test_kde_programs_and_foot_get_the_fonts(self):
+        lines = self.make_app_theme.kde_font_lines(self.THEME)
+        self.assertIn("font=Lucida Grande,9.75,-1,5,50,0,0,0,0,0", lines)
+        self.assertIn("fixed=Menlo,8.25,-1,5,50,0,0,0,0,0", lines)
+        self.assertLess(lines.index("[General]"), lines.index("[WM]"))
+        self.assertEqual(self.make_app_theme.kde_font_lines({}), [])
+        self.make_app_theme.write_foot_settings(self.THEME, self.home)
+        self.assertIn("font=Menlo:size=8.25\n", (self.home / "xdg" / "foot" / "foot.ini").read_text())
+
+
 class TestGameSettings(SessionTestCase):
     def setUp(self):
         super().setUp()

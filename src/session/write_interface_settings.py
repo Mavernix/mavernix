@@ -1,5 +1,5 @@
-"""Writes the theme's colour scheme, icon theme and font, and the config's
-window buttons, where GTK reads them.
+"""Writes the theme's colour scheme, icon theme, fonts and font rendering,
+and the config's window buttons, where GTK reads them.
 
     python write_interface_settings.py SHELL-SETTINGS.json [--window-buttons-only]
 
@@ -20,6 +20,8 @@ import shutil
 import subprocess
 import sys
 
+import font_settings
+
 INTERFACE_SCHEMA = "org.gnome.desktop.interface"
 WINDOW_BUTTONS_SCHEMA = "org.gnome.desktop.wm.preferences"
 SOUND_SCHEMA = "org.gnome.desktop.sound"
@@ -32,8 +34,8 @@ DARK_SCHEME = "prefer-dark"
 # dconf's service is started on demand; if it hangs, the desktop must start anyway.
 WRITE_TIME_LIMIT_SECONDS = 5
 
-# Theme sizes are pixels; GTK font sizes are points at 96 pixels per inch.
-POINTS_PER_PIXEL = 72 / 96
+# [fonts.rendering] antialiasing as GTK names it.
+GTK_ANTIALIASING = {"none": "none", "grayscale": "grayscale", "subpixel": "rgba"}
 
 
 def say(message):
@@ -75,16 +77,32 @@ def wanted_interface_values(theme):
         values["cursor-theme"] = cursors["theme"]
     if cursors.get("size"):
         values["cursor-size"] = str(cursors["size"])
-    font = theme.get("fonts", {}).get("interface")
-    if font and font.get("family") and font.get("size"):
-        points = round(font["size"] * POINTS_PER_PIXEL, 2)
-        values["font-name"] = f"{font['family']} {points:g}"
+    for role, key in (("interface", "font-name"), ("monospace", "monospace-font-name"),
+                      ("document", "document-font-name")):
+        name = font_settings.font_name(font_settings.named_font(theme, role))
+        if name:
+            values[key] = name
+    rendering = font_settings.rendering(theme)
+    if "hinting" in rendering:
+        values["font-hinting"] = rendering["hinting"]
+    if "antialiasing" in rendering:
+        values["font-antialiasing"] = GTK_ANTIALIASING[rendering["antialiasing"]]
+    if "subpixel_order" in rendering:
+        values["font-rgba-order"] = rendering["subpixel_order"]
     return values
+
+
+def wanted_title_values(theme):
+    """The title font of GTK's own title bars (header bars), as the
+    theme's window titles; { } without one."""
+    name = font_settings.font_name(font_settings.named_font(theme, "window_title"))
+    return {"titlebar-font": name} if name else {}
 
 
 # Keys a theme may leave out that must not keep the last desktop's value:
 # the session's database outlives a switch.
-RESET_WHEN_UNSET = ["cursor-theme", "cursor-size"]
+RESET_WHEN_UNSET = ["cursor-theme", "cursor-size", "font-name", "monospace-font-name", "document-font-name",
+                    "font-hinting", "font-antialiasing", "font-rgba-order"]
 
 
 def wanted_sound_values(theme):
@@ -141,6 +159,11 @@ def main():
         if not write_values(INTERFACE_SCHEMA, wanted):
             return
         reset_values(INTERFACE_SCHEMA, [key for key in RESET_WHEN_UNSET if key not in wanted])
+        titles = wanted_title_values(settings["theme"])
+        if not write_values(WINDOW_BUTTONS_SCHEMA, titles):
+            return
+        if not titles:
+            reset_values(WINDOW_BUTTONS_SCHEMA, ["titlebar-font"])
         sounds = wanted_sound_values(settings["theme"])
         if not write_values(SOUND_SCHEMA, sounds):
             return

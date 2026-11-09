@@ -142,7 +142,7 @@ export DCONF_PROFILE="$dconf_profile"
 } > "$state_dir/current"
 
 # Keep the values from before the session, for desktops that set none.
-for name in GTK_THEME QT_STYLE_OVERRIDE QT_QPA_SYSTEM_ICON_THEME XCURSOR_THEME XCURSOR_SIZE; do
+for name in GTK_THEME QT_STYLE_OVERRIDE QT_QPA_SYSTEM_ICON_THEME XCURSOR_THEME XCURSOR_SIZE FONTCONFIG_FILE; do
     if [[ -v $name ]]; then
         export "DESKTOP_BEFORE_$name=${!name}"
     fi
@@ -151,6 +151,10 @@ done
 "$session_dir/configure-desktop" all "$state_dir"
 # shellcheck source=/dev/null
 source "$state_dir/desktop.env"
+
+# The theme's fonts (make_font_config.py), which include the system's. The
+# name stays the same across switches; programs reread it when it changes.
+export FONTCONFIG_FILE="$state_dir/fonts.conf"
 
 # The session's programs find the state folder through this.
 export DESKTOP_SHELL_SETTINGS="$state_dir/shell.json"

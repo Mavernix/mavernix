@@ -12,7 +12,8 @@ gtk.css for GTK 3 and 4, plus KDE and GTK settings, written to:
     OUTPUT/share/themes/DesktopTheme/gtk-4.0/gtk.css
     OUTPUT/xdg/Kvantum/kvantum.kvconfig      (names the Kvantum theme)
     OUTPUT/xdg/gtk-3.0/settings.ini          (names the icon theme, if any)
-    OUTPUT/xdg/kdeglobals                    (the same, and the colours, for KDE's programs)
+    OUTPUT/xdg/kdeglobals                    (the same, the colours and fonts, for KDE's programs)
+    OUTPUT/xdg/foot/foot.ini                 (the theme's monospace font, for the foot terminal)
     OUTPUT/share/color-schemes/DesktopTheme.colors   (the colours as a KDE colour scheme)
     OUTPUT/share/color-schemes/BreezeLight.colors, BreezeDark.colors   (the same, for KDE's "Default")
 
@@ -31,6 +32,7 @@ import tomllib
 import xml.etree.ElementTree as ElementTree
 from pathlib import Path
 
+import font_settings
 from themes import usable_icon_theme
 from write_interface_settings import wanted_interface_values
 
@@ -975,8 +977,50 @@ def mixed(first, second):
     return "#" + "".join(f"{(one[part] + two[part]) // 2:02x}" for part in range(3))
 
 
+def qt_font(font, bold=None):
+    """Qt's text for a font (QFont::toString, Qt 5's ten fields, which Qt 6
+    reads too): family, points, pixel size (-1: by points), style hint (5:
+    any), weight (50 normal, 75 bold), then italic, underline, strike out,
+    fixed pitch and raw mode, all off."""
+    is_bold = font.get("bold", False) if bold is None else bold
+    return f"{font['family']},{font_settings.font_points(font):g},-1,5,{75 if is_bold else 50},0,0,0,0,0"
+
+
+# kdeglobals keys and the theme's font for each: what KDE's programs and
+# Qt's KDE integration use for text, fixed-width text, menus and title bars.
+KDE_FONTS = [("General", "font", "interface"), ("General", "fixed", "monospace"),
+             ("General", "menuFont", "menu"), ("General", "toolBarFont", "interface"),
+             ("General", "smallestReadableFont", "dialog_text"), ("WM", "activeFont", "window_title")]
+
+
+def kde_font_lines(theme):
+    """kdeglobals lines for the theme's fonts; [] if it names none."""
+    groups = {}
+    for group, key, role in KDE_FONTS:
+        font = font_settings.named_font(theme, role)
+        if font is not None and font.get("size"):
+            groups.setdefault(group, []).append(f"{key}={qt_font(font)}")
+    lines = []
+    for group, entries in groups.items():
+        lines += [f"[{group}]", *entries, ""]
+    return lines
+
+
+def write_foot_settings(theme, output_directory):
+    """foot's settings (read from every XDG config dir; the user's own
+    ~/.config/foot/foot.ini wins): the theme's monospace font."""
+    font = font_settings.named_font(theme, "monospace")
+    if font is None or not font.get("size"):
+        return
+    foot_directory = output_directory / "xdg" / "foot"
+    foot_directory.mkdir(parents=True, exist_ok=True)
+    (foot_directory / "foot.ini").write_text(
+        f"# Written by make_app_theme.py: the theme's monospace font.\n"
+        f"font={font['family']}:size={font_settings.font_points(font):g}\n")
+
+
 def write_kde_settings(theme, output_directory):
-    """Writes kdeglobals with the icon theme and colours.
+    """Writes kdeglobals with the icon theme, fonts and colours.
 
     KDE programs read these from kdeglobals, not from the Qt style; without
     them they draw text and symbolic icons for a light desktop.
@@ -992,6 +1036,7 @@ def write_kde_settings(theme, output_directory):
     sound_pack = theme.get("sounds", {}).get("pack")
     if sound_pack is not None:
         lines += ["[Sounds][$i]", "Enable=true", f"Theme={sound_pack}", ""]
+    lines += kde_font_lines(theme)
 
     text = controls.get("text_color")
     tool_bar = controls.get("tool_bar")
@@ -1060,6 +1105,20 @@ def write_kde_settings(theme, output_directory):
     (settings_directory / "kdeglobals").write_text("\n".join(lines))
 
 
+def gtk_rendering_lines(rendering):
+    """settings.ini's font rendering, which GTK reads on X11 (on Wayland it
+    reads dconf's, write_interface_settings.py)."""
+    lines = []
+    if "hinting" in rendering:
+        lines.append(f"gtk-xft-hinting={0 if rendering['hinting'] == 'none' else 1}")
+        lines.append(f"gtk-xft-hintstyle=hint{rendering['hinting']}")
+    if "antialiasing" in rendering:
+        lines.append(f"gtk-xft-antialias={0 if rendering['antialiasing'] == 'none' else 1}")
+        rgba = rendering["subpixel_order"] if rendering["antialiasing"] == "subpixel" else "none"
+        lines.append(f"gtk-xft-rgba={rgba}")
+    return lines
+
+
 def write_gtk_settings(theme, output_directory):
     """Writes GTK's settings.ini (read from every XDG config dir).
 
@@ -1079,6 +1138,7 @@ def write_gtk_settings(theme, output_directory):
                          ("cursor-size", "gtk-cursor-theme-size")):
         if key in interface:
             lines.append(f"{setting}={interface[key]}")
+    lines += gtk_rendering_lines(font_settings.rendering(theme))
     if theme["controls"].get("dark", False):
         # Editors and terminals pick their own colours from this.
         lines.append("gtk-application-prefer-dark-theme=true")
@@ -1146,6 +1206,7 @@ def main():
     write_gtk_themes(theme, arguments.theme, arguments.output)
     write_gtk_settings(theme, arguments.output)
     write_kde_settings(theme, arguments.output)
+    write_foot_settings(theme, arguments.output)
     toolkits = "Qt and GTK" if wrote_qt else "GTK only"
     print(f"wrote toolkit themes named {APP_THEME_NAME} into {arguments.output} ({toolkits})")
 

@@ -120,6 +120,18 @@ write_interface_settings() {
     fi
 }
 
+# The theme's fonts and rendering for every program of the session
+# (FONTCONFIG_FILE, set by start-desktop). The file must always exist: one
+# that only includes the system's keeps fonts working if writing fails.
+write_font_config() {
+    local font_config="$state_dir/fonts.conf"
+    if ! python3 "$session_dir/make_font_config.py" "$shell_settings" "$font_config"; then
+        echo "configure-desktop: could not write the theme's fonts for programs (message above); programs get the system's fonts." >&2
+        printf '<?xml version="1.0"?>\n<fontconfig>\n  <include>%s</include>\n</fontconfig>\n' \
+            "${DESKTOP_BEFORE_FONTCONFIG_FILE:-/etc/fonts/fonts.conf}" > "$font_config"
+    fi
+}
+
 write_default_programs() {
     local default_programs="$state_dir/default-programs"
     rm -rf "$default_programs"
@@ -331,6 +343,7 @@ configure_everything() {
     write_compositor_settings
     write_application_themes
     write_interface_settings
+    write_font_config
     write_default_programs
     write_program_entries
     link_theme_files
