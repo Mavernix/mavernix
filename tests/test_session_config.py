@@ -626,6 +626,35 @@ class TestSeaLionUpdates(unittest.TestCase):
         self.assertEqual(correction["now"], [self.make_theme.PANEL_EDGE])
 
 
+class TestSeaLionFonts(unittest.TestCase):
+    """The fonts an import copies are taken from the installer, and themes
+    imported before them get the same [fonts] keys from updates.toml."""
+
+    def setUp(self):
+        sys.path.insert(0, str(LOOKS_DIR.parent))
+        self.addCleanup(sys.path.remove, str(LOOKS_DIR.parent))
+        import installer_image
+        import make_theme
+        self.installer_image = installer_image
+        self.make_theme = make_theme
+
+    def test_the_required_fonts_are_taken(self):
+        taken = self.installer_image.needed_files(LOOKS_DIR / "sea-lion")["Essentials"]
+        for path in self.make_theme.REQUIRED_FONT_FILES:
+            with self.subTest(path=path):
+                self.assertIn(path, taken)
+
+    def test_older_themes_get_the_imports_fonts(self):
+        with open(LOOKS_DIR / "sea-lion" / "updates.toml", "rb") as file:
+            update = {update["revision"]: update for update in tomllib.load(file)["update"]}[14]
+        self.assertNotIn("themes", update)
+        self.assertEqual(update["settings"]["fonts.families"], self.make_theme.FONT_FAMILIES)
+        family, size = self.make_theme.MONOSPACE_FONT
+        self.assertEqual(update["settings"]["fonts"]["monospace"], {"family": family, "size": size})
+        family, size = self.make_theme.DOCUMENT_FONT
+        self.assertEqual(update["settings"]["fonts"]["document"], {"family": family, "size": size})
+
+
 class TestSeaLionMusic(unittest.TestCase):
     """Bandstand's [music] table names pictures make_music_pictures cuts from
     iTunes' resource files, which the import must take from the installer;

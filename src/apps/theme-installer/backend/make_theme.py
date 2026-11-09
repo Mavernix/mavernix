@@ -645,22 +645,54 @@ THEME_DESKTOP_PICTURES = "wallpapers"
 
 
 # --- Typeface ------------------------------------------------------------------
-# The theme carries the fonts its [fonts] table names; a user's font folder
-# links to them. Helvetica is the notification list's face.
-SYSTEM_FONT_FILE = "System/Library/Fonts/LucidaGrande.ttc"
+# The theme carries the system's fonts, unchanged: the faces its [fonts]
+# table names (Lucida Grande for the interface, Helvetica for the
+# notification list, Menlo for terminals) and the rest of what Mavericks
+# had, so programs and web pages that ask for Times, Geneva or Courier New
+# get them. A user's font folder links to them. needed-files.txt lists every
+# font the import takes, from these two folders. Not taken: Apple Color
+# Emoji, whose characters fontconfig cannot read (it lists none, and then
+# wins every match), LastResort, which claims every language and would hide
+# the faces that have its characters, and the braille faces.
+FONT_FOLDERS = ["System/Library/Fonts", "Library/Fonts"]
+REQUIRED_FONT_FILES = ["System/Library/Fonts/LucidaGrande.ttc", "System/Library/Fonts/Helvetica.dfont",
+                       "System/Library/Fonts/Menlo.ttc"]
 THEME_FONTS = "fonts"
-HELVETICA_FILE = "System/Library/Fonts/Helvetica.dfont"
+
+# Terminal's and TextEdit's faces in OS X 10.9: Menlo Regular 11 for fixed
+# width text and plain text, Helvetica 12 for documents. A size in points
+# there is a size in pixels here (OS X draws 72 points to the inch).
+MONOSPACE_FONT = ("Menlo", 11)
+DOCUMENT_FONT = ("Helvetica", 12)
+
+# What a program gets when it asks for a kind of font, as Safari's defaults
+# (Times, Helvetica, Courier; Menlo for code, like Terminal) and the
+# system's own cascade for characters a face lacks: symbols, Japanese,
+# Chinese, Korean, Arabic, Thai. Emoji stay the system's own.
+FONT_FAMILIES = {
+    "sans_serif": ["Helvetica", "Lucida Grande"],
+    "serif": ["Times"],
+    "monospace": ["Menlo", "Monaco"],
+    "system_ui": [TITLE_FONT_FAMILY],
+    "fallback": ["Lucida Grande", "Apple Symbols", "Hiragino Kaku Gothic ProN", "Heiti SC", "Heiti TC",
+                 "Apple SD Gothic Neo", "Geeza Pro", "Thonburi"],
+}
 
 
 def copy_typeface(root_dir, fonts_dir):
     """Copies the system's font files into the theme, unchanged."""
     fonts_dir.mkdir(parents=True, exist_ok=True)
-    for name in (SYSTEM_FONT_FILE, HELVETICA_FILE):
-        font_file = root_dir / name
-        if not font_file.is_file():
-            fail(f"{font_file} is missing")
+    for name in REQUIRED_FONT_FILES:
+        if not (root_dir / name).is_file():
+            fail(f"{root_dir / name} is missing")
+    for folder in FONT_FOLDERS:
+        for font_file in sorted((root_dir / folder).glob("*")):
+            if font_file.is_file():
+                shutil.copyfile(font_file, fonts_dir / font_file.name)
 
-        shutil.copyfile(font_file, fonts_dir / font_file.name)
+
+def toml_list(names):
+    return "[" + ", ".join(f'"{name}"' for name in names) + "]"
 
 
 def copy_desktop_pictures(source_dir, pictures_dir):
@@ -1352,6 +1384,8 @@ def build_theme_text(colors, picture_size, status_icons, dialog_icons, banner_ba
 
     inactive_title_color = TITLE_COLOR + f"{round(TITLE_INACTIVE_OPACITY * 255):02x}"
 
+    font_families = "\n".join(f"{key} = {toml_list(names)}" for key, names in FONT_FAMILIES.items())
+
     return f"""# The Sea Lion theme, made by the Theme Installer.
 # docs/themes/ describes every key.
 [theme]
@@ -1395,6 +1429,16 @@ desktop_icon = {{ family = "{TITLE_FONT_FAMILY}", size = 12, bold = true }}
 banner_title = {{ family = "{TITLE_FONT_FAMILY}", size = 13, bold = true }}
 banner_text  = {{ family = "{TITLE_FONT_FAMILY}", size = 11 }}
 app_grid_label = {{ family = "{TITLE_FONT_FAMILY}", size = 13, bold = true }}
+monospace    = {{ family = "{MONOSPACE_FONT[0]}", size = {MONOSPACE_FONT[1]} }}
+document     = {{ family = "{DOCUMENT_FONT[0]}", size = {DOCUMENT_FONT[1]} }}
+
+[fonts.families]
+{font_families}
+
+# OS X draws text unhinted, smoothed per subpixel (its LCD font smoothing).
+[fonts.rendering]
+hinting = "none"
+antialiasing = "subpixel"
 
 [window.titlebar]
 height = {TITLEBAR_HEIGHT}

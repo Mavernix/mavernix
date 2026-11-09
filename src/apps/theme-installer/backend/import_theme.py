@@ -80,10 +80,11 @@ REQUIRED_PROGRAMS = [
 SANDBOX_PROGRAM = ("bwrap", "bubblewrap", "keeps the installer's files away from the rest of the system")
 
 # Free space needed: the installer's parts, copied out together (4.4 GB), with
-# room for the files taken from them; and the finished themes.
+# room for the files taken from them; and the finished themes, a quarter of
+# whose size is the system's fonts (250 MB).
 WORK_SPACE_BYTES = 5_000_000_000
-TAKEN_FILES_BYTES = 300_000_000
-THEME_SPACE_BYTES = 500_000_000
+TAKEN_FILES_BYTES = 600_000_000
+THEME_SPACE_BYTES = 800_000_000
 
 # How many images' lists of files are kept (listings/), so that the import
 # does not read an image again only to list it.

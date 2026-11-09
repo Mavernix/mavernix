@@ -334,3 +334,28 @@ revision = 13
 import_brings = [
     "Mail, Preview, Font Book, Notes and iCal from the App Store get Mavericks' own pictures, and every app from it gets Apple's icon.",
 ]
+
+[[update]]
+revision = 14
+import_brings = [
+    "Programs and web pages get the rest of Mavericks' typefaces: Menlo in the terminal, Helvetica Neue, Times, Geneva, Courier, the web's Arial and Georgia, and the faces for Japanese, Chinese and Korean.",
+]
+
+# Fixed-width and document text, the families programs get when they ask
+# for a kind of font, and OS X's unhinted text (make_theme.py's Typeface).
+# Without a new import the faces they name are missing; fontconfig then
+# gives the system's own in their place.
+[update.settings.fonts]
+monospace = { family = "Menlo", size = 11 }
+document = { family = "Helvetica", size = 12 }
+
+[update.settings."fonts.families"]
+sans_serif = ["Helvetica", "Lucida Grande"]
+serif = ["Times"]
+monospace = ["Menlo", "Monaco"]
+system_ui = ["Lucida Grande"]
+fallback = ["Lucida Grande", "Apple Symbols", "Hiragino Kaku Gothic ProN", "Heiti SC", "Heiti TC", "Apple SD Gothic Neo", "Geeza Pro", "Thonburi"]
+
+[update.settings."fonts.rendering"]
+hinting = "none"
+antialiasing = "subpixel"
