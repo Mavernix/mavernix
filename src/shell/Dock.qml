@@ -734,9 +734,11 @@ PanelWindow {
 
         for (const window of ToplevelManager.toplevels.values) {
             let tile = undefined
-            if (minimizeIntoAppIcon && window.minimized) {
-                // Send the genie hint to the app's own icon, not to a future
-                // minimised-window tile (which won't exist when this mode is on).
+            if (minimizeIntoAppIcon) {
+                // The compositor reads the minimize hint the moment the Genie
+                // animation fires — before QML reacts to window.minimized
+                // changing. So the hint must be pre-set to the app's icon for
+                // every window, not only after it is already minimised.
                 const appEntry = ApplicationEntry.of(DesktopEntries, window.appId)
                 const appIndex = places.findIndex(place =>
                     !place.isSeparator && !place.isTrash && place.window === null &&
