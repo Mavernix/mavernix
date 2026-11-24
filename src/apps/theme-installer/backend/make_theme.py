@@ -175,13 +175,12 @@ back_forward_separator_inset = [1, 1]
 search_field = { color = "#ffffff", radius = 11, border = { color = "#9a9a9a", width = 1 } }
 """
 
-# How menus go away, measured on 10.9: a chosen item blinks once, then the
-# menu fades; a menu closed by a press elsewhere or by Escape just fades.
-# updates.toml carries it to themes imported before menus faded.
+# How menus go away: on OS X Mavericks, menus appear and disappear instantly.
+# updates.toml carries it to themes imported before.
 MENU_CLOSE_TABLE = """[animation.menu_close]
-kind = "fade"
-duration_ms = 130
-blink_ms = 60
+kind = "none"
+duration_ms = 0
+blink_ms = 0
 """
 
 # Bandstand, the music player, as iTunes 11 draws itself in OS X 10.9.5. Its
@@ -2014,8 +2013,8 @@ kind = "genie"
 duration_ms = 500
 
 [animation.window_open]
-kind = "pop"
-duration_ms = 200
+kind = "none"
+duration_ms = 0
 curve = "ease-out"
 
 [animation.window_resize]

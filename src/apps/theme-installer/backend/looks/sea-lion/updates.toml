@@ -220,11 +220,11 @@ import_brings = [
 [[update]]
 revision = 5
 
-# Menus blink the chosen item and fade out as they close.
+# Menus close instantly as on OS X Mavericks.
 [update.settings."animation.menu_close"]
-kind = "fade"
-duration_ms = 130
-blink_ms = 60
+kind = "none"
+duration_ms = 0
+blink_ms = 0
 
 # Windows open with a pop, from a little smaller, as on OS X, instead of
 # Wayfire's zoom from a third of their size.
@@ -316,3 +316,33 @@ revision = 10
 
 [[update]]
 revision = 11
+
+[[update]]
+revision = 12
+themes = ["sea-lion", "sea-lion-dark"]
+
+# Windows appear instantly on open, as on OS X Mavericks.
+[[update.corrections]]
+table = "animation.window_open"
+key = "kind"
+was = "pop"
+now = "none"
+
+# Menus appear and disappear instantly when clicked or dismissed.
+[[update.corrections]]
+table = "animation.menu_close"
+key = "kind"
+was = "fade"
+now = "none"
+
+[[update.corrections]]
+table = "animation.menu_close"
+key = "duration_ms"
+was = 130
+now = 0
+
+[[update.corrections]]
+table = "animation.menu_close"
+key = "blink_ms"
+was = 60
+now = 0

@@ -346,13 +346,19 @@ PanelWindow {
         }
 
         const lastGroup = endGroup
-        for (const window of minimizedWindows) {
-            lastGroup.push({
-                isSeparator: false,
-                entry: ApplicationEntry.of(DesktopEntries, window.appId),
-                window: window,
-                isTrash: false
-            })
+        // When minimize_into_app_icon is off, minimised windows get their own
+        // tile next to the trash (the original behaviour). When it is on (the
+        // default, matching macOS Mavericks), they fold into the application's
+        // existing icon instead, so no extra tile is added here.
+        if (!minimizeIntoAppIcon) {
+            for (const window of minimizedWindows) {
+                lastGroup.push({
+                    isSeparator: false,
+                    entry: ApplicationEntry.of(DesktopEntries, window.appId),
+                    window: window,
+                    isTrash: false
+                })
+            }
         }
         if (showsTrash) {
             lastGroup.push({ isSeparator: false, entry: null, window: null, isTrash: true })
@@ -662,6 +668,11 @@ PanelWindow {
 
     // --- The trash ----------------------------------------------------------------
     readonly property bool showsTrash: config.trash ?? false
+    // [dock] minimize_into_app_icon: minimised windows disappear into their
+    // application's icon instead of becoming their own tile next to the trash.
+    // On by default, as on macOS Mavericks ("Minimize windows into application icon").
+    readonly property bool minimizeIntoAppIcon:
+        choices?.value("dock", "minimize_into_app_icon") ?? (config.minimize_into_app_icon ?? true)
 
     readonly property string trashFolder:
         (Quickshell.env("XDG_DATA_HOME") || (Quickshell.env("HOME") + "/.local/share")) + "/Trash/files"
@@ -698,7 +709,7 @@ PanelWindow {
     // index. A separator comes with it if the last group does not exist yet.
     readonly property var rowWithOneMore: {
         const widths = placeWidths.slice()
-        const lastGroupExists = minimizedWindows.length > 0 || showsTrash || endGroupSize > 0
+        const lastGroupExists = minimizedWindows.length > 0 && !minimizeIntoAppIcon || showsTrash || endGroupSize > 0
         const insertAt = showsTrash ? widths.length - 1 : widths.length
         if (!lastGroupExists && widths.length > 0) {
             widths.push(looks.separator.width)
@@ -722,8 +733,23 @@ PanelWindow {
         const futureTile = futureRow.tiles[rowWithOneMore.newTile]
 
         for (const window of ToplevelManager.toplevels.values) {
-            const index = places.findIndex(place => place.window === window)
-            const tile = index >= 0 ? row.tiles[index] : futureTile
+            let tile = undefined
+            if (minimizeIntoAppIcon && window.minimized) {
+                // Send the genie hint to the app's own icon, not to a future
+                // minimised-window tile (which won't exist when this mode is on).
+                const appEntry = ApplicationEntry.of(DesktopEntries, window.appId)
+                const appIndex = places.findIndex(place =>
+                    !place.isSeparator && !place.isTrash && place.window === null &&
+                    ((appEntry !== null && place.entry === appEntry) ||
+                     (appEntry === null && window.appId !== "" && (place.appId ?? "") === window.appId)))
+                if (appIndex >= 0) {
+                    tile = row.tiles[appIndex]
+                }
+            }
+            if (tile === undefined) {
+                const index = places.findIndex(place => place.window === window)
+                tile = index >= 0 ? row.tiles[index] : futureTile
+            }
             if (tile === undefined) {
                 continue
             }
@@ -1543,7 +1569,14 @@ PanelWindow {
         } else if (id === menus.settingsId) {
             Quickshell.execDetached(config.settings_command)
         } else if (id >= menus.windowBaseId) {
-            tile.windows[id - menus.windowBaseId]?.activate()
+            const window = tile.windows[id - menus.windowBaseId]
+            if (window !== undefined) {
+                if (window.minimized) {
+                    dock.bringBack(window)
+                } else {
+                    window.activate()
+                }
+            }
         }
     }
 

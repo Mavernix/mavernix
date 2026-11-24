@@ -10,7 +10,7 @@ QList<Choices::Key> pane_choices(const QString& pane)
         {QStringLiteral("dock"),
             {{QStringLiteral("dock"),
                  {QStringLiteral("icon_size"), QStringLiteral("largest_icon_size"), QStringLiteral("magnification"),
-                     QStringLiteral("autohide"), QStringLiteral("click_minimizes"),
+                     QStringLiteral("autohide"), QStringLiteral("click_minimizes"), QStringLiteral("minimize_into_app_icon"),
                      QStringLiteral("window_reflections"), QStringLiteral("window_reflection_opacity")}},
                 {QStringLiteral("blur"),
                     {QStringLiteral("dock_shelf"), QStringLiteral("menu_bar"), QStringLiteral("offset")}},

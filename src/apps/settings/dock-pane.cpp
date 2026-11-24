@@ -76,6 +76,17 @@ DockPane::DockPane(Choices& choices, QWidget* parent) : QWidget(parent), choices
         [this](bool on) { this->choices.set(QStringLiteral("dock"), QStringLiteral("click_minimizes"), on); });
     form->addRow(QString(), click_minimizes);
 
+    auto* minimize_into_app_icon =
+        new QCheckBox(word("dock_minimize_into_app_icon", "Minimize windows into application icon"));
+    // The default follows the config; if not set there, it's true (macOS Mavericks style).
+    const QVariant chosen_min_into_icon = choices.value(QStringLiteral("dock"), QStringLiteral("minimize_into_app_icon"));
+    const bool min_into_icon_default = choices.themeTable(QStringLiteral("dock"))
+        .value(QStringLiteral("minimize_into_app_icon"), true).toBool();
+    minimize_into_app_icon->setChecked(chosen_min_into_icon.isValid() ? chosen_min_into_icon.toBool() : min_into_icon_default);
+    connect(minimize_into_app_icon, &QCheckBox::toggled, this,
+        [this](bool on) { this->choices.set(QStringLiteral("dock"), QStringLiteral("minimize_into_app_icon"), on); });
+    form->addRow(QString(), minimize_into_app_icon);
+
     // Effects the original didn't have, or had otherwise; all off at first.
     // The compositor follows at once (the shell restarts for them).
     auto* reflections = new QCheckBox(word("dock_window_reflections", "Reflect windows in the Dock's glass"));

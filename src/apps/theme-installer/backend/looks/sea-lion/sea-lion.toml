@@ -10,7 +10,6 @@ theme = "sea-lion"
 button_side = "left"
 button_order = ["close", "minimize", "maximize"]
 joined_tool_bar_apps = ["mavernix-settings", "mavernix-app-store", "bandstand", "org.kde.dolphin", "org.kde.konsole"]
-quick_open_close_ms = 120
 
 [panel]
 left = ["logo", "app_name", "menus"]
@@ -144,6 +143,8 @@ trash_label = "Trash"
 new_folder_view = "fan"
 # A program's own menu entries only while it runs, as on the original.
 actions_when_closed = false
+# Minimised windows fold into their application's icon, as on macOS Mavericks.
+minimize_into_app_icon = true
 
 [dock.trash_empty.confirm]
 title = "Are you sure you want to permanently erase the items in the Trash?"

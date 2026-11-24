@@ -377,6 +377,10 @@ actions_when_closed = true
 # A click on the icon of the program in front minimizes its front window.
 click_minimizes = false
 
+# Minimised windows fold into their application's icon instead of becoming
+# a separate tile next to the trash, as on macOS Mavericks.
+minimize_into_app_icon = true
+
 [dock.trash_empty]
 command = ["gio", "trash", "--empty"]
 confirm = { title = "Delete everything in the wastebasket for good?", text = "This cannot be undone.", button = "Delete", cancel = "Cancel", icon = "user-trash-full" }
@@ -634,6 +638,7 @@ dock_size_large = "Large"
 dock_magnification = "Enlarge under the pointer:"
 dock_autohide = "Hide the dock until the pointer is at the screen's edge"
 dock_click_minimizes = "Click the front program's icon to minimize its window"
+dock_minimize_into_app_icon = "Minimize windows into application icon"
 dock_window_reflections = "Reflect windows in the Dock's glass"
 dock_reflection_strength = "Reflections:"
 dock_reflection_faint = "Faint"
