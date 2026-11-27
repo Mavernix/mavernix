@@ -179,7 +179,10 @@ monospace  = ["Menlo", "Monaco"]
 system_ui  = ["Lucida Grande"]   # also for web pages' -apple-system and BlinkMacSystemFont
 emoji      = ["Noto Color Emoji"]
 fallback   = ["Apple Symbols", "Hiragino Kaku Gothic ProN"]   # tried after each kind's own, for characters they lack
+fallback_by_language = { zh-cn = ["Heiti SC"], ko = ["Apple SD Gothic Neo"] }   # before `fallback`, for text in that language
 ```
+
+`fallback_by_language` matters where languages share characters: Chinese, Japanese and Korean write many of the same ones, but each draws them in its own shapes. Text a program marks as Chinese then gets the Chinese face, even though the fallback lists the Japanese one first. Languages are named as fontconfig names them: `zh-cn`, `zh-tw`, `ko`, `ja`.
 
 A kind you leave out keeps the system's choice, and so does everything when the table is missing. While the desktop runs these come before the system's and your own fontconfig settings for the same kinds. Fonts asked for by name are found as always.
 

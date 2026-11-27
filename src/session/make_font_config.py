@@ -11,6 +11,9 @@ system's and the user's own settings all still apply. Only:
   (sans-serif, monospace, emoji) rather than a name. They are named before
   the system's file is read, because fontconfig puts each <prefer> just in
   front of the kind's name, so the first to be read stays first.
+  For text in a language with its own fallback (fallback_by_language: Chinese
+  in Chinese faces, not Japanese ones), a rule before the kinds' own puts
+  that language's list in front, for the same reason.
 - the theme's rendering (hinting, antialiasing) is set after it, so it wins.
 
 A theme without either gets a file that only includes the system's: as if
@@ -56,6 +59,23 @@ def alias(name, preferred):
     return lines
 
 
+def language_match(language, name, preferred):
+    """For text in `language`, `preferred` in front of the kind `name`. Only
+    the kind's own name is tested, so a family asked for by name keeps its
+    place."""
+    lines = ['  <match target="pattern">',
+             f'    <test name="lang" compare="contains"><string>{escape(language)}</string></test>',
+             f"    <test name=\"family\"><string>{escape(name)}</string></test>",
+             '    <edit name="family" mode="prepend" binding="same">']
+    lines += [f"      <string>{escape(family)}</string>" for family in preferred]
+    lines += ["    </edit>", "  </match>"]
+    return lines
+
+
+def kind_names(generic):
+    return [generic, *font_settings.GENERIC_SYNONYMS.get(generic, [])]
+
+
 def edit(name, kind, value):
     return f'    <edit name="{name}" mode="assign"><{kind}>{value}</{kind}></edit>'
 
@@ -83,9 +103,12 @@ def font_config(theme, system_file):
     lines = ['<?xml version="1.0"?>', '<!DOCTYPE fontconfig SYSTEM "urn:fontconfig:fonts.dtd">',
              "<!-- Written by make_font_config.py for the desktop session: the theme's fonts,",
              "     then the system's configuration, then the theme's rendering. -->", "<fontconfig>"]
-    chosen = font_settings.families(theme)
-    for generic, preferred in chosen.items():
-        for name in [generic, *font_settings.GENERIC_SYNONYMS.get(generic, [])]:
+    for language in font_settings.languages(theme):
+        for generic, preferred in font_settings.families(theme, language).items():
+            for name in kind_names(generic):
+                lines += language_match(language, name, preferred)
+    for generic, preferred in font_settings.families(theme).items():
+        for name in kind_names(generic):
             lines += alias(name, preferred)
     lines.append(f"  <include>{escape(str(system_file))}</include>")
     lines += rendering_match(font_settings.rendering(theme))

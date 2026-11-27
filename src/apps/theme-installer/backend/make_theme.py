@@ -678,6 +678,18 @@ FONT_FAMILIES = {
                  "Apple SD Gothic Neo", "Geeza Pro", "Thonburi"],
 }
 
+# Chinese and Korean share characters with Japanese; OS X draws them in
+# Chinese and Korean faces when the text is in that language, where the
+# cascade above would give Hiragino's Japanese shapes.
+FALLBACK_BY_LANGUAGE = {
+    "zh-cn": ["Heiti SC"],
+    "zh-sg": ["Heiti SC"],
+    "zh-tw": ["Heiti TC"],
+    "zh-hk": ["Heiti TC"],
+    "zh-mo": ["Heiti TC"],
+    "ko": ["Apple SD Gothic Neo"],
+}
+
 
 def copy_typeface(root_dir, fonts_dir):
     """Copies the system's font files into the theme, unchanged."""
@@ -693,6 +705,10 @@ def copy_typeface(root_dir, fonts_dir):
 
 def toml_list(names):
     return "[" + ", ".join(f'"{name}"' for name in names) + "]"
+
+
+def toml_inline_table(lists):
+    return "{ " + ", ".join(f"{key} = {toml_list(names)}" for key, names in lists.items()) + " }"
 
 
 def copy_desktop_pictures(source_dir, pictures_dir):
@@ -1385,6 +1401,7 @@ def build_theme_text(colors, picture_size, status_icons, dialog_icons, banner_ba
     inactive_title_color = TITLE_COLOR + f"{round(TITLE_INACTIVE_OPACITY * 255):02x}"
 
     font_families = "\n".join(f"{key} = {toml_list(names)}" for key, names in FONT_FAMILIES.items())
+    font_families += f"\nfallback_by_language = {toml_inline_table(FALLBACK_BY_LANGUAGE)}"
 
     return f"""# The Sea Lion theme, made by the Theme Installer.
 # docs/themes/ describes every key.

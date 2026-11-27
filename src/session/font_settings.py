@@ -65,24 +65,47 @@ def named_font(theme, role):
     return font if isinstance(font, dict) and font.get("family") else None
 
 
-def families(theme):
-    """{ "sans-serif": ["Helvetica", …, fallback…], … } from [fonts.families].
-
-    `fallback` is tried after each kind's own families, for characters they
-    lack (Japanese, emoji); it is not a kind of its own.
-    """
+def family_table(theme):
     table = theme.get("fonts", {}).get("families", {})
     if not isinstance(table, dict):
         fail("[fonts] families must be a table of lists of family names")
-    fallback = table.get("fallback", [])
+    return table
+
+
+def family_list(value, key):
+    if not isinstance(value, list) or not all(isinstance(name, str) for name in value):
+        fail(f"[fonts.families] {key} must be a list of family names")
+    return value
+
+
+def languages(theme):
+    """{ "zh-cn": ["Heiti SC"], … } from [fonts.families] fallback_by_language:
+    families tried before `fallback` for text in that language."""
+    by_language = family_table(theme).get("fallback_by_language", {})
+    if not isinstance(by_language, dict):
+        fail("[fonts.families] fallback_by_language must be a table of lists of family names")
+    return {language: family_list(names, f"fallback_by_language.{language}")
+            for language, names in by_language.items()}
+
+
+def families(theme, language=None):
+    """{ "sans-serif": ["Helvetica", …, fallback…], … } from [fonts.families].
+
+    `fallback` is tried after each kind's own families, for characters they
+    lack (Japanese, emoji); it is not a kind of its own. With a `language`,
+    that language's own fallback (fallback_by_language) comes before it.
+    """
+    table = family_table(theme)
+    fallback = family_list(table.get("fallback", []), "fallback")
+    if language is not None:
+        fallback = languages(theme).get(language, []) + fallback
     chosen = {}
     for key, generic in GENERIC_FAMILIES.items():
         names = table.get(key)
         if names is None:
             continue
-        if not isinstance(names, list) or not all(isinstance(name, str) for name in names):
-            fail(f"[fonts.families] {key} must be a list of family names")
-        chosen[generic] = names + [name for name in fallback if name not in names]
+        names = family_list(names, key)
+        chosen[generic] = list(dict.fromkeys(names + fallback))
     return chosen
 
 

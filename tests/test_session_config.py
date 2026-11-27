@@ -654,6 +654,19 @@ class TestSeaLionFonts(unittest.TestCase):
         family, size = self.make_theme.DOCUMENT_FONT
         self.assertEqual(update["settings"]["fonts"]["document"], {"family": family, "size": size})
 
+    def test_older_themes_get_each_languages_fallback(self):
+        with open(LOOKS_DIR / "sea-lion" / "updates.toml", "rb") as file:
+            update = {update["revision"]: update for update in tomllib.load(file)["update"]}[15]
+        self.assertNotIn("themes", update)
+        self.assertNotIn("import_brings", update)
+        self.assertEqual(update["settings"]["fonts.families"],
+                         {"fallback_by_language": self.make_theme.FALLBACK_BY_LANGUAGE})
+        # Each language's faces are ones the import takes.
+        fallback = self.make_theme.FONT_FAMILIES["fallback"]
+        for names in self.make_theme.FALLBACK_BY_LANGUAGE.values():
+            for name in names:
+                self.assertIn(name, fallback)
+
 
 class TestSeaLionMusic(unittest.TestCase):
     """Bandstand's [music] table names pictures make_music_pictures cuts from
@@ -928,6 +941,23 @@ class TestThemeFonts(SessionTestCase):
         self.assertIn("<family>sans</family>", text)
         self.assertNotIn("<family>serif</family>", text)
 
+    def test_a_languages_fallback_comes_first_only_for_the_kinds(self):
+        theme = {"fonts": {"families": {"sans_serif": ["Helvetica"], "fallback": ["Hiragino", "Heiti SC"],
+                                        "fallback_by_language": {"zh-cn": ["Heiti SC"]}}}}
+        text = self.make_font_config.font_config(theme, Path("/etc/fonts/fonts.conf"))
+        rule = text[text.index('<string>zh-cn</string>'):]
+        rule = rule[:rule.index("</match>")]
+        self.assertIn("<test name=\"family\"><string>sans-serif</string></test>", rule)
+        # The kind's own first, then the language's, then the rest, each once.
+        order = [line.strip() for line in rule.splitlines() if line.strip().startswith("<string>")][1:]
+        self.assertEqual(order, ["<string>Helvetica</string>", "<string>Heiti SC</string>",
+                                 "<string>Hiragino</string>"])
+        # Before the kinds' own families, so that it stays in front.
+        self.assertLess(text.index('<string>zh-cn</string>'), text.index("<alias"))
+        with self.assertRaises(SystemExit):
+            self.make_font_config.font_config(
+                {"fonts": {"families": {"fallback_by_language": {"ko": "Apple SD Gothic Neo"}}}}, Path("/x"))
+
     def test_a_theme_without_fonts_leaves_the_systems(self):
         text = self.make_font_config.font_config({}, Path("/etc/fonts/fonts.conf"))
         self.assertNotIn("<alias", text)
@@ -970,6 +1000,14 @@ class TestThemeFonts(SessionTestCase):
         self.assertIn("fixed=Menlo,8.25,-1,5,50,0,0,0,0,0", lines)
         self.assertLess(lines.index("[General]"), lines.index("[WM]"))
         self.assertEqual(self.make_app_theme.kde_font_lines({}), [])
+        # The fonts stay out of the colour schemes.
+        theme = dict(self.THEME, controls={"window_color": "#eeeeee", "base_color": "#ffffff",
+                                           "text_color": "#000000"})
+        self.make_app_theme.write_kde_settings(theme, self.home)
+        self.assertIn("fixed=Menlo,8.25,-1,5,50,0,0,0,0,0", (self.home / "xdg" / "kdeglobals").read_text())
+        for scheme in (self.home / "share" / "color-schemes").glob("*.colors"):
+            with self.subTest(scheme=scheme.name):
+                self.assertNotIn("font=", scheme.read_text())
         self.make_app_theme.write_foot_settings(self.THEME, self.home)
         self.assertIn("font=Menlo:size=8.25\n", (self.home / "xdg" / "foot" / "foot.ini").read_text())
 

@@ -1036,7 +1036,6 @@ def write_kde_settings(theme, output_directory):
     sound_pack = theme.get("sounds", {}).get("pack")
     if sound_pack is not None:
         lines += ["[Sounds][$i]", "Enable=true", f"Theme={sound_pack}", ""]
-    lines += kde_font_lines(theme)
 
     text = controls.get("text_color")
     tool_bar = controls.get("tool_bar")
@@ -1080,7 +1079,9 @@ def write_kde_settings(theme, output_directory):
             f"inactiveForeground={kde_color(mixed(text, header_inactive_bg))}",
             "",
         ]
-    if not lines:
+    # The fonts go in kdeglobals only, not into the colour schemes below.
+    font_lines = kde_font_lines(theme)
+    if not lines and not font_lines:
         return
 
     # KDE programs also build their palette from a named colour scheme,
@@ -1102,7 +1103,7 @@ def write_kde_settings(theme, output_directory):
 
     settings_directory = output_directory / "xdg"
     settings_directory.mkdir(parents=True, exist_ok=True)
-    (settings_directory / "kdeglobals").write_text("\n".join(lines))
+    (settings_directory / "kdeglobals").write_text("\n".join(lines + font_lines))
 
 
 def gtk_rendering_lines(rendering):

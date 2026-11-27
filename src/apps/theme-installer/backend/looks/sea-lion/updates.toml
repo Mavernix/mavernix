@@ -359,3 +359,11 @@ fallback = ["Lucida Grande", "Apple Symbols", "Hiragino Kaku Gothic ProN", "Heit
 [update.settings."fonts.rendering"]
 hinting = "none"
 antialiasing = "subpixel"
+
+# Chinese and Korean text in Chinese and Korean faces rather than Hiragino's
+# Japanese shapes (make_theme.py's FALLBACK_BY_LANGUAGE).
+[[update]]
+revision = 15
+
+[update.settings."fonts.families"]
+fallback_by_language = { zh-cn = ["Heiti SC"], zh-sg = ["Heiti SC"], zh-tw = ["Heiti TC"], zh-hk = ["Heiti TC"], zh-mo = ["Heiti TC"], ko = ["Apple SD Gothic Neo"] }

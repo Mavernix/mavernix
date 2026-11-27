@@ -5,7 +5,7 @@
 ### Added
 
 - Sea Lion brings the rest of Mavericks' typefaces from your installer: Menlo in the terminal and for code, Helvetica Neue, Times, Geneva, Courier, the web's Arial, Georgia and Verdana, and the faces for Japanese, Chinese and Korean. Import Sea Lion again once to get them; the Theme Installer offers it.
-- Programs follow the theme's fonts: GTK and KDE programs get its fixed-width, document and title bar fonts, foot its fixed-width one, and programs and web pages that ask for sans-serif, serif, monospace, system-ui or emoji get the theme's choice (`[fonts.families]` in the theme format).
+- Programs follow the theme's fonts: GTK and KDE programs get its fixed-width, document and title bar fonts, foot its fixed-width one, and programs and web pages that ask for sans-serif, serif, monospace, system-ui or emoji get the theme's choice (`[fonts.families]` in the theme format). Text in Chinese or Korean gets the language's own faces (`fallback_by_language`).
 - A theme can say how text is drawn (`[fonts.rendering]`): Sea Lion draws it unhinted and smoothed per subpixel, as OS X does.
 
 ## 0.8.2 (2026-12-13)
