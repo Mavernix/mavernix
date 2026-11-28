@@ -827,6 +827,94 @@ def gtk_css(theme, theme_directory, version):
             lines += indicator_rule(f"{node}{pseudo_class}:disabled", states, "disabled")
         lines.append("")
 
+    # Client-side window controls (GTK 3 titlebuttons and GTK 4 / libadwaita
+    # windowcontrols) styled with the theme's [window.buttons] traffic lights.
+    window_buttons = theme.get("window", {}).get("buttons", {})
+    if any(kind in window_buttons for kind in ("close", "minimize", "maximize")):
+        btn_w, btn_h = window_buttons.get("size", [16, 16])
+        spacing = window_buttons.get("spacing", 4)
+        hover_together = window_buttons.get("hover_together", False)
+
+        if version == "gtk-4.0":
+            lines += [
+                f"windowcontrols {{ border-spacing: {spacing}px; }}",
+                "windowcontrols > button, headerbar button.titlebutton, .titlebar button.titlebutton {",
+                f"  min-width: {btn_w}px;",
+                f"  min-height: {btn_h}px;",
+                "  padding: 0;",
+                "  margin: 0;",
+                "  border: none;",
+                "  border-image: none;",
+                "  border-radius: 0;",
+                "  box-shadow: none;",
+                "  background-color: transparent;",
+                "}",
+                "windowcontrols > button > image, headerbar button.titlebutton image, .titlebar button.titlebutton image {",
+                "  opacity: 0;",
+                "  min-width: 0;",
+                "  min-height: 0;",
+                "}",
+                "",
+            ]
+        else:
+            half_gap = spacing / 2
+            gap_str = f"{int(half_gap)}" if half_gap == int(half_gap) else f"{half_gap:g}"
+            lines += [
+                "headerbar button.titlebutton, .titlebar button.titlebutton {",
+                f"  min-width: {btn_w}px;",
+                f"  min-height: {btn_h}px;",
+                "  padding: 0;",
+                f"  margin: 0 {gap_str}px;",
+                "  border: none;",
+                "  border-image: none;",
+                "  border-radius: 0;",
+                "  box-shadow: none;",
+                "  background-color: transparent;",
+                "}",
+                "headerbar button.titlebutton image, .titlebar button.titlebutton image {",
+                "  opacity: 0;",
+                "  min-width: 0;",
+                "  min-height: 0;",
+                "}",
+                "",
+            ]
+
+        for kind in ("close", "minimize", "maximize"):
+            kind_table = window_buttons.get(kind)
+            if not isinstance(kind_table, dict):
+                continue
+
+            def btn_rule(selectors, state_key):
+                spec = kind_table.get(state_key)
+                if not isinstance(spec, dict) or "image" not in spec:
+                    return []
+                img_name = Path(spec["image"]).name
+                return [
+                    f"{', '.join(selectors)} {{",
+                    f"  background: {gtk_picture(version, img_name)} center / {btn_w}px {btn_h}px no-repeat;",
+                    "}",
+                ]
+
+            if version == "gtk-4.0":
+                bases = [f"windowcontrols > button.{kind}", f"headerbar button.titlebutton.{kind}"]
+                hover_sels = ([f"windowcontrols:hover > button.{kind}"] if hover_together else []) + [
+                    f"{b}:hover" for b in bases
+                ]
+                hover_backdrop = ([f"windowcontrols:hover > button.{kind}:backdrop"] if hover_together else []) + [
+                    f"{b}:backdrop:hover" for b in bases
+                ]
+            else:
+                bases = [f"headerbar button.titlebutton.{kind}", f".titlebar button.titlebutton.{kind}"]
+                hover_sels = [f"{b}:hover" for b in bases]
+                hover_backdrop = [f"{b}:backdrop:hover" for b in bases]
+
+            lines += btn_rule(bases, "normal")
+            lines += btn_rule([f"{b}:backdrop" for b in bases], "inactive")
+            lines += btn_rule(hover_sels + hover_backdrop, "hover")
+            lines += btn_rule([f"{b}:active" for b in bases] + [f"{b}:active:backdrop" for b in bases], "pressed")
+            lines += btn_rule([f"{b}:disabled" for b in bases] + [f"{b}:disabled:backdrop" for b in bases], "disabled")
+            lines.append("")
+
     return "\n".join(lines) + "\n", middles
 
 
@@ -940,6 +1028,21 @@ def write_gtk_themes(theme, theme_directory, output_directory):
         if controls_pictures.is_dir():
             for picture in controls_pictures.glob("*.png"):
                 shutil.copyfile(picture, assets_directory / picture.name)
+
+        # Copy [window.buttons] traffic-light images (1x and @2x) for CSD apps.
+        window_buttons = theme.get("window", {}).get("buttons", {})
+        for kind in ("close", "minimize", "maximize"):
+            kind_table = window_buttons.get(kind)
+            if not isinstance(kind_table, dict):
+                continue
+            for state_spec in kind_table.values():
+                if not isinstance(state_spec, dict) or "image" not in state_spec:
+                    continue
+                rel = Path(state_spec["image"])
+                for suffix in ("", "@2x"):
+                    src = theme_directory / rel.parent / f"{rel.stem}{suffix}{rel.suffix}"
+                    if src.is_file():
+                        shutil.copyfile(src, assets_directory / src.name)
 
         text, middles = gtk_css(theme, theme_directory, version)
         (gtk_directory / "gtk.css").write_text(text)
