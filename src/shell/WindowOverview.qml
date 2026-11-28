@@ -95,10 +95,11 @@ PanelWindow {
         looks.most_window_scale ?? 0.85, looks.group_gap ?? 50)
 
     // Pictures are taken at this screen's size (the window has no size yet
-    // when they are requested).
-    readonly property int pictureSide: Math.round(
+    // when they are requested), capped so high-DPI screens don't snapshot and
+    // copy multi-megapixel textures for small overview tiles.
+    readonly property int pictureSide: Math.min(1280, Math.round(
         Math.max(screen?.width ?? 0, screen?.height ?? 0)
-        * (looks.most_window_scale ?? 0.85) * (screen?.devicePixelRatio ?? 1))
+        * (looks.most_window_scale ?? 0.85) * (screen?.devicePixelRatio ?? 1)))
 
     // Falls back to the generic program icon.
     function iconFor(entry) {
@@ -373,7 +374,7 @@ PanelWindow {
                             width: modelData.width * scaleDown
                             height: modelData.height * scaleDown
                             source: modelData.picture
-                            cache: false
+                            cache: true
                             smooth: true
                             mipmap: true
                         }
@@ -565,7 +566,7 @@ PanelWindow {
             Image {
                 anchors.fill: parent
                 source: windowItem.modelData.picture
-                cache: false
+                cache: true
                 smooth: true
                 mipmap: true
             }

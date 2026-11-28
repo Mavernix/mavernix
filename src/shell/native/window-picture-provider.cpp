@@ -27,17 +27,19 @@ QImage WindowPictureProvider::requestImage(const QString& id, QSize* size, const
     const int height = words.value(2).toInt();
     const bool sound = (words.value(0) == FIRST_WORD) && (width > 0) && (height > 0) && (width <= LARGEST_SIDE) &&
                        (height <= LARGEST_SIDE);
-    const QByteArray pixels = sound ? file.read(qint64(width) * height * BYTES_PER_PIXEL) : QByteArray();
-    if (!sound || (pixels.size() != qsizetype(width) * height * BYTES_PER_PIXEL))
+    // Read directly into QImage's pixel buffer to avoid a second full-frame copy.
+    QImage picture(width, height, QImage::Format_RGBA8888);
+    if (picture.isNull())
+    {
+        return {};
+    }
+    const qint64 expected = qint64(width) * height * BYTES_PER_PIXEL;
+    const qint64 got = sound ? file.read(reinterpret_cast<char*>(picture.bits()), expected) : -1;
+    if (!sound || (got != expected))
     {
         qWarning().noquote() << "Shell.Native:" << path << "is not a whole window picture";
         return {};
     }
-
-    // A copy: the image would otherwise point into `pixels`.
-    QImage picture = QImage(reinterpret_cast<const uchar*>(pixels.constData()), width, height, width * BYTES_PER_PIXEL,
-        QImage::Format_RGBA8888)
-                         .copy();
     if (size != nullptr)
     {
         *size = picture.size();

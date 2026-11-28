@@ -253,6 +253,10 @@ void WindowPictures::takeOverview(int largestSide, const QString& appId)
 
     compositor.request(
         "window-rules/list-views", {}, [this, largestSide, appId, this_overview](const QJsonObject& answer) {
+        if (this_overview != overviewNumber)
+        {
+            return;
+        }
         overviewWindows.clear();
         overviewPicturesAwaited = 0;
 
@@ -290,6 +294,10 @@ void WindowPictures::takeOverview(int largestSide, const QString& appId)
             const QJsonObject question{{"id", id}, {"path", path}, {"largest_side", largestSide}};
             compositor.request("window-pictures/write", question,
                 [this, window, place, id, path, this_overview, desktop](const QJsonObject& written) {
+                if (this_overview != overviewNumber)
+                {
+                    return;
+                }
                 if (written.value("result").toString() == "ok")
                 {
                     overviewWindows.append(QVariantMap{
