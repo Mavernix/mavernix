@@ -838,21 +838,28 @@ def gtk_css(theme, theme_directory, version):
         if version == "gtk-4.0":
             lines += [
                 f"windowcontrols {{ border-spacing: {spacing}px; }}",
+                # libadwaita forces min-width: 24px; padding: 5px on windowcontrols > button
+                # and sets background: none on .image-button (which titlebuttons always are
+                # because they have an <image> child).  Use !important to win the cascade.
                 "windowcontrols > button, headerbar button.titlebutton, .titlebar button.titlebutton {",
-                f"  min-width: {btn_w}px;",
-                f"  min-height: {btn_h}px;",
-                "  padding: 0;",
+                f"  min-width: {btn_w}px !important;",
+                f"  min-height: {btn_h}px !important;",
+                "  padding: 0 !important;",
                 "  margin: 0;",
                 "  border: none;",
                 "  border-image: none;",
-                "  border-radius: 0;",
-                "  box-shadow: none;",
-                "  background-color: transparent;",
+                "  border-radius: 0 !important;",
+                "  box-shadow: none !important;",
+                # Do NOT set background-color here: the per-kind background shorthand
+                # sets all background sub-properties.  Setting background-color here
+                # (even transparent) would clear the per-kind rule's background-image.
                 "}",
                 "windowcontrols > button > image, headerbar button.titlebutton image, .titlebar button.titlebutton image {",
                 "  opacity: 0;",
                 "  min-width: 0;",
                 "  min-height: 0;",
+                "  padding: 0;",
+                "  background: none;",
                 "}",
                 "",
             ]
@@ -861,20 +868,21 @@ def gtk_css(theme, theme_directory, version):
             gap_str = f"{int(half_gap)}" if half_gap == int(half_gap) else f"{half_gap:g}"
             lines += [
                 "headerbar button.titlebutton, .titlebar button.titlebutton {",
-                f"  min-width: {btn_w}px;",
-                f"  min-height: {btn_h}px;",
-                "  padding: 0;",
+                f"  min-width: {btn_w}px !important;",
+                f"  min-height: {btn_h}px !important;",
+                "  padding: 0 !important;",
                 f"  margin: 0 {gap_str}px;",
                 "  border: none;",
                 "  border-image: none;",
-                "  border-radius: 0;",
-                "  box-shadow: none;",
-                "  background-color: transparent;",
+                "  border-radius: 0 !important;",
+                "  box-shadow: none !important;",
                 "}",
                 "headerbar button.titlebutton image, .titlebar button.titlebutton image {",
                 "  opacity: 0;",
                 "  min-width: 0;",
                 "  min-height: 0;",
+                "  padding: 0;",
+                "  background: none;",
                 "}",
                 "",
             ]
@@ -889,9 +897,15 @@ def gtk_css(theme, theme_directory, version):
                 if not isinstance(spec, dict) or "image" not in spec:
                     return []
                 img_name = Path(spec["image"]).name
+                # !important is required for GTK 4 / libadwaita: titlebuttons have the
+                # .image-button class (auto-added when a button contains only an <image>
+                # child), and libadwaita's built-in stylesheet sets
+                #   windowcontrols > button.image-button { background: none; }
+                # which overrides our per-kind rule at equal specificity unless we use
+                # !important.  For GTK 3 the same logic applies to GTK's own stylesheet.
                 return [
                     f"{', '.join(selectors)} {{",
-                    f"  background: {gtk_picture(version, img_name)} center / {btn_w}px {btn_h}px no-repeat;",
+                    f"  background: {gtk_picture(version, img_name)} center / {btn_w}px {btn_h}px no-repeat !important;",
                     "}",
                 ]
 
