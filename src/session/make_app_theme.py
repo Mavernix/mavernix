@@ -603,8 +603,9 @@ def gtk_css(theme, theme_directory, version):
     ]
 
     if "window_color" in controls:
+        text_rule = f" color: {controls['text_color']};" if "text_color" in controls else ""
         lines += [
-            f"window, dialog, .background {{ background-color: {controls['window_color']}; }}",
+            f"window, dialog, .background {{ background-color: {controls['window_color']};{text_rule} }}",
             "",
         ]
 
@@ -614,6 +615,29 @@ def gtk_css(theme, theme_directory, version):
             f"selection, *:selected {{ background-color: {controls['highlight_color']}; color: {selected_text}; }}",
             "",
         ]
+
+    # Libadwaita (GTK 4) reads named @define-color tokens rather than GTK 3's
+    # theme_bg_color / theme_fg_color, so provide them from [controls].
+    if version == "gtk-4.0":
+        adw_colors = []
+        if "window_color" in controls:
+            adw_colors.append(f"@define-color window_bg_color {controls['window_color']};")
+            adw_colors.append(f"@define-color headerbar_bg_color {controls['window_color']};")
+            adw_colors.append(f"@define-color sidebar_bg_color {controls['window_color']};")
+        if "text_color" in controls:
+            adw_colors.append(f"@define-color window_fg_color {controls['text_color']};")
+            adw_colors.append(f"@define-color view_fg_color {controls['text_color']};")
+            adw_colors.append(f"@define-color headerbar_fg_color {controls['text_color']};")
+            adw_colors.append(f"@define-color sidebar_fg_color {controls['text_color']};")
+        if "base_color" in controls:
+            adw_colors.append(f"@define-color view_bg_color {controls['base_color']};")
+        if "highlight_color" in controls:
+            selected_text = controls.get("highlight_text_color", "#ffffff")
+            adw_colors.append(f"@define-color accent_bg_color {controls['highlight_color']};")
+            adw_colors.append(f"@define-color accent_fg_color {selected_text};")
+            adw_colors.append(f"@define-color accent_color {controls['highlight_color']};")
+        if adw_colors:
+            lines += adw_colors + [""]
 
     def stretching_rule(selector, file_name, slice_edges, more=()):
         """A rule that draws a node as a picture with fixed edge strips.
