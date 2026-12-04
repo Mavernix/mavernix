@@ -561,11 +561,10 @@ GTK_DARK_BASE_IMPORT = {
 }
 
 # How each toolkit version writes "this picture, or that one on a dense screen".
+# Both GTK 3 and GTK 4 parse `-gtk-scaled(...)` (GTK 4 does not support CSS `image-set`).
 def gtk_picture(version, file_name):
     stem, dot, extension = file_name.rpartition(".")
-    if version == "gtk-3.0":
-        return f'-gtk-scaled(url("assets/{file_name}"), url("assets/{stem}@2x.{extension}"))'
-    return f'image-set(url("assets/{file_name}") 1x, url("assets/{stem}@2x.{extension}") 2x)'
+    return f'-gtk-scaled(url("assets/{file_name}"), url("assets/{stem}@2x.{extension}"))'
 
 
 def middle_name(file_name):
@@ -836,30 +835,34 @@ def gtk_css(theme, theme_directory, version):
         hover_together = window_buttons.get("hover_together", False)
 
         if version == "gtk-4.0":
+            # Match libadwaita's 5-class selector specificity on windowcontrols > button
+            # (...:not(.raised):not(.suggested-action):not(.destructive-action):not(.opaque).image-button)
+            # without !important (unsupported in GTK CSS).
+            wc_btn = (
+                "windowcontrols > button.image-button"
+                ":not(.raised):not(.suggested-action):not(.destructive-action):not(.opaque)"
+            )
+            hb_tb = "headerbar button.titlebutton:not(.appmenu)"
             lines += [
-                f"windowcontrols {{ border-spacing: {spacing}px; }}",
-                # libadwaita forces min-width: 24px; padding: 5px on windowcontrols > button
-                # and sets background: none on .image-button (which titlebuttons always are
-                # because they have an <image> child).  Use !important to win the cascade.
-                "windowcontrols > button, headerbar button.titlebutton, .titlebar button.titlebutton {",
-                f"  min-width: {btn_w}px !important;",
-                f"  min-height: {btn_h}px !important;",
-                "  padding: 0 !important;",
+                f"headerbar windowcontrols, windowcontrols {{ border-spacing: {spacing}px; }}",
+                f"headerbar.default-decoration windowcontrols > button, headerbar {wc_btn}, {wc_btn}, {hb_tb}, .titlebar button.titlebutton:not(.appmenu) {{",
+                f"  min-width: {btn_w}px;",
+                f"  min-height: {btn_h}px;",
+                "  padding: 0;",
                 "  margin: 0;",
                 "  border: none;",
                 "  border-image: none;",
-                "  border-radius: 0 !important;",
-                "  box-shadow: none !important;",
-                # Do NOT set background-color here: the per-kind background shorthand
-                # sets all background sub-properties.  Setting background-color here
-                # (even transparent) would clear the per-kind rule's background-image.
+                "  border-radius: 0;",
+                "  box-shadow: none;",
                 "}",
-                "windowcontrols > button > image, headerbar button.titlebutton image, .titlebar button.titlebutton image {",
+                "headerbar.default-decoration windowcontrols > button > image, headerbar windowcontrols > button > image, windowcontrols > button > image, headerbar button.titlebutton image, .titlebar button.titlebutton image {",
                 "  opacity: 0;",
                 "  min-width: 0;",
                 "  min-height: 0;",
                 "  padding: 0;",
+                "  margin: 0;",
                 "  background: none;",
+                "  box-shadow: none;",
                 "}",
                 "",
             ]
@@ -867,21 +870,22 @@ def gtk_css(theme, theme_directory, version):
             half_gap = spacing / 2
             gap_str = f"{int(half_gap)}" if half_gap == int(half_gap) else f"{half_gap:g}"
             lines += [
-                "headerbar button.titlebutton, .titlebar button.titlebutton {",
-                f"  min-width: {btn_w}px !important;",
-                f"  min-height: {btn_h}px !important;",
-                "  padding: 0 !important;",
+                "headerbar.default-decoration button.titlebutton, .titlebar.default-decoration button.titlebutton, headerbar button.titlebutton:not(.appmenu), .titlebar button.titlebutton:not(.appmenu) {",
+                f"  min-width: {btn_w}px;",
+                f"  min-height: {btn_h}px;",
+                "  padding: 0;",
                 f"  margin: 0 {gap_str}px;",
                 "  border: none;",
                 "  border-image: none;",
-                "  border-radius: 0 !important;",
-                "  box-shadow: none !important;",
+                "  border-radius: 0;",
+                "  box-shadow: none;",
                 "}",
                 "headerbar button.titlebutton image, .titlebar button.titlebutton image {",
                 "  opacity: 0;",
                 "  min-width: 0;",
                 "  min-height: 0;",
                 "  padding: 0;",
+                "  margin: 0;",
                 "  background: none;",
                 "}",
                 "",
@@ -897,28 +901,39 @@ def gtk_css(theme, theme_directory, version):
                 if not isinstance(spec, dict) or "image" not in spec:
                     return []
                 img_name = Path(spec["image"]).name
-                # !important is required for GTK 4 / libadwaita: titlebuttons have the
-                # .image-button class (auto-added when a button contains only an <image>
-                # child), and libadwaita's built-in stylesheet sets
-                #   windowcontrols > button.image-button { background: none; }
-                # which overrides our per-kind rule at equal specificity unless we use
-                # !important.  For GTK 3 the same logic applies to GTK's own stylesheet.
                 return [
                     f"{', '.join(selectors)} {{",
-                    f"  background: {gtk_picture(version, img_name)} center / {btn_w}px {btn_h}px no-repeat !important;",
+                    f"  background: {gtk_picture(version, img_name)} center / {btn_w}px {btn_h}px no-repeat;",
                     "}",
                 ]
 
             if version == "gtk-4.0":
-                bases = [f"windowcontrols > button.{kind}", f"headerbar button.titlebutton.{kind}"]
-                hover_sels = ([f"windowcontrols:hover > button.{kind}"] if hover_together else []) + [
-                    f"{b}:hover" for b in bases
+                bases = [
+                    f"headerbar windowcontrols > button.image-button.{kind}:not(.raised):not(.suggested-action):not(.destructive-action):not(.opaque)",
+                    f"windowcontrols > button.image-button.{kind}:not(.raised):not(.suggested-action):not(.destructive-action):not(.opaque)",
+                    f"headerbar button.titlebutton.{kind}:not(.appmenu)",
                 ]
-                hover_backdrop = ([f"windowcontrols:hover > button.{kind}:backdrop"] if hover_together else []) + [
-                    f"{b}:backdrop:hover" for b in bases
-                ]
+                hover_sels = (
+                    [
+                        f"headerbar windowcontrols:hover > button.image-button.{kind}:not(.raised):not(.suggested-action):not(.destructive-action):not(.opaque)",
+                        f"windowcontrols:hover > button.image-button.{kind}:not(.raised):not(.suggested-action):not(.destructive-action):not(.opaque)",
+                    ]
+                    if hover_together
+                    else []
+                ) + [f"{b}:hover" for b in bases]
+                hover_backdrop = (
+                    [
+                        f"headerbar windowcontrols:hover > button.image-button.{kind}:not(.raised):not(.suggested-action):not(.destructive-action):not(.opaque):backdrop",
+                        f"windowcontrols:hover > button.image-button.{kind}:not(.raised):not(.suggested-action):not(.destructive-action):not(.opaque):backdrop",
+                    ]
+                    if hover_together
+                    else []
+                ) + [f"{b}:backdrop:hover" for b in bases]
             else:
-                bases = [f"headerbar button.titlebutton.{kind}", f".titlebar button.titlebutton.{kind}"]
+                bases = [
+                    f"headerbar button.titlebutton.{kind}:not(.appmenu)",
+                    f".titlebar button.titlebutton.{kind}:not(.appmenu)",
+                ]
                 hover_sels = [f"{b}:hover" for b in bases]
                 hover_backdrop = [f"{b}:backdrop:hover" for b in bases]
 

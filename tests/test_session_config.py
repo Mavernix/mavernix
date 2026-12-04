@@ -820,6 +820,38 @@ class TestGtkSettingsFile(SessionTestCase):
         self.assertIn("gtk-cursor-theme-name=Aqua", written)
         self.assertIn("gtk-cursor-theme-size=32", written)
 
+    def test_gtk_csd_window_buttons_and_scaled_syntax(self):
+        sys.path[:0] = [self.folder.name, str(SESSION_SOURCE_DIR)]
+        try:
+            import make_app_theme
+        finally:
+            del sys.path[:2]
+        theme = {
+            "controls": {"window_color": "#ededed", "text_color": "#000000"},
+            "window": {
+                "buttons": {
+                    "size": [16, 16],
+                    "spacing": 4,
+                    "hover_together": True,
+                    "close": {"normal": {"image": "images/close-normal.png"},
+                              "hover": {"image": "images/close-hover.png"}},
+                }
+            },
+        }
+        for version in ("gtk-3.0", "gtk-4.0"):
+            css, _ = make_app_theme.gtk_css(theme, self.home, version)
+            with self.subTest(version=version):
+                self.assertNotIn("!important", css)
+                self.assertNotIn("image-set(", css)
+                self.assertIn('-gtk-scaled(url("assets/close-normal.png")', css)
+                self.assertIn("min-width: 16px;", css)
+                if version == "gtk-4.0":
+                    self.assertIn("border-spacing: 4px;", css)
+                    self.assertIn("windowcontrols:hover > button.image-button.close", css)
+                else:
+                    self.assertIn("margin: 0 2px;", css)
+                    self.assertIn("headerbar button.titlebutton.close:not(.appmenu)", css)
+
 
 class TestGameSettings(SessionTestCase):
     def setUp(self):
