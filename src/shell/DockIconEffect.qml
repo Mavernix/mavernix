@@ -17,6 +17,10 @@ Item {
     id: effect
 
     property string iconSource: ""
+    property var stackEntries: []
+    property var icons: null
+    property var previewFrame: null
+    readonly property bool hasStack: stackEntries && stackEntries.length > 0 && icons !== null
     // The largest width this item gets.
     required property real drawnWidth
     // Height over width, fixed so the drawn shape never changes.
@@ -52,17 +56,29 @@ Item {
             id: picture
             anchors.fill: parent
             visible: false
-            source: effect.iconSource
+            source: effect.hasStack ? "" : effect.iconSource
             // A fixed square, so magnification does not reload the picture
             // at every step.
             sourceSize.width: effect.drawnWidth * Screen.devicePixelRatio
             sourceSize.height: effect.drawnWidth * Screen.devicePixelRatio
         }
 
+        FolderStackIcon {
+            id: stackPicture
+            anchors.fill: parent
+            visible: false
+            layer.enabled: effect.hasStack
+            entries: effect.stackEntries
+            icons: effect.icons
+            previewFrame: effect.previewFrame
+            drawnWidth: effect.drawnWidth
+            shadowEnabled: false
+        }
+
         MultiEffect {
             anchors.fill: parent
-            source: picture
-            visible: effect.iconSource !== ""
+            source: effect.hasStack ? stackPicture : picture
+            visible: effect.hasStack || effect.iconSource !== ""
 
             blurEnabled: effect.blurRadius > 0
             // blurMax stays fixed because changing it rebuilds the effect;

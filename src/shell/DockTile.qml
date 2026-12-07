@@ -6,6 +6,7 @@ import QtQuick
 import QtQuick.Effects
 import Quickshell
 import Quickshell.Wayland
+import Shell.Native
 import "ApplicationEntry.js" as ApplicationEntry
 import "ApplicationName.js" as ApplicationName
 import "StartProgram.js" as StartProgram
@@ -36,7 +37,27 @@ Item {
     property string shellAction: ""
     signal shellActionWanted(string action)
     property bool opensFolder: false
+    property var custom: null
+    property var folders: null
+    property var previewFrame: null
     signal folderWanted()
+
+    readonly property bool isProgramFolder: opensFolder && folders !== null && folders.isProgramFolder(custom)
+    readonly property bool showsStack: opensFolder && folders !== null && folders.displayOf(custom) === "stack"
+    FolderContents {
+        id: stackContents
+        path: (tile.opensFolder && !tile.isProgramFolder && tile.showsStack && (tile.custom?.folder ?? "") !== "")
+            ? tile.folders.expandedPath(tile.custom.folder) : ""
+        order: tile.custom?.order ?? "name"
+    }
+    readonly property var stackEntries: {
+        if (!showsStack || custom === null || folders === null) {
+            return []
+        }
+        const list = isProgramFolder ? folders.programEntries(custom) : stackContents.entries
+        return list.slice(0, 4)
+    }
+    readonly property bool hasStackPreview: showsStack && stackEntries.length > 0
     required property int margin
     required property var bounce
     // A pressed icon's colours are multiplied by this.
@@ -66,6 +87,9 @@ Item {
     readonly property string iconSource: {
         if (pictureComing) {
             return ""
+        }
+        if (hasStackPreview) {
+            return themeIcons.forFolderEntry(stackEntries[0])
         }
         if (picture !== "") {
             return picture
@@ -160,7 +184,7 @@ Item {
 
     Image {
         id: icon
-        visible: tile.iconSource !== ""
+        visible: !tile.hasStackPreview && tile.iconSource !== ""
         x: tile.margin
         y: tile.height - height
         width: tile.iconSize
@@ -183,6 +207,23 @@ Item {
             colorization: 1 - tile.pressedDarken
             colorizationColor: "black"
         }
+    }
+
+    FolderStackIcon {
+        id: stackIcon
+        visible: tile.hasStackPreview
+        x: tile.margin
+        y: tile.height - height
+        width: tile.iconSize
+        height: tile.iconSize
+        entries: tile.stackEntries
+        icons: themeIcons
+        previewFrame: tile.previewFrame
+        drawnWidth: icon.drawnSide
+        scale: tile.smallestAppearScale + (1 - tile.smallestAppearScale) * tile.appeared
+        opacity: tile.shownShare
+        pressed: press.pressed
+        pressedDarken: tile.pressedDarken
     }
 
     readonly property string labelText: {

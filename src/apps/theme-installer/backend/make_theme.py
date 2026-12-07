@@ -1832,7 +1832,7 @@ open_image = "images/dock-folder-open.png"
 icon_size = 64
 pitch = 64
 turn_per_entry = 1.5
-most_entries = 8
+most_entries = 16
 label_gap = 5
 label_lift = 2
 label_width = 240
@@ -2047,13 +2047,15 @@ close_duration_ms = 220
 
 [animation.dock_folder]
 kind = "grow"
-duration_ms = 180
-close_duration_ms = 110
+duration_ms = 220
+close_duration_ms = 150
+curve = "ease-out-cubic"
 
 [animation.dock_folder_fan]
 kind = "rise"
-duration_ms = 300
-close_duration_ms = 160
+duration_ms = 210
+close_duration_ms = 150
+curve = "ease-out-quart"
 
 [animation.app_grid_page]
 kind = "slide"

@@ -5,6 +5,7 @@
 import QtQuick
 import Quickshell
 import Quickshell.Wayland
+import "ThemeValues.js" as ThemeValues
 
 PanelWindow {
     id: overlay
@@ -36,9 +37,21 @@ PanelWindow {
     readonly property var motions: settings.theme.animation ?? ({})
     readonly property var motion:
         (view === "fan" ? motions.dock_folder_fan : motions.dock_folder) ?? ({ kind: "none" })
-    readonly property int openDuration: motion.kind === "none" ? 0 : (motion.duration_ms ?? 150)
-    readonly property int closeDuration: motion.kind === "none" ? 0
-                                         : (motion.close_duration_ms ?? openDuration)
+    readonly property int rawOpenDuration: motion.kind === "none" ? 0 : (motion.duration_ms ?? 210)
+    readonly property int rawCloseDuration: motion.kind === "none" ? 0
+                                            : (motion.close_duration_ms ?? rawOpenDuration)
+    readonly property int openDuration: {
+        if (motion.kind === "none" || motion.curve !== undefined) {
+            return rawOpenDuration
+        }
+        return view === "fan" ? Math.min(rawOpenDuration, 210) : Math.max(rawOpenDuration, 220)
+    }
+    readonly property int closeDuration: {
+        if (motion.kind === "none" || motion.curve !== undefined) {
+            return rawCloseDuration
+        }
+        return view === "fan" ? Math.min(rawCloseDuration, 150) : Math.max(rawCloseDuration, 150)
+    }
     property real shown: open ? 1 : 0
     onOpenChanged: {
         if (open) {
@@ -48,7 +61,13 @@ PanelWindow {
         }
     }
     Behavior on shown {
-        NumberAnimation { duration: overlay.open ? overlay.openDuration : overlay.closeDuration }
+        NumberAnimation {
+            duration: overlay.open ? overlay.openDuration : overlay.closeDuration
+            easing.type: ThemeValues.easing(
+                overlay.open
+                    ? (overlay.motion.curve ?? (overlay.view === "fan" ? "ease-out-quart" : "ease-out-cubic"))
+                    : (overlay.motion.close_curve ?? "ease-in-cubic"))
+        }
     }
 
     // The window stays until the going-away motion is over, and then for a
@@ -122,6 +141,9 @@ PanelWindow {
         entries: overlay.entries
         openLabel: overlay.openLabel
         moreLabel: overlay.moreLabel
+        freeHeight: Math.max(200, overlay.anchorY - (overlay.settings.theme.panel?.height ?? 0) - 24)
+        freeWidth: overlay.width
+        anchorScreenX: overlay.anchorX
         x: overlay.anchorX
         y: overlay.anchorY
         shown: overlay.shown

@@ -59,6 +59,7 @@ PanelWindow {
     readonly property var looks: settings.theme.dock
     readonly property var config: settings.config.dock
     readonly property string themeDirectory: settings.theme_directory
+    readonly property var previewFrame: settings.theme.desktop?.icons?.preview_frame ?? null
 
 
     // Publish shelf geometry as its size, screen or visibility changes.
@@ -1082,6 +1083,9 @@ PanelWindow {
 
             visible: !place.isSeparator && dock.looks.icon_shadow !== undefined
             iconSource: tile?.iconSource ?? ""
+            stackEntries: tile?.stackEntries ?? []
+            icons: themeIcons
+            previewFrame: dock.previewFrame
             tint: dock.looks.icon_shadow?.color ?? "#00000000"
             opacity: tile?.shownShare ?? 1
             blurRadius: dock.looks.icon_shadow?.blur ?? 0
@@ -1139,6 +1143,9 @@ PanelWindow {
 
                 visible: !place.isSeparator && dock.looks.icon_shadow !== undefined
                 iconSource: tile?.iconSource ?? ""
+                stackEntries: tile?.stackEntries ?? []
+                icons: themeIcons
+                previewFrame: dock.previewFrame
                 tint: dock.looks.icon_shadow?.color ?? "#00000000"
                 opacity: tile?.shownShare ?? 1
                 blurRadius: dock.looks.icon_shadow?.blur ?? 0
@@ -1266,6 +1273,9 @@ PanelWindow {
 
                 visible: !place.isSeparator
                 iconSource: tile?.iconSource ?? ""
+                stackEntries: tile?.stackEntries ?? []
+                icons: themeIcons
+                previewFrame: dock.previewFrame
                 upsideDown: true
                 blurRadius: reflections.looks.blur * width
                 contrast: reflections.looks.contrast
@@ -1295,6 +1305,9 @@ PanelWindow {
 
             visible: !place.isSeparator
             iconSource: tile?.iconSource ?? ""
+            stackEntries: tile?.stackEntries ?? []
+            icons: themeIcons
+            previewFrame: dock.previewFrame
             tint: dock.looks.floor_shadow.color
             opacity: tile?.shownShare ?? 1
             blurRadius: dock.looks.floor_shadow.blur * iconSize
@@ -1358,9 +1371,11 @@ PanelWindow {
             foreignIconFill: dock.looks.foreign_icon_fill ?? 0.9
             choices: dock.choices
             minimizedWindow: place.window
-            readonly property var custom: place.custom ?? null
+            custom: place.custom ?? null
+            folders: folders
+            previewFrame: dock.previewFrame
             readonly property bool showsOpenFolder:
-                index === dock.folderIndex && dock.looks.folder?.open_image !== undefined
+                index === dock.folderIndex && dock.looks.folder?.open_image !== undefined && !hasStackPreview
             // A minimised window's tile is empty while its picture is being made.
             pictureComing: place.window !== null && dock.showsWindowPictures
                 && dock.windowPictureComing(place.window)
@@ -1536,6 +1551,9 @@ PanelWindow {
             folders.openEntry(place.custom, listedFiles[id - menus.fileBaseId].path)
         } else if (id === menus.openFolderId) {
             folders.openWhole(place.custom)
+        } else if (id >= menus.displayBaseId) {
+            const changed = Object.assign({}, place.custom, { display: folders.displays[id - menus.displayBaseId] })
+            choices.set("dock", "groups", groupsReplacing(place.listedAs, changed))
         } else if (id >= menus.addFolderBaseId) {
             addFolder(addableFolders[id - menus.addFolderBaseId].place)
         } else if (id >= menus.actionBaseId) {

@@ -44,6 +44,7 @@ QtObject {
     readonly property int viewBaseId: 300
     readonly property int actionBaseId: 400
     readonly property int addFolderBaseId: 500
+    readonly property int displayBaseId: 600
     readonly property int fileBaseId: 10000
 
     function entry(id, label, enabled, children) {
@@ -152,12 +153,18 @@ QtObject {
         const orderWords = [words.sort_name ?? "Name", words.sort_added ?? "Date added",
                             words.sort_modified ?? "Date modified",
                             words.sort_created ?? "Date created", words.sort_kind ?? "Kind"]
+        const displayWords = { stack: words.display_stack ?? "Stack",
+                               folder: words.display_folder ?? "Folder" }
         const viewWords = { fan: words.view_fan ?? "Fan", grid: words.view_grid ?? "Grid",
                             list: words.view_list ?? "List" }
 
         const items = [heading(words.sort_by ?? "Sort by")]
         dockFolders.orders.forEach((order, number) => items.push(
             ticked(orderBaseId + number, orderWords[number], (folder.order ?? "name") === order)))
+        items.push(separator())
+        items.push(heading(words.display_as ?? "Display as"))
+        dockFolders.displays.forEach((display, number) => items.push(
+            ticked(displayBaseId + number, displayWords[display], dockFolders.displayOf(folder) === display)))
         items.push(separator())
         items.push(heading(words.view_as ?? "Show contents as"))
         dockFolders.views.forEach((view, number) => items.push(
