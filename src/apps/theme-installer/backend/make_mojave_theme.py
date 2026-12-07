@@ -1200,10 +1200,14 @@ name = {{ color = "#ffffff", height = 18, padding = 12, gap = 8, background = {{
 appear_after_ms = 190
 
 [search]
-width = 520
+width = 680
+placement = "centered"
+top_share = 0.27
+headings = "above"
+heading_row_height = 24
 right_inset = 46
-header_height = 44
-header_background = {{ color = "{palette["menu_bg"]}" }}
+header_height = 56
+header_background = {{ color = "#00000000" }}
 header_line_color = "{palette["border"]}"
 header_text_color = "{palette["text"]}"
 label_gap = 6
@@ -1212,23 +1216,26 @@ heading_gap = 8
 heading_color = "{palette["secondary_text"]}"
 heading_column_color = "{palette["base_bg"]}"
 divider_color = "{palette["menu_sep"]}"
-field_inset = 10
-field_right = 10
+field_inset = 8
+field_right = 8
 field_top = 8
-field_height = 28
-field_text_baseline_row = 19
-field = {{ color = "{palette["base_bg"]}", radius = 6, border = {{ width = 1, color = "{palette["border"]}" }} }}
-field_text_inset = 10
+field_height = 40
+field_font_size = 20
+field_icon_size = 22
+field_icon_inset = 12
+field_text_baseline_row = 27
+field = {{ color = "#00000000", radius = 0 }}
+field_text_inset = 42
 field_text_color = "{palette["text"]}"
-row_height = 22
+row_height = 24
 highlight = {{ color = "{accent}" }}
 highlight_text_color = "{palette["accent_text"]}"
-row_gap = 2
+row_gap = 0
 kind_gap = 8
 results_padding = 6
-icon_size = 16
-icon_inset = 10
-name_inset = 34
+icon_size = 20
+icon_inset = 14
+name_inset = 44
 
 [search.clear_button]
 size = 14
@@ -1240,6 +1247,8 @@ cross_thickness = 2
 
 [search.box]
 background = "{palette["menu_bg"]}"
+corner_radius = 12
+shadow = {{ color = "#00000066", offset = [0, 14], blur = 28 }}
 
 [screenshot_flash]
 color = "#ffffff"

@@ -1314,6 +1314,11 @@ class TestMojaveTheme(SessionTestCase):
         self.assertEqual(light_cfg["dock"]["shelf"]["shape"], "box")
         self.assertEqual(dark_cfg["dock"]["shelf"]["shape"], "box")
         self.assertTrue(light_cfg["dock"]["shelf"]["flat_bottom"])
+        for cfg in (light_cfg, dark_cfg):
+            self.assertEqual(cfg["search"]["placement"], "centered")
+            self.assertEqual(cfg["search"]["headings"], "above")
+            self.assertEqual(cfg["search"]["header_background"], {"color": "#00000000"})
+            self.assertEqual(cfg["search"]["box"]["corner_radius"], 12)
         self.assertEqual(light_cfg["dock"]["shelf"]["background"]["radius"], 5)
         for cfg in (light_cfg, dark_cfg):
             self.assertIsInstance(cfg["dock"]["base"], list)
@@ -1346,7 +1351,8 @@ class TestMojaveTheme(SessionTestCase):
                 p1 = td / cfg["controls"][sec][img_k]
                 p2 = p1.parent / f"{p1.stem}@2x{p1.suffix}"
                 for d, p in ((1, p1), (2, p2)):
-                    w, h = Image.open(p).size
+                    with Image.open(p) as im:
+                        w, h = im.size
                     self.assertGreater(w - right * d, left * d)
                     self.assertGreater(h - bottom * d, top * d)
 

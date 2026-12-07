@@ -104,6 +104,7 @@ desktop_numbered_name = "Desktop %1"
 flash = false
 
 [search]
+placeholder = "Spotlight Search"
 top_hit_label = "Top Hit"
 web_label = "Web Searches"
 web = [

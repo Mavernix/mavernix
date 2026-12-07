@@ -112,8 +112,13 @@ def unknown_keys(theme, format_keys):
         if dotted in known or any(dotted.startswith(reported + ".") for reported in unknown):
             continue
         lender = next((table for table in borrowed if dotted.startswith(table + ".")), None)
-        if lender is not None and borrowed[lender] + dotted[len(lender):] in known:
-            continue
+        if lender is not None:
+            from_lender = borrowed[lender] + dotted[len(lender):]
+            if from_lender in known:
+                continue
+            lender_around = nearest_known(from_lender, known)
+            if lender_around != "" and lender_around not in tables:
+                continue
         around = nearest_known(dotted, known)
         if around == "" or around in tables:
             unknown.append(dotted)

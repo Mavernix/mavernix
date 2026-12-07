@@ -188,3 +188,141 @@ table = "dock.separator"
 key = "top_gap"
 was = 6
 now = 4
+
+# Spotlight as since OS X 10.10: a wide bar in the upper middle of the screen,
+# with the kinds' names over their results.
+[[update]]
+revision = 6
+
+[update.settings.search]
+placement = "centered"
+top_share = 0.27
+headings = "above"
+heading_row_height = 24
+field_font_size = 20
+field_icon_size = 22
+field_icon_inset = 12
+
+[update.settings."search.box"]
+corner_radius = 12
+
+[[update.corrections]]
+table = "search"
+key = "width"
+was = 520
+now = 680
+
+[[update.corrections]]
+table = "search"
+key = "header_height"
+was = 44
+now = 56
+
+[[update.corrections]]
+table = "search"
+key = "field_inset"
+was = 10
+now = 8
+
+[[update.corrections]]
+table = "search"
+key = "field_right"
+was = 10
+now = 8
+
+[[update.corrections]]
+table = "search"
+key = "field_height"
+was = 28
+now = 40
+
+[[update.corrections]]
+table = "search"
+key = "field_text_baseline_row"
+was = 19
+now = 27
+
+[[update.corrections]]
+table = "search"
+key = "field_text_inset"
+was = 10
+now = 42
+
+[[update.corrections]]
+table = "search"
+key = "row_height"
+was = 22
+now = 24
+
+[[update.corrections]]
+table = "search"
+key = "row_gap"
+was = 2
+now = 0
+
+[[update.corrections]]
+table = "search"
+key = "kind_gap"
+was = 8
+now = 0
+
+[[update.corrections]]
+table = "search"
+key = "icon_size"
+was = 16
+now = 20
+
+[[update.corrections]]
+table = "search"
+key = "icon_inset"
+was = 10
+now = 14
+
+[[update.corrections]]
+table = "search"
+key = "name_inset"
+was = 34
+now = 44
+
+[[update.corrections]]
+table = "search"
+key = "field"
+was = { color = "#ffffffff", radius = 6, border = { width = 1, color = "#ccccccff" } }
+now = { color = "#00000000", radius = 0 }
+themes = ["mojave"]
+
+[[update.corrections]]
+table = "search"
+key = "field"
+was = { color = "#1e1e1eff", radius = 6, border = { width = 1, color = "#ffffff19" } }
+now = { color = "#00000000", radius = 0 }
+themes = ["mojave-dark"]
+
+# Keep the floating Spotlight bar seamless across its rounded corners, with
+# a deeper floating shadow and room between result sections.
+[[update]]
+revision = 7
+
+[update.settings."search.box"]
+shadow = { color = "#00000066", offset = [0, 14], blur = 28 }
+
+[[update.corrections]]
+table = "search"
+key = "header_background"
+was = { color = "#f4f4f6eb" }
+now = { color = "#00000000" }
+themes = ["mojave"]
+
+[[update.corrections]]
+table = "search"
+key = "header_background"
+was = { color = "#28282aeb" }
+now = { color = "#00000000" }
+themes = ["mojave-dark"]
+
+[[update.corrections]]
+table = "search"
+key = "kind_gap"
+was = 0
+now = 8
+

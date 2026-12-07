@@ -7,6 +7,7 @@
 // through an index.
 
 import QtQuick
+import QtQuick.Effects
 import Quickshell
 import Quickshell.Io
 import Quickshell.Wayland
@@ -237,7 +238,14 @@ PanelWindow {
         elide: Text.ElideRight
     }
 
-    readonly property real headingWidth: looks.heading_width ?? 110
+    // placement "centered": a box in the upper middle of the screen, rounded
+    // all round (Spotlight since OS X 10.10); the default hangs from the panel.
+    readonly property bool centered: (looks.placement ?? "panel") === "centered"
+    // headings "above": a kind's name is a row of its own over its results,
+    // rather than a column beside them.
+    readonly property bool headingsAbove: (looks.headings ?? "beside") === "above"
+    readonly property real headingRowHeight: looks.heading_row_height ?? 22
+    readonly property real headingWidth: headingsAbove ? 0 : (looks.heading_width ?? 110)
     readonly property real rowHeight: looks.row_height ?? 22
     readonly property real iconSize: looks.icon_size ?? 16
     // Drawn like a menu's marked item unless the theme gives its own colours.
@@ -248,8 +256,10 @@ PanelWindow {
     Item {
         id: box
         width: search.looks.width ?? 420
-        x: search.width - width - (search.looks.right_inset ?? 12)
-        y: search.theme.panel?.height ?? 0
+        x: search.centered ? Math.round((search.width - width) / 2)
+                           : search.width - width - (search.looks.right_inset ?? 12)
+        y: search.centered ? Math.round(search.height * (search.looks.top_share ?? 0.25))
+                           : (search.theme.panel?.height ?? 0)
         height: header.height + results.height
 
         // Keeps presses on the box from closing it.
@@ -258,12 +268,12 @@ PanelWindow {
         }
         BoxFrame {
             looks: Object.assign({}, search.menuLooks, search.looks.box ?? ({}))
-            squareTopLeft: true
-            squareTopRight: true
+            squareTopLeft: !search.centered
+            squareTopRight: !search.centered
         }
 
         Rectangle {
-            visible: search.looks.heading_column_color !== undefined
+            visible: search.looks.heading_column_color !== undefined && !search.headingsAbove
             y: header.height
             width: search.headingWidth
             height: results.height
@@ -271,7 +281,7 @@ PanelWindow {
             color: ThemeValues.color(search.looks.heading_column_color ?? "#00000000")
         }
         Rectangle {
-            visible: search.looks.divider_color !== undefined
+            visible: search.looks.divider_color !== undefined && !search.headingsAbove
             x: search.headingWidth
             y: header.height
             width: 1
@@ -291,6 +301,7 @@ PanelWindow {
             }
             Rectangle {
                 visible: search.looks.header_line_color !== undefined
+                         && (!search.centered || search.rows.length > 0)
                 anchors.bottom: parent.bottom
                 width: parent.width
                 height: 1
@@ -309,10 +320,10 @@ PanelWindow {
             SearchText {
                 id: label
                 face: search.theme.fonts.search_label ?? search.theme.fonts.menu
-                width: search.headingWidth - (search.looks.label_gap ?? 8)
+                width: Math.max(0, search.headingWidth - (search.looks.label_gap ?? 8))
                 horizontalAlignment: Text.AlignRight
                 anchors.verticalCenter: parent.verticalCenter
-                text: search.wishes.label ?? ""
+                text: search.headingsAbove ? "" : (search.wishes.label ?? "")
                 color: ThemeValues.color(search.looks.header_text_color ?? "#ffffff")
             }
 
@@ -328,6 +339,41 @@ PanelWindow {
                     fill: search.looks.field ?? ({ color: "#ffffff", radius: 4 })
                     themeDirectory: search.themeDirectory
                 }
+                // The magnifier at the field's start, if the theme sizes it.
+                Image {
+                    id: fieldIcon
+                    readonly property color iconColor: ThemeValues.color(search.looks.heading_color ?? "#808080")
+                    visible: search.looks.field_icon_size !== undefined
+                    x: search.looks.field_icon_inset ?? 10
+                    anchors.verticalCenter: parent.verticalCenter
+                    width: search.looks.field_icon_size ?? 0
+                    height: width
+                    sourceSize: Qt.size(width * 2, height * 2)
+                    source: {
+                        if (!visible) {
+                            return ""
+                        }
+                        const symbolic = themeIcons.find("edit-find-symbolic")
+                        return symbolic !== "" ? symbolic : themeIcons.path("edit-find")
+                    }
+                    opacity: iconColor.a
+                    layer.enabled: true
+                    layer.effect: MultiEffect {
+                        brightness: 1.0
+                        colorization: 1.0
+                        colorizationColor: Qt.rgba(fieldIcon.iconColor.r, fieldIcon.iconColor.g, fieldIcon.iconColor.b, 1)
+                    }
+                }
+                SearchText {
+                    visible: search.centered && field.text === ""
+                    x: field.x
+                    y: field.y
+                    width: field.width
+                    font.family: field.font.family
+                    font.pixelSize: field.font.pixelSize
+                    text: search.wishes.placeholder ?? search.wishes.label ?? ""
+                    color: ThemeValues.color(search.looks.heading_color ?? "#808080")
+                }
                 TextInput {
                     id: field
                     x: search.looks.field_text_inset ?? 10
@@ -340,7 +386,7 @@ PanelWindow {
                     color: ThemeValues.color(search.looks.field_text_color ?? "#000000")
                     readonly property var face: search.theme.fonts.search ?? search.theme.fonts.menu
                     font.family: face.family
-                    font.pixelSize: face.size
+                    font.pixelSize: search.looks.field_font_size ?? face.size
 
                     Keys.onEscapePressed: search.open = false
                     Keys.onDownPressed: search.marked = Math.min(search.rows.length - 1, search.marked + 1)
@@ -404,11 +450,33 @@ PanelWindow {
                         return modelData.heading !== "" ? (search.looks.kind_gap ?? 10)
                                                         : (search.looks.row_gap ?? 0)
                     }
+                    readonly property real headingAbove:
+                        search.headingsAbove && modelData.heading !== "" ? search.headingRowHeight : 0
                     width: results.width
-                    height: search.rowHeight + gapAbove
+                    height: search.rowHeight + gapAbove + headingAbove
+
+                    Rectangle {
+                        visible: row.index > 0 && row.headingAbove > 0 && search.looks.header_line_color !== undefined
+                        x: search.looks.icon_inset ?? 9
+                        y: Math.floor(row.gapAbove / 2)
+                        width: parent.width - 2 * x
+                        height: 1
+                        color: ThemeValues.color(search.looks.header_line_color ?? "#00000000")
+                    }
+
+                    SearchText {
+                        visible: row.headingAbove > 0
+                        face: search.theme.fonts.search_heading ?? search.theme.fonts.menu
+                        x: search.looks.icon_inset ?? 9
+                        y: row.gapAbove
+                        height: row.headingAbove
+                        verticalAlignment: Text.AlignVCenter
+                        text: row.modelData.heading
+                        color: ThemeValues.color(search.looks.heading_color ?? "#808080")
+                    }
 
                     Item {
-                        y: row.gapAbove
+                        y: row.gapAbove + row.headingAbove
                         width: parent.width
                         height: search.rowHeight
 
@@ -419,8 +487,9 @@ PanelWindow {
                             themeDirectory: search.themeDirectory
                         }
                         SearchText {
+                            visible: !search.headingsAbove
                             face: search.theme.fonts.search_heading ?? search.theme.fonts.menu
-                            width: search.headingWidth - (search.looks.heading_gap ?? 8)
+                            width: Math.max(0, search.headingWidth - (search.looks.heading_gap ?? 8))
                             horizontalAlignment: Text.AlignRight
                             anchors.verticalCenter: parent.verticalCenter
                             text: row.modelData.heading

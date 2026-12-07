@@ -312,7 +312,14 @@ Fonts: `[fonts].search` (the field's text and the results' names), `search_headi
 ```toml
 [search]
 width = 420
-right_inset = 8                          # from the box to the screen's edge
+placement = "panel"                      # optional: "panel" hangs the box from the panel; "centered" puts it in the upper middle of the screen, rounded all round
+top_share = 0.25                         # optional, centered: the box's top, as a share of the screen's height
+headings = "beside"                      # optional: "above" makes each kind's name a row over its results instead of a column
+heading_row_height = 22                  # optional, headings above: the height of that row
+field_font_size = 20                     # optional: the field's text size, if not [fonts].search's
+field_icon_size = 22                     # optional: a magnifier (the icon edit-find) at the field's start
+field_icon_inset = 10                    # optional: from the field's start to the magnifier
+right_inset = 8                          # from the box to the screen's edge (panel placement)
 header_height = 40                       # the strip with label and field
 header_background = { color = "#e4e4e4" }   # any fill
 header_line_color = "#c0c0c0"            # optional: the strip's last row
@@ -350,7 +357,7 @@ cross_color = "#ffffff"
 cross_length = 7
 cross_thickness = 1.5
 
-[search.box]                             # optional: what differs from a menu's box, key by key
+[search.box]                             # optional, any key of [menu]: what differs from a menu's box, key by key
 background = "#f6f6f6f7"
 ```
 
