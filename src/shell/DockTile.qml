@@ -37,6 +37,7 @@ Item {
     property string shellAction: ""
     signal shellActionWanted(string action)
     property bool opensFolder: false
+    property bool folderOpen: false
     property var custom: null
     property var dockFolders: null
     property var previewFrame: null
@@ -57,7 +58,8 @@ Item {
         const list = isProgramFolder ? dockFolders.programEntries(custom) : stackContents.entries
         return list.slice(0, 4)
     }
-    readonly property bool hasStackPreview: showsStack && stackEntries.length > 0
+    readonly property bool hasStackPreview: !folderOpen && showsStack && stackEntries.length > 0
+    readonly property var shownStackEntries: hasStackPreview ? stackEntries : []
     required property int margin
     required property var bounce
     // A pressed icon's colours are multiplied by this.

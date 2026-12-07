@@ -1084,7 +1084,7 @@ PanelWindow {
 
             visible: !place.isSeparator && dock.looks.icon_shadow !== undefined
             iconSource: tile?.iconSource ?? ""
-            stackEntries: tile?.stackEntries ?? []
+            stackEntries: tile?.shownStackEntries ?? []
             icons: themeIcons
             previewFrame: dock.previewFrame
             tint: dock.looks.icon_shadow?.color ?? "#00000000"
@@ -1144,7 +1144,7 @@ PanelWindow {
 
                 visible: !place.isSeparator && dock.looks.icon_shadow !== undefined
                 iconSource: tile?.iconSource ?? ""
-                stackEntries: tile?.stackEntries ?? []
+                stackEntries: tile?.shownStackEntries ?? []
                 icons: themeIcons
                 previewFrame: dock.previewFrame
                 tint: dock.looks.icon_shadow?.color ?? "#00000000"
@@ -1274,7 +1274,7 @@ PanelWindow {
 
                 visible: !place.isSeparator
                 iconSource: tile?.iconSource ?? ""
-                stackEntries: tile?.stackEntries ?? []
+                stackEntries: tile?.shownStackEntries ?? []
                 icons: themeIcons
                 previewFrame: dock.previewFrame
                 upsideDown: true
@@ -1306,7 +1306,7 @@ PanelWindow {
 
             visible: !place.isSeparator
             iconSource: tile?.iconSource ?? ""
-            stackEntries: tile?.stackEntries ?? []
+            stackEntries: tile?.shownStackEntries ?? []
             icons: themeIcons
             previewFrame: dock.previewFrame
             tint: dock.looks.floor_shadow.color
@@ -1376,7 +1376,8 @@ PanelWindow {
             dockFolders: folders
             previewFrame: dock.previewFrame
             readonly property bool showsOpenFolder:
-                index === dock.folderIndex && dock.looks.folder?.open_image !== undefined && !hasStackPreview
+                index === dock.folderIndex && dock.looks.folder?.open_image !== undefined
+            folderOpen: showsOpenFolder
             // A minimised window's tile is empty while its picture is being made.
             pictureComing: place.window !== null && dock.showsWindowPictures
                 && dock.windowPictureComing(place.window)
