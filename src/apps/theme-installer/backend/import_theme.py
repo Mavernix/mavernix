@@ -470,15 +470,17 @@ def build_mojave(root, work, staging, report):
     """Builds Mojave (light + dark) from macOS 10.14 artwork."""
     report.stage("decode")
     appearance = root / "System/Library/CoreServices/SystemAppearance.bundle/Contents/Resources"
-    if not (appearance / "SystemAppearance.car").is_file() or not (appearance / "DarkAppearance.car").is_file():
-        raise InstallerProblem("This image does not contain macOS 10.14 Mojave's SystemAppearance.car and DarkAppearance.car.")
+    has_dark = (appearance / "DarkAquaAppearance.car").is_file() or (appearance / "DarkAppearance.car").is_file()
+    if not (appearance / "SystemAppearance.car").is_file() or not has_dark:
+        raise InstallerProblem("This image does not contain macOS 10.14 Mojave's SystemAppearance.car and DarkAquaAppearance.car.")
 
     artwork = work / "artwork"
     car_targets = [
         ("light appearance artwork", appearance / "SystemAppearance.car", artwork / "system-appearance"),
-        ("dark appearance artwork", appearance / "DarkAppearance.car", artwork / "dark-appearance"),
+        ("dark mode artwork", appearance / "DarkAquaAppearance.car", artwork / "dark-aqua-appearance"),
+        ("dark vibrancy artwork", appearance / "DarkAppearance.car", artwork / "dark-appearance"),
         ("vibrant light artwork", appearance / "VibrantLightAppearance.car", artwork / "vibrant-light"),
-        ("vibrant dark artwork", appearance / "VibrantDarkAppearance.car", artwork / "vibrant-dark"),
+        ("system assets artwork", appearance / "Assets.car", artwork / "assets"),
         ("Dock artwork", root / "System/Library/CoreServices/Dock.app/Contents/Resources/Assets.car", artwork / "dock"),
     ]
     available = [(label, src_file, out) for label, src_file, out in car_targets if src_file.is_file()]

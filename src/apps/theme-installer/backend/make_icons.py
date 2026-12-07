@@ -568,9 +568,10 @@ def extract_sizes(icns_file, work_directory):
     work_directory.mkdir(parents=True)
     result = subprocess.run(
         ["icns2png", "-x", "-o", str(work_directory), str(icns_file)],
-        capture_output=True, text=True,
+        capture_output=True, encoding="utf-8", errors="replace",
     )
-    if result.returncode != 0:
+    direct_pngs = png_elements(icns_file)
+    if result.returncode != 0 and not direct_pngs:
         fail(f"icns2png could not read {icns_file}: {result.stderr.strip()}")
 
     by_size = {}
@@ -579,7 +580,7 @@ def extract_sizes(icns_file, work_directory):
         if match and match.group(1) == match.group(2):
             by_size[int(match.group(1))] = picture
 
-    for size, content in png_elements(icns_file).items():
+    for size, content in direct_pngs.items():
         picture = work_directory / f"direct-{size}.png"
         picture.write_bytes(content)
         by_size[size] = picture

@@ -82,18 +82,28 @@ def decode_lzvn(src, out=None, expected_len=None):
         if opc == 0x0E:  # nop
             pos += 1
             continue
-        if (opc & 0xF0) == 0xE0:  # sml_l
-            pos += 1
-            copy_literals(opc & 0x0F)
-            continue
-        if opc == 0xF0:  # lrg_l
+        if opc == 0xE0:  # lrg_l
             need(2)
             l_lit = src[pos + 1] + 16
             pos += 2
             copy_literals(l_lit)
             continue
+        if (opc & 0xF0) == 0xE0:  # sml_l (0xE1..0xEF)
+            pos += 1
+            copy_literals(opc & 0x0F)
+            continue
+        if opc == 0xF0:  # lrg_m (large match reusing prev_d)
+            need(2)
+            m_len = src[pos + 1] + 16
+            pos += 2
+            _copy_match(out, prev_d, m_len)
+            continue
+        if (opc & 0xF0) == 0xF0:  # sml_m (0xF1..0xFF, small match reusing prev_d)
+            pos += 1
+            _copy_match(out, prev_d, opc & 0x0F)
+            continue
 
-        if (opc & 0xF0) == 0x70 or (opc & 0xF0) == 0xF0:
+        if (opc & 0xF0) == 0x70:
             raise LzfseError(f"unknown LZVN opcode 0x{opc:02x}")
 
         if (opc & 0x07) == 0x06:  # pre_d
@@ -178,21 +188,18 @@ class _BackBitReader:
 def _init_fse_decoder_table(freqs, nstates):
     """Builds value-symbol FSE table: (k_bits, symbol, delta) per state."""
     table = []
-    # Match Apple's fse_init_decoder_table exact power-of-two scaling.
-    # For each symbol with freq > 0, compute k = clz(freq) and distribute entries.
+    # Exact Apple fse_init_decoder_table partition of [0, nstates).
     log2_states = nstates.bit_length() - 1
     for sym, freq in enumerate(freqs):
         if freq == 0:
             continue
         k = log2_states - (freq.bit_length() - 1)
-        if (freq << k) > nstates:
-            k -= 1
         j0 = ((2 * nstates) >> k) - freq
         for j in range(freq):
             if j < j0:
-                table.append((k, sym, (freq + j) << k))
+                table.append((k, sym, ((freq + j) << k) - nstates))
             else:
-                table.append((k - 1, sym, (j - j0) << (k - 1)))
+                table.append((k - 1, sym, ((freq + j) << (k - 1)) - nstates))
     if len(table) != nstates:
         raise LzfseError(f"FSE table size {len(table)} != expected {nstates}")
     return table
@@ -246,12 +253,12 @@ def _decode_lzfse_v1(header_bytes, body):
         lmd_bits,
     ) = struct.unpack_from("<5Ii3Hi", header_bytes, 0)
     # States follow in header_bytes at offset 36: 4 uint16 lit_state, then uint16 tables.
-    lit_states = list(struct.unpack_from("<4H", header_bytes, 36))
-    # Offsets 44..: l_freq(20*2), m_freq(20*2), d_freq(64*2), lit_freq(256*2)
-    l_freq = struct.unpack_from("<20H", header_bytes, 44)
-    m_freq = struct.unpack_from("<20H", header_bytes, 84)
-    d_freq = struct.unpack_from("<64H", header_bytes, 124)
-    lit_freq = struct.unpack_from("<256H", header_bytes, 252)
+    lit_states = list(struct.unpack_from("<4H", header_bytes, 34))
+    # Offsets 42..: l_freq(20*2), m_freq(20*2), d_freq(64*2), lit_freq(256*2)
+    l_freq = struct.unpack_from("<20H", header_bytes, 42)
+    m_freq = struct.unpack_from("<20H", header_bytes, 82)
+    d_freq = struct.unpack_from("<64H", header_bytes, 122)
+    lit_freq = struct.unpack_from("<256H", header_bytes, 250)
 
     lit_tbl = _init_fse_decoder_table(lit_freq, 1024)
     lit_stream = body[:n_lit_payload]
@@ -316,11 +323,11 @@ def _decode_lzfse_v2(stream, offset):
     n_lit_raw = f0 & 0xFFFFF
     n_lit_payload = (f0 >> 20) & 0xFFFFF
     n_matches = (f0 >> 40) & 0xFFFFF
-    lit_bits = sbits(f0, 60, 3)
+    lit_bits = ((f0 >> 60) & 0x7) - 7
 
     lit_states = [(f1 >> (10 * i)) & 0x3FF for i in range(4)]
     n_lmd_payload = (f1 >> 40) & 0xFFFFF
-    lmd_bits = sbits(f1, 60, 3)
+    lmd_bits = ((f1 >> 60) & 0x7) - 7
 
     header_size = f2 & 0xFFFFFFFF
     l_state = (f2 >> 32) & 0x3FF

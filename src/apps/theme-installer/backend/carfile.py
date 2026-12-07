@@ -63,12 +63,13 @@ KEY_LOOK, KEY_ELEMENT, KEY_PART, KEY_SCALE = 0, 1, 2, 12
 #   space, modification time, layout (u16), unused (u16), name of the source file (128 bytes, zero-padded),
 #   length of the tagged values, unknown, unused, length of the payload.
 RENDITION_HEADER = struct.Struct("<4sIIIII4sIIHH128sIIII")
-RENDITION_MAGIC = b"ISKP"
+RENDITION_MAGICS = (b"ISKP", b"ISTC")
 
 # Tagged values between header and payload: tag, length, then the value.
 TAGGED_VALUE = struct.Struct("<II")
-TAG_SLICES = 1001   # count, then x, y, width, height of each slice
-TAG_METRICS = 1003  # count, then the stretchable insets and the full size
+TAG_SLICES = 1001         # count, then x, y, width, height of each slice
+TAG_METRICS = 1003        # count, then the stretchable insets and the full size
+TAG_INTERNAL_LINK = 1010  # 'KLNI' reference into a layout-1004 packed atlas
 
 # --- Payloads --------------------------------------------------------------------
 # Pixels start with magic, version, a kind number and the length of the rest.
@@ -77,6 +78,10 @@ PIXELS_HEADER = struct.Struct("<4sIII")
 GRADIENT_HEADER = struct.Struct("<4sII")
 PIXELS_MAGIC = b"MLEP"
 PIXELS_MAGIC_ALT = b"CELM"
+PIXELS_MAGIC_LE = b"MLEC"
+KCBC_MAGIC = b"KCBC"
+RAWD_MAGIC = b"DWAR"
+KLNI_MAGIC = b"KLNI"
 GRADIENT_MAGIC = b"DARG"
 PDF_MAGIC = b"PDF "
 PIXELS_RAW = 0
@@ -85,6 +90,7 @@ PIXELS_ZLIB = 2
 PIXELS_LZVN = 3
 PIXELS_LZFSE = 4
 PIXELS_JPEG_OR_PNG = 6
+PIXELS_ATE = 10
 
 # A row-coded payload continues with: bytes per pixel, width, height, and
 # for each row the offset of that row's data from the start of this part.
@@ -181,27 +187,29 @@ def read_info_names(store, tree_name):
 
 
 def read_keyformat(store):
-    """Returns (key_struct, slot_map) from KEYFORMAT if present, else Sea Lion defaults."""
+    """Returns (key_struct, slot_map, attr_to_slot) from KEYFORMAT if present."""
     default_slots = {"look": 0, "element": 1, "part": 2, "size": 3, "direction": 4,
                      "value": 6, "state": 10, "scale": 12}
+    default_attrs = {tag: idx for idx, tag in enumerate(range(13))}
     if "KEYFORMAT" not in store.named:
-        return KEY, default_slots
+        return KEY, default_slots, default_attrs
     raw = store.block(store.named["KEYFORMAT"])
     magic, _version, count = struct.unpack_from("<4sII", raw, 0)
     if magic not in (b"tmfk", b"kfmt") or count == 0:
-        return KEY, default_slots
+        return KEY, default_slots, default_attrs
     attrs = struct.unpack_from(f"<{count}I", raw, 12)
-    # CoreUI attribute tag numbers -> slot names.
     tag_names = {
         0: "look", 1: "element", 2: "part", 3: "size", 4: "direction",
-        6: "value", 7: "appearance", 10: "state", 12: "scale",
-        15: "appearance", 17: "idiom", 20: "appearance",
+        6: "value", 7: "appearance", 8: "dim1", 9: "dim2", 10: "state",
+        12: "scale", 14: "presentation", 15: "appearance", 17: "idiom",
     }
     slots = {}
+    attr_to_slot = {}
     for index, tag in enumerate(attrs):
+        attr_to_slot[tag] = index
         if tag in tag_names and tag_names[tag] not in slots:
             slots[tag_names[tag]] = index
-    return struct.Struct(f"<{count}H"), slots
+    return struct.Struct(f"<{count}H"), slots, attr_to_slot
 
 
 def read_appearance_keys(store):
@@ -235,19 +243,31 @@ def read_colours(store):
 
 
 def read_tagged_values(record, start, length):
-    """The slices and metrics between header and payload, as lists of numbers."""
+    """The slices, metrics and atlas links between header and payload."""
     values = {}
     position = start
-    while position < start + length:
+    while position + TAGGED_VALUE.size <= start + length:
         tag, value_length = TAGGED_VALUE.unpack_from(record, position)
-        numbers = list(struct.unpack_from(f"<{value_length // 4}I", record, position + TAGGED_VALUE.size))
+        data_pos = position + TAGGED_VALUE.size
         if tag == TAG_SLICES:
+            numbers = list(struct.unpack_from(f"<{value_length // 4}I", record, data_pos))
             slice_count = numbers[0]
             values["slices"] = [numbers[1 + 4 * n:5 + 4 * n] for n in range(slice_count)]
         elif tag == TAG_METRICS:
-            values["metrics"] = numbers
-        else:
-            values[f"tag_{tag}"] = numbers
+            values["metrics"] = list(struct.unpack_from(f"<{value_length // 4}I", record, data_pos))
+        elif tag == TAG_INTERNAL_LINK and value_length >= 30:
+            body = record[data_pos:data_pos + value_length]
+            if body[:4] == KLNI_MAGIC:
+                _lm, _lver, rx, ry, rw, rh, _ll, kbl = struct.unpack_from("<4s5IHH", body, 0)
+                pairs = []
+                kp = 30
+                while kp + 4 <= min(len(body), 30 + kbl):
+                    attr, val = struct.unpack_from("<HH", body, kp)
+                    if attr == 0 and val == 0:
+                        break
+                    pairs.append((attr, val))
+                    kp += 4
+                values["internal_link"] = {"rect": (rx, ry, rw, rh), "attrs": pairs}
         position += TAGGED_VALUE.size + value_length
     return values
 
@@ -282,8 +302,8 @@ def decode_row_coded(payload, width, height):
     return bytes(pixels)
 
 
-def to_picture(raw_bytes, width, height, pixel_format):
-    # Support BGRA (4 bpp premultiplied ARGB) and GA8 (2 bpp gray+alpha).
+def to_picture(raw_bytes, width, height, pixel_format, bgr_order=False):
+    # Support BGRA (4 bpp) and GA8 (2 bpp gray+alpha).
     if pixel_format in (b"GA8 ", b" 8AG"):
         expected = width * height * 2
         if len(raw_bytes) < expected:
@@ -292,6 +312,8 @@ def to_picture(raw_bytes, width, height, pixel_format):
     expected = width * height * BYTES_PER_PIXEL
     if len(raw_bytes) < expected:
         return None
+    if bgr_order:
+        return Image.frombytes("RGBa", (width, height), raw_bytes[:expected], "raw", "BGRa").convert("RGBA")
     in_order = Image.frombytes("RGBA", (width, height), raw_bytes[:expected], "raw", "ARGB")
     return Image.frombytes("RGBa", (width, height), in_order.tobytes()).convert("RGBA")
 
@@ -304,8 +326,67 @@ def decode_compressed_pixels(kind, rest):
         if rest.startswith((apple_lzfse.BVX_RAW, apple_lzfse.BVX_LZVN, apple_lzfse.BVX1, apple_lzfse.BVX2)):
             return apple_lzfse.decode(rest)
         return apple_lzfse.decode_lzvn(rest)
-    if kind == PIXELS_LZFSE:
+    if kind in (PIXELS_LZFSE, PIXELS_ATE):
         return apple_lzfse.decode(rest)
+    return None
+
+
+def decode_mlec_pixels(payload, width, height, pixel_format):
+    """Decodes modern CoreUI MLEC (KCBC-chunked or direct LZFSE/LZVN/zlib) pixels."""
+    _magic, _ver, kind, _extra = PIXELS_HEADER.unpack_from(payload, 0)
+    bpp = 2 if pixel_format in (b"GA8 ", b" 8AG") else BYTES_PER_PIXEL
+    body = payload[PIXELS_HEADER.size:]
+    if body.startswith(KCBC_MAGIC):
+        pos = 0
+        raw = bytearray()
+        while pos + 20 <= len(body) and body[pos:pos + 4] == KCBC_MAGIC:
+            _cm, _c0, _c1, rows, clen = struct.unpack_from("<4sIIII", body, pos)
+            pos += 20
+            chunk = body[pos:pos + clen]
+            pos += clen
+            if chunk.startswith(b"bvx"):
+                dec = apple_lzfse.decode(chunk)
+            elif kind == PIXELS_ZLIB:
+                dec = zlib.decompress(chunk)
+            else:
+                dec = chunk
+            stride = len(dec) // rows if rows else width * bpp
+            for r in range(rows):
+                raw.extend(dec[r * stride:r * stride + width * bpp])
+        return to_picture(bytes(raw), width, height, pixel_format, bgr_order=True)
+
+    if body.startswith((b"\x89PNG\r\n\x1a\n", b"\xff\xd8\xff")) or kind == PIXELS_JPEG_OR_PNG:
+        return Image.open(io.BytesIO(body)).convert("RGBA")
+
+    dec = decode_compressed_pixels(kind, body) if kind != PIXELS_RAW else body
+    if dec is None:
+        return None
+    if height > 0 and len(dec) > width * height * bpp:
+        stride = len(dec) // height
+        trimmed = bytearray()
+        for r in range(height):
+            trimmed.extend(dec[r * stride:r * stride + width * bpp])
+        dec = bytes(trimmed)
+    return to_picture(dec, width, height, pixel_format, bgr_order=True)
+
+
+def render_pdf_bytes(pdf_bytes, scale_hint=1):
+    """Renders an embedded CoreUI PDF payload with pdftocairo."""
+    if shutil.which("pdftocairo") is None or b"%PDF-" not in pdf_bytes[:32]:
+        return None
+    pdf_bytes = pdf_bytes[pdf_bytes.find(b"%PDF-"):]
+    with tempfile.TemporaryDirectory() as tmp:
+        pdf_file = Path(tmp) / "vec.pdf"
+        pdf_file.write_bytes(pdf_bytes)
+        dpi = 72 * max(1, scale_hint)
+        out_prefix = Path(tmp) / "out"
+        res = subprocess.run(
+            ["pdftocairo", "-png", "-singlefile", "-transp", "-r", str(dpi), str(pdf_file), str(out_prefix)],
+            capture_output=True,
+        )
+        png_out = Path(tmp) / "out.png"
+        if res.returncode == 0 and png_out.is_file():
+            return Image.open(png_out).convert("RGBA")
     return None
 
 
@@ -315,8 +396,8 @@ def read_rendition(record, scale_hint=1):
         magic, _version, _flags, width, height, _scale, pixel_format, colour_space,
         _modified, layout, _unused, raw_name, tagged_length, _unknown, _zero, payload_length,
     ) = RENDITION_HEADER.unpack_from(record)
-    if magic != RENDITION_MAGIC:
-        fail(f"a rendition starts with {magic!r}, not {RENDITION_MAGIC!r}")
+    if magic not in RENDITION_MAGICS:
+        fail(f"a rendition starts with {magic!r}, not one of {RENDITION_MAGICS!r}")
 
     description = {
         "source_name": zero_terminated(raw_name),
@@ -329,12 +410,12 @@ def read_rendition(record, scale_hint=1):
     }
 
     payload_start = RENDITION_HEADER.size + tagged_length
-    payload_magic = record[payload_start:payload_start + 4]
+    payload = record[payload_start:payload_start + payload_length]
+    payload_magic = payload[:4]
 
     if payload_magic == GRADIENT_MAGIC:
-        _magic, _version, rest_length = GRADIENT_HEADER.unpack_from(record, payload_start)
-        rest_start = payload_start + GRADIENT_HEADER.size
-        rest = record[rest_start:rest_start + rest_length]
+        _magic, _version, rest_length = GRADIENT_HEADER.unpack_from(payload, 0)
+        rest = payload[GRADIENT_HEADER.size:GRADIENT_HEADER.size + rest_length]
         gradient = {
             "type": rest[:4][::-1].decode("ascii", "replace"),
             "numbers": list(struct.unpack_from("<II", rest, 4)),
@@ -343,36 +424,37 @@ def read_rendition(record, scale_hint=1):
         description["kind"] = "gradient"
         return description, None, gradient
 
-    if payload_magic == PDF_MAGIC or record[payload_start:payload_start + 5] == b"%PDF-":
-        pdf_bytes = record[payload_start:]
-        if payload_magic == PDF_MAGIC and len(record) >= payload_start + 12:
-            # CoreUI raw vector wrapper: 'PDF ', version(u32), len(u32), then %PDF-...
-            idx = pdf_bytes.find(b"%PDF-")
-            if idx >= 0:
-                pdf_bytes = pdf_bytes[idx:]
-        if shutil.which("pdftocairo") and b"%PDF-" in pdf_bytes[:16]:
-            with tempfile.TemporaryDirectory() as tmp:
-                pdf_file = Path(tmp) / "vec.pdf"
-                pdf_file.write_bytes(pdf_bytes)
-                dpi = 72 * max(1, scale_hint)
-                out_prefix = Path(tmp) / "out"
-                res = subprocess.run(
-                    ["pdftocairo", "-png", "-singlefile", "-r", str(dpi), str(pdf_file), str(out_prefix)],
-                    capture_output=True,
-                )
-                png_out = Path(tmp) / "out.png"
-                if res.returncode == 0 and png_out.is_file():
-                    description["kind"] = "pdf"
-                    return description, Image.open(png_out).convert("RGBA"), None
-        description["kind"] = "pdf-skipped"
+    if payload_magic in (PDF_MAGIC, RAWD_MAGIC) or payload[:5] == b"%PDF-":
+        if b"%PDF-" in payload[:32]:
+            pic = render_pdf_bytes(payload, scale_hint=scale_hint)
+            if pic is not None:
+                description["kind"] = "pdf"
+                return description, pic, None
+            description["kind"] = "pdf-skipped"
+            return description, None, None
+        description["kind"] = f"raw:{payload_magic!r}"
         return description, None, None
+
+    if payload_magic == PIXELS_MAGIC_LE:
+        if width == 0 or height == 0:
+            description["kind"] = "empty"
+            return description, None, None
+        try:
+            pic = decode_mlec_pixels(payload, width, height, pixel_format)
+        except (zlib.error, apple_lzfse.LzfseError, OSError):
+            description["kind"] = "corrupt:mlec"
+            return description, None, None
+        if pic is None:
+            description["kind"] = "empty"
+            return description, None, None
+        description["kind"] = "pixels"
+        return description, pic, None
 
     if payload_magic not in (PIXELS_MAGIC, PIXELS_MAGIC_ALT):
         description["kind"] = f"other:{payload_magic!r}"
         return description, None, None
-    _magic, _version, kind, rest_length = PIXELS_HEADER.unpack_from(record, payload_start)
-    rest_start = payload_start + PIXELS_HEADER.size
-    rest = record[rest_start:rest_start + rest_length]
+    _magic, _version, kind, rest_length = PIXELS_HEADER.unpack_from(payload, 0)
+    rest = payload[PIXELS_HEADER.size:PIXELS_HEADER.size + rest_length]
     if width == 0 or height == 0:
         description["kind"] = "empty"
         return description, None, None
@@ -399,7 +481,7 @@ def read_rendition(record, scale_hint=1):
         description["kind"] = f"unknown:{kind}"
         return description, None, None
 
-    pic = to_picture(raw_pixels, width, height, pixel_format)
+    pic = to_picture(raw_pixels, width, height, pixel_format, bgr_order=(payload_magic == PIXELS_MAGIC_ALT))
     if pic is None:
         description["kind"] = "empty"
         return description, None, None
@@ -411,39 +493,67 @@ def decode(car_path, output_dir):
     store = BomStore(car_path.read_bytes())
     elements = read_info_names(store, "ELEMENT_INFO") if "ELEMENT_INFO" in store.named else {}
     parts = read_info_names(store, "PART_INFO") if "PART_INFO" in store.named else {}
-    key_struct, slots = read_keyformat(store)
+    key_struct, slots, attr_to_slot = read_keyformat(store)
     appearances = read_appearance_keys(store)
 
     output_dir.mkdir(parents=True, exist_ok=True)
-    index = []
-    gradients = []
-    count_in_source = {}
+    decoded_records = []
+    atlases = {}
 
+    # Pass 1: decode renditions and cache layout-1004 packed atlases.
     for key, record in store.tree("RENDITIONS"):
         if len(key) < key_struct.size:
             continue
         numbers = list(key_struct.unpack_from(key))
+        description, picture, gradient = read_rendition(
+            record, scale_hint=(numbers[slots["scale"]] if "scale" in slots else 1) or 1
+        )
+        if description["layout"] == 1004 and picture is not None:
+            atlases[tuple(numbers)] = picture
+        decoded_records.append((numbers, description, picture, gradient))
+
+    index = []
+    gradients = []
+    count_in_source = {}
+    key_len = len(next((n for n, *_ in decoded_records), []))
+
+    # Pass 2: resolve InternalLink crops against packed atlases and save PNGs.
+    for numbers, description, picture, gradient in decoded_records:
         look = numbers[slots["look"]] if "look" in slots else 0
         scale = numbers[slots["scale"]] if "scale" in slots else 1
         appearance_id = numbers[slots["appearance"]] if "appearance" in slots else 0
         elem_id = numbers[slots["element"]] if "element" in slots else 0
         part_id = numbers[slots["part"]] if "part" in slots else 0
 
-        description, picture, gradient = read_rendition(record, scale_hint=scale or 1)
-        element = elements.get(elem_id, ("", ""))[1]
-        part = parts.get(part_id, ("", ""))[1]
+        if picture is None and "internal_link" in description:
+            link = description.pop("internal_link")
+            target = [0] * key_len
+            for attr, val in link["attrs"]:
+                if attr in attr_to_slot:
+                    target[attr_to_slot[attr]] = val
+            atlas = atlases.get(tuple(target))
+            if atlas is not None:
+                rx, ry, rw, rh = link["rect"]
+                top = atlas.height - ry - rh
+                if 0 <= rx and 0 <= top and rx + rw <= atlas.width and top + rh <= atlas.height:
+                    picture = atlas.crop((rx, top, rx + rw, top + rh))
+                    description["kind"] = "linked"
 
         entry = {
             "key": numbers,
             "look": look,
             "appearance": appearances.get(appearance_id, ""),
             "scale": scale,
-            "element": element,
-            "part": part,
+            "state": numbers[slots["state"]] if "state" in slots else 0,
+            "value": numbers[slots["value"]] if "value" in slots else 0,
+            "dim1": numbers[slots["dim1"]] if "dim1" in slots else 0,
+            "presentation": numbers[slots["presentation"]] if "presentation" in slots else 0,
+            "element": elements.get(elem_id, ("", ""))[1],
+            "part": parts.get(part_id, ("", ""))[1],
             **description,
         }
 
-        if picture is not None:
+        if picture is not None and description["layout"] != 1004:
             stem = Path(description["source_name"] or "asset").stem
             number = count_in_source.get((look, stem), 0)
             count_in_source[(look, stem)] = number + 1

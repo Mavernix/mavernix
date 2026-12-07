@@ -26,6 +26,7 @@ Core	*	Library/Desktop Pictures/*.heic
 Core	*	System/Library/Frameworks/ApplicationServices.framework/Versions/A/Frameworks/HIServices.framework/Versions/A/Resources/cursors/*
 Core	*	System/Library/Frameworks/CoreGraphics.framework/Versions/A/CoreGraphics
 Core	*	System/Library/PrivateFrameworks/SkyLight.framework/Versions/A/SkyLight
+Core	*	System/Library/PrivateFrameworks/SkyLight.framework/Versions/A/Resources/*
 
 # Sounds
 Core	*	System/Library/Sounds/*.aiff

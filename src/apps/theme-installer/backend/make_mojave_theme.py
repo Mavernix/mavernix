@@ -220,10 +220,18 @@ class CarCatalog:
         self.colors = {}
         index_path = self.directory / "index.json"
         if index_path.is_file():
-            self.entries = json.loads(index_path.read_text())
+            raw_index = json.loads(index_path.read_text())
+            self.entries = raw_index.get("renditions", []) if isinstance(raw_index, dict) else raw_index
         colors_path = self.directory / "colors.json"
         if colors_path.is_file():
-            self.colors = json.loads(colors_path.read_text())
+            raw_colors = json.loads(colors_path.read_text())
+            if isinstance(raw_colors, dict):
+                # colors.json from carfile.py is {"0": {name: "#rrggbbaa"}, ...}.
+                for key, val in raw_colors.items():
+                    if isinstance(val, dict):
+                        self.colors.update(val)
+                    elif isinstance(val, str):
+                        self.colors[key] = val
         self._colors_lower = {k.lower(): v for k, v in self.colors.items()}
 
     def color(self, candidates, fallback=None):
@@ -239,7 +247,7 @@ class CarCatalog:
                     return value
         return fallback
 
-    def find(self, patterns, state=None, value=None, presentation=None,
+    def find(self, patterns, state=None, value=None, presentation=None, dim1=None,
              max_size=None, min_size=None, appearance=None):
         """Returns matching renditions sorted by preference."""
         regexes = [re.compile(pat, re.IGNORECASE) for pat in patterns]
@@ -261,11 +269,17 @@ class CarCatalog:
             h = int(entry.get("height", 0))
             if w <= 0 or h <= 0:
                 continue
-            if state is not None and entry.get("theme_state") != state:
+            e_state = entry.get("state", entry.get("theme_state"))
+            e_value = entry.get("value", entry.get("theme_value"))
+            e_pres = entry.get("presentation", entry.get("theme_presentation_state"))
+            e_dim1 = entry.get("dim1")
+            if state is not None and e_state != state:
                 continue
-            if value is not None and entry.get("theme_value") != value:
+            if value is not None and e_value != value:
                 continue
-            if presentation is not None and entry.get("theme_presentation_state") != presentation:
+            if presentation is not None and e_pres != presentation:
+                continue
+            if dim1 is not None and e_dim1 != dim1:
                 continue
             if appearance is not None:
                 app_name = str(entry.get("appearance", "")).lower()
@@ -280,11 +294,11 @@ class CarCatalog:
             matches.append(entry)
         return matches
 
-    def best_pair(self, patterns, state=None, value=None, presentation=None,
+    def best_pair(self, patterns, state=None, value=None, presentation=None, dim1=None,
                   max_size=None, min_size=None, appearance=None):
         """Returns (img_1x, img_2x) PIL RGBA images for matching rendition, or None."""
         matches = self.find(
-            patterns, state=state, value=value, presentation=presentation,
+            patterns, state=state, value=value, presentation=presentation, dim1=dim1,
             max_size=max_size, min_size=min_size, appearance=appearance,
         )
         if not matches:
@@ -425,9 +439,10 @@ def ensure_catalogs(work, root):
     artwork = work / "artwork"
     targets = {
         "system": ("SystemAppearance.car", artwork / "system-appearance"),
+        "dark_aqua": ("DarkAquaAppearance.car", artwork / "dark-aqua-appearance"),
         "dark": ("DarkAppearance.car", artwork / "dark-appearance"),
         "vibrant_light": ("VibrantLightAppearance.car", artwork / "vibrant-light"),
-        "vibrant_dark": ("VibrantDarkAppearance.car", artwork / "vibrant-dark"),
+        "assets": ("Assets.car", artwork / "assets"),
     }
     sys_dir = root / SYSTEM_APPEARANCE_RESOURCES
     catalogs = {}
@@ -439,22 +454,21 @@ def ensure_catalogs(work, root):
         if (out_dir / "index.json").is_file():
             catalogs[key] = CarCatalog(out_dir)
 
-    dock_dir = artwork / "dock"
-    dock_car = root / DOCK_RESOURCES / "Assets.car"
-    if not (dock_dir / "index.json").is_file() and dock_car.is_file():
-        carfile.decode(dock_car, dock_dir)
-    if (dock_dir / "index.json").is_file():
-        catalogs["dock"] = CarCatalog(dock_dir)
-
-    if "system" not in catalogs and "dark" not in catalogs:
-        fail("No Mojave CoreUI artwork (SystemAppearance / DarkAppearance) found in work/artwork or installer root/.")
+    if "system" not in catalogs and "dark_aqua" not in catalogs and "dark" not in catalogs:
+        fail("No Mojave CoreUI artwork (SystemAppearance / DarkAquaAppearance) found in work/artwork or installer root/.")
     return catalogs
+
+
+def primary_catalog(catalogs, is_dark):
+    if is_dark:
+        return catalogs.get("dark_aqua") or catalogs.get("dark") or catalogs.get("system") or next(iter(catalogs.values()))
+    return catalogs.get("system") or catalogs.get("dark_aqua") or catalogs.get("dark") or next(iter(catalogs.values()))
 
 
 def build_palette(variant, catalogs):
     """Builds variant colour tokens seeded by CoreUI colors.json where present."""
     palette = dict(VARIANT_DEFAULTS[variant])
-    primary = catalogs.get("dark" if variant == "dark" else "system") or next(iter(catalogs.values()))
+    primary = primary_catalog(catalogs, palette["dark"])
 
     color_map = {
         "accent": ["controlAccentColor", "keyboardFocusIndicatorColor", "selectedContentBackgroundColor"],
@@ -474,36 +488,40 @@ def build_palette(variant, catalogs):
 
 def extract_traffic_lights(catalogs, palette, images_dir):
     """Writes close/minimize/maximize window button sets; returns (w, h)."""
-    primary = catalogs.get("dark" if palette["dark"] else "system") or next(iter(catalogs.values()))
+    primary = primary_catalog(catalogs, palette["dark"])
     size = 12
+    # Mojave WindowFrame_WindowControlButtons_Regular.psd encodes dim1:
+    # 0 = Close (Red), 1 = Minimize (Yellow), 2 = Zoom/Maximize (Green).
     specs = {
-        "close": ("btn_close", "#9f1d1b", [r"titlebar.*close", r"window.*closebutton", r"\bclose\b"]),
-        "minimize": ("btn_minimize", "#985712", [r"titlebar.*mini", r"window.*mini", r"\bminiaturize\b"]),
-        "maximize": ("btn_maximize", "#0b6516", [r"titlebar.*(zoom|full)", r"window.*(zoom|full)", r"\bzoom\b"]),
+        "close": (0, "btn_close", "#9f1d1b", [r"WindowFrame_WindowControlButtons_Regular", r"titlebar.*close"]),
+        "minimize": (1, "btn_minimize", "#985712", [r"WindowFrame_WindowControlButtons_Regular", r"titlebar.*mini"]),
+        "maximize": (2, "btn_maximize", "#0b6516", [r"WindowFrame_WindowControlButtons_Regular", r"titlebar.*(zoom|full)"]),
     }
 
-    for btn_name, (fill_key, rim_hex, patterns) in specs.items():
+    for btn_name, (dim1, fill_key, rim_hex, patterns) in specs.items():
         fill_hex = palette[fill_key]
-        pair_normal = primary.best_pair(patterns, state=0, presentation=0, max_size=24)
+        pair_normal = primary.best_pair(patterns, state=0, presentation=0, dim1=dim1, max_size=24)
+        if pair_normal is None:
+            pair_normal = primary.best_pair(patterns, state=0, presentation=0, max_size=24)
         if pair_normal:
             size = max(12, pair_normal[0].width)
         else:
             pair_normal = make_circle_pair(size, fill_hex, rim_hex)
 
         pair_hover = (
-            primary.best_pair(patterns, state=1, presentation=0, max_size=24)
+            primary.best_pair(patterns, state=1, presentation=0, dim1=dim1, max_size=24)
             or make_circle_pair(size, fill_hex, rim_hex, btn_name, "#0000009e")
         )
         pair_pressed = (
-            primary.best_pair(patterns, state=2, presentation=0, max_size=24)
+            primary.best_pair(patterns, state=2, presentation=0, dim1=dim1, max_size=24)
             or make_circle_pair(size, fill_hex, rim_hex, btn_name, "#000000d8")
         )
         pair_inactive = (
-            primary.best_pair(patterns, state=0, presentation=1, max_size=24)
+            primary.best_pair(patterns, state=0, presentation=1, dim1=dim1, max_size=24)
             or make_circle_pair(size, palette["btn_inactive"], palette["btn_inactive_rim"])
         )
         pair_disabled = (
-            primary.best_pair(patterns, state=4, max_size=24)
+            primary.best_pair(patterns, state=4, presentation=0, dim1=dim1, max_size=24)
             or pair_inactive
         )
 
@@ -529,12 +547,12 @@ def extract_panel_assets(root, catalogs, palette, images_dir):
     hi2 = Image.new("RGBA", (1, 44), parse_hex_rgba(palette["accent"]))
     save_pair(hi1, hi2, images_dir / "panel-title-highlight")
 
-    # Search Apple menu logo across .car catalogs, falling back to vector/bitmap
+    # Search Apple menu logo across Assets.car and appearance .car catalogs
     logo_pair = None
-    for key in ("vibrant_light" if not palette["dark"] else "vibrant_dark", "system", "dark"):
+    for key in ("assets", "vibrant_light", "system", "dark_aqua", "dark"):
         cat = catalogs.get(key)
         if cat:
-            logo_pair = cat.best_pair([r"apple.?logo", r"menubar.*apple", r"\bapple\b"], max_size=36)
+            logo_pair = cat.best_pair([r"^Apple(@2x)?\.png", r"Apple Black", r"apple.?logo", r"menubar.*apple"], max_size=36)
             if logo_pair:
                 break
 
@@ -551,7 +569,6 @@ def extract_panel_assets(root, catalogs, palette, images_dir):
         )
 
     if logo_pair is None:
-        # Clean fallback Apple mark scaled to 16x16 / 32x32 using font or geometric leaf+silhouette
         canvas = Image.new("RGBA", (64, 64), (0, 0, 0, 0))
         d = ImageDraw.Draw(canvas)
         d.ellipse((14, 18, 50, 56), fill=(0, 0, 0, 255))
@@ -666,7 +683,7 @@ def extract_controls(catalogs, palette, images_dir):
     """Extracts 9-slice Mojave controls from CoreUI catalogs with clean state images."""
     controls_dir = images_dir / "controls"
     controls_dir.mkdir(parents=True, exist_ok=True)
-    primary = catalogs.get("dark" if palette["dark"] else "system") or next(iter(catalogs.values()))
+    primary = primary_catalog(catalogs, palette["dark"])
 
     def make_bezel(width, height, radius, fill_hex, border_hex):
         c2 = Image.new("RGBA", (width * 2, height * 2), (0, 0, 0, 0))
@@ -682,13 +699,15 @@ def extract_controls(catalogs, palette, images_dir):
 
     def write_control(out_name, patterns, state=0, value=0, fallback_size=(28, 22),
                       radius=4, fill_hex=None, border_hex=None):
-        pair = primary.best_pair(patterns, state=state, value=value, max_size=64)
+        pair = primary.best_pair(patterns, state=state, value=value, presentation=0, max_size=80)
+        if pair is None and value != 0:
+            pair = primary.best_pair(patterns, state=state, presentation=0, max_size=80)
         if pair is None:
             w, h = fallback_size
             pair = make_bezel(w, h, radius, fill_hex or palette["button_bg"], border_hex or palette["button_border"])
         save_pair(pair[0], pair[1], controls_dir / out_name)
 
-    btn_patterns = [r"pushbutton.*regular", r"pushbutton", r"button_regular"]
+    btn_patterns = [r"^PushButton_Regular", r"pushbutton.*regular", r"pushbutton"]
     write_control("button", btn_patterns, state=0, fill_hex=palette["button_bg"])
     write_control("button-pressed", btn_patterns, state=2, fill_hex=palette["button_pressed"])
     write_control("button-default", btn_patterns, state=0, value=1, fill_hex=palette["accent"], border_hex=palette["accent"])
@@ -698,66 +717,83 @@ def extract_controls(catalogs, palette, images_dir):
     write_control("button-disabled-box", btn_patterns, state=4, fill_hex=palette["control_fill"])
     write_control("button-default-box", btn_patterns, state=0, value=1, fill_hex=palette["accent"], border_hex=palette["accent"])
     write_control("button-default-pressed-box", btn_patterns, state=2, value=1, fill_hex=palette["accent"], border_hex=palette["accent"])
-    write_control("button-small", btn_patterns, state=0, fallback_size=(26, 20), fill_hex=palette["button_bg"])
-    write_control("button-small-pressed", btn_patterns, state=2, fallback_size=(26, 20), fill_hex=palette["button_pressed"])
-    write_control("button-small-disabled", btn_patterns, state=4, fallback_size=(26, 20), fill_hex=palette["control_fill"])
+    small_btn = [r"^PushButton_Small", r"^PushButton_Regular"]
+    write_control("button-small", small_btn, state=0, fallback_size=(26, 20), fill_hex=palette["button_bg"])
+    write_control("button-small-pressed", small_btn, state=2, fallback_size=(26, 20), fill_hex=palette["button_pressed"])
+    write_control("button-small-disabled", small_btn, state=4, fallback_size=(26, 20), fill_hex=palette["control_fill"])
 
     # Indicators (checkbox & radio)
-    cb_pat = [r"checkbox"]
-    write_control("checkbox-off", cb_pat, state=0, value=0, fallback_size=(16, 16), radius=3, fill_hex=palette["base_bg"])
-    write_control("checkbox-off-pressed", cb_pat, state=2, value=0, fallback_size=(16, 16), radius=3, fill_hex=palette["button_pressed"])
-    write_control("checkbox-off-disabled", cb_pat, state=4, value=0, fallback_size=(16, 16), radius=3, fill_hex=palette["control_fill"])
-    write_control("checkbox-on", cb_pat, state=0, value=1, fallback_size=(16, 16), radius=3, fill_hex=palette["accent"], border_hex=palette["accent"])
-    write_control("checkbox-on-pressed", cb_pat, state=2, value=1, fallback_size=(16, 16), radius=3, fill_hex=palette["accent"], border_hex=palette["accent"])
-    write_control("checkbox-on-disabled", cb_pat, state=4, value=1, fallback_size=(16, 16), radius=3, fill_hex=palette["control_fill"])
-    write_control("checkbox-mixed", cb_pat, state=0, value=2, fallback_size=(16, 16), radius=3, fill_hex=palette["accent"], border_hex=palette["accent"])
+    cb_pat = [r"^CheckBox_CheckBox_Regular", r"checkbox"]
+    write_control("checkbox-off", cb_pat, state=0, value=0, fallback_size=(18, 18), radius=3, fill_hex=palette["base_bg"])
+    write_control("checkbox-off-pressed", cb_pat, state=2, value=0, fallback_size=(18, 18), radius=3, fill_hex=palette["button_pressed"])
+    write_control("checkbox-off-disabled", cb_pat, state=4, value=0, fallback_size=(18, 18), radius=3, fill_hex=palette["control_fill"])
+    write_control("checkbox-on", cb_pat, state=0, value=1, fallback_size=(18, 18), radius=3, fill_hex=palette["accent"], border_hex=palette["accent"])
+    write_control("checkbox-on-pressed", cb_pat, state=2, value=1, fallback_size=(18, 18), radius=3, fill_hex=palette["accent"], border_hex=palette["accent"])
+    write_control("checkbox-on-disabled", cb_pat, state=4, value=1, fallback_size=(18, 18), radius=3, fill_hex=palette["control_fill"])
+    write_control("checkbox-mixed", cb_pat, state=0, value=2, fallback_size=(18, 18), radius=3, fill_hex=palette["accent"], border_hex=palette["accent"])
 
-    rd_pat = [r"radiobutton", r"\bradio\b"]
-    write_control("radio-off", rd_pat, state=0, value=0, fallback_size=(16, 16), radius=8, fill_hex=palette["base_bg"])
-    write_control("radio-off-pressed", rd_pat, state=2, value=0, fallback_size=(16, 16), radius=8, fill_hex=palette["button_pressed"])
-    write_control("radio-off-disabled", rd_pat, state=4, value=0, fallback_size=(16, 16), radius=8, fill_hex=palette["control_fill"])
-    write_control("radio-on", rd_pat, state=0, value=1, fallback_size=(16, 16), radius=8, fill_hex=palette["accent"], border_hex=palette["accent"])
-    write_control("radio-on-pressed", rd_pat, state=2, value=1, fallback_size=(16, 16), radius=8, fill_hex=palette["accent"], border_hex=palette["accent"])
-    write_control("radio-on-disabled", rd_pat, state=4, value=1, fallback_size=(16, 16), radius=8, fill_hex=palette["control_fill"])
+    rd_pat = [r"^RadioButton_RadioButton_Regular", r"radiobutton", r"\bradio\b"]
+    write_control("radio-off", rd_pat, state=0, value=0, fallback_size=(18, 18), radius=9, fill_hex=palette["base_bg"])
+    write_control("radio-off-pressed", rd_pat, state=2, value=0, fallback_size=(18, 18), radius=9, fill_hex=palette["button_pressed"])
+    write_control("radio-off-disabled", rd_pat, state=4, value=0, fallback_size=(18, 18), radius=9, fill_hex=palette["control_fill"])
+    write_control("radio-on", rd_pat, state=0, value=1, fallback_size=(18, 18), radius=9, fill_hex=palette["accent"], border_hex=palette["accent"])
+    write_control("radio-on-pressed", rd_pat, state=2, value=1, fallback_size=(18, 18), radius=9, fill_hex=palette["accent"], border_hex=palette["accent"])
+    write_control("radio-on-disabled", rd_pat, state=4, value=1, fallback_size=(18, 18), radius=9, fill_hex=palette["control_fill"])
 
     # Text fields, progress bars, tabs, popups, sliders
-    tf_pat = [r"textfield", r"text_field"]
+    tf_pat = [r"^TextField_Regular", r"textfield", r"text_field"]
     write_control("text-field", tf_pat, state=0, fallback_size=(24, 22), radius=0, fill_hex=palette["base_bg"])
     write_control("text-field-disabled", tf_pat, state=4, fallback_size=(24, 22), radius=0, fill_hex=palette["control_fill"])
 
-    write_control("progress-track", [r"progress.*track", r"progressbar.*track"], fallback_size=(16, 6), radius=3, fill_hex=palette["control_fill"], border_hex=palette["border"])
-    write_control("progress-fill", [r"progress.*fill", r"progressbar.*fill"], fallback_size=(16, 6), radius=3, fill_hex=palette["accent"], border_hex=palette["accent"])
+    write_control("progress-track", [r"^ProgressIndicatorBar_Track_Regular", r"progress.*track"], fallback_size=(16, 6), radius=3, fill_hex=palette["control_fill"], border_hex=palette["border"])
+    write_control("progress-fill", [r"^ProgressIndicatorBar_Fill_Regular", r"progress.*fill"], fallback_size=(16, 6), radius=3, fill_hex=palette["accent"], border_hex=palette["accent"])
 
-    seg_pat = [r"segmented", r"tabbutton"]
+    seg_pat = [r"^TabView_TabViewButton_Regular", r"^SegmentedControl_Regular", r"tabbutton"]
     write_control("tab", seg_pat, state=0, value=0, fallback_size=(24, 22), radius=4, fill_hex=palette["button_bg"])
     write_control("tab-pressed", seg_pat, state=2, value=0, fallback_size=(24, 22), radius=4, fill_hex=palette["button_pressed"])
     write_control("tab-selected", seg_pat, state=0, value=1, fallback_size=(24, 22), radius=4, fill_hex=palette["tab_selected"], border_hex=palette["accent"])
     write_control("tab-selected-pressed", seg_pat, state=2, value=1, fallback_size=(24, 22), radius=4, fill_hex=palette["accent"], border_hex=palette["accent"])
     write_control("tab-disabled", seg_pat, state=4, value=0, fallback_size=(24, 22), radius=4, fill_hex=palette["control_fill"])
-    write_control("tab-pane", [r"tabview.*pane", r"groupbox"], fallback_size=(24, 24), radius=5, fill_hex=palette["window_bg"])
+    write_control("tab-pane", [r"^TabView_TabViewPane", r"groupbox"], fallback_size=(24, 24), radius=5, fill_hex=palette["window_bg"])
 
-    pop_pat = [r"popupbutton", r"popup"]
+    pop_pat = [r"^PopUpButton_PopUpButton_Regular", r"popupbutton"]
     write_control("popup", pop_pat, state=0, fallback_size=(34, 22), radius=4, fill_hex=palette["button_bg"])
     write_control("popup-pressed", pop_pat, state=2, fallback_size=(34, 22), radius=4, fill_hex=palette["button_pressed"])
     write_control("popup-disabled", pop_pat, state=4, fallback_size=(34, 22), radius=4, fill_hex=palette["control_fill"])
 
-    write_control("tool-button", [r"textured.*button", r"toolbar.*button"], state=0, fallback_size=(26, 22), radius=4, fill_hex=palette["button_bg"])
-    write_control("tool-button-pressed", [r"textured.*button", r"toolbar.*button"], state=2, fallback_size=(26, 22), radius=4, fill_hex=palette["button_pressed"])
-    write_control("tool-button-disabled", [r"textured.*button", r"toolbar.*button"], state=4, fallback_size=(26, 22), radius=4, fill_hex=palette["control_fill"])
+    tool_pat = [r"^SegmentedControlToolbar_Regular", r"^PopUpButtonTextured_PopUpButton_Regular", r"textured.*button"]
+    write_control("tool-button", tool_pat, state=0, fallback_size=(26, 22), radius=4, fill_hex=palette["button_bg"])
+    write_control("tool-button-pressed", tool_pat, state=2, fallback_size=(26, 22), radius=4, fill_hex=palette["button_pressed"])
+    write_control("tool-button-disabled", tool_pat, state=4, fallback_size=(26, 22), radius=4, fill_hex=palette["control_fill"])
 
-    write_control("slider-track", [r"slider.*track"], fallback_size=(16, 4), radius=2, fill_hex=palette["control_fill"], border_hex=palette["border"])
-    write_control("slider-thumb", [r"slider.*knob", r"slider.*thumb"], state=0, fallback_size=(16, 16), radius=8, fill_hex=palette["button_bg"])
-    write_control("slider-thumb-pressed", [r"slider.*knob", r"slider.*thumb"], state=2, fallback_size=(16, 16), radius=8, fill_hex=palette["button_pressed"])
-    write_control("slider-thumb-disabled", [r"slider.*knob", r"slider.*thumb"], state=4, fallback_size=(16, 16), radius=8, fill_hex=palette["control_fill"])
+    write_control("slider-track", [r"^Slider_SliderTrack_Regular_Horizontal", r"slider.*track"], fallback_size=(16, 4), radius=2, fill_hex=palette["control_fill"], border_hex=palette["border"])
+    knob_pat = [r"^Slider_SliderKnob_Regular_Horizontal", r"slider.*knob"]
+    write_control("slider-thumb", knob_pat, state=0, fallback_size=(16, 16), radius=8, fill_hex=palette["button_bg"])
+    write_control("slider-thumb-pressed", knob_pat, state=2, fallback_size=(16, 16), radius=8, fill_hex=palette["button_pressed"])
+    write_control("slider-thumb-disabled", knob_pat, state=4, fallback_size=(16, 16), radius=8, fill_hex=palette["control_fill"])
 
 
 def extract_wallpapers(root, output_dir):
-    """Extracts Mojave Light & Dark wallpapers from Mojave.heic / Desktop Pictures."""
+    """Extracts Mojave Light & Dark wallpapers from Desktop Pictures (or Mojave.heic)."""
     source_dir = root / DESKTOP_PICTURES_DIR
     dest_dir = output_dir / "wallpapers"
     dest_dir.mkdir(parents=True, exist_ok=True)
     if not source_dir.is_dir():
         return "Mojave Day.jpg", "Mojave Night.jpg"
+
+    day_file = "Mojave Day.jpg"
+    night_file = "Mojave Night.jpg"
+    for pic in sorted(source_dir.iterdir()):
+        if not pic.is_file():
+            continue
+        if pic.suffix.lower() in (".jpg", ".jpeg", ".png"):
+            target_name = pic.stem + ".jpg"
+            target = dest_dir / target_name
+            if not target.exists():
+                if pic.suffix.lower() in (".jpg", ".jpeg"):
+                    shutil.copyfile(pic, target)
+                else:
+                    Image.open(pic).convert("RGB").save(target, quality=92)
 
     def mean_luminance(image_path):
         with Image.open(image_path) as im:
@@ -765,45 +801,31 @@ def extract_wallpapers(root, output_dir):
             pixels = list(small.getdata())
             return sum(0.2126 * r + 0.7152 * g + 0.0722 * b for r, g, b in pixels) / len(pixels)
 
-    day_file = "Mojave Day.jpg"
-    night_file = "Mojave Night.jpg"
-    heic_candidates = sorted(source_dir.glob("Mojave*.heic"))
-    if heic_candidates and (shutil.which("heif-convert") or shutil.which("magick")):
-        heic = heic_candidates[0]
-        with tempfile.TemporaryDirectory() as scratch:
-            frames = []
-            if shutil.which("heif-convert"):
-                res = subprocess.run(
-                    ["heif-convert", str(heic), str(Path(scratch) / "frame.png")],
-                    capture_output=True, text=True,
-                )
-                if res.returncode == 0:
-                    frames = sorted(Path(scratch).glob("frame*.png"))
-            elif shutil.which("magick"):
-                res = subprocess.run(
-                    ["magick", str(heic), str(Path(scratch) / "frame-%02d.png")],
-                    capture_output=True, text=True,
-                )
-                if res.returncode == 0:
-                    frames = sorted(Path(scratch).glob("frame-*.png"))
-            if frames:
-                ranked = sorted((mean_luminance(f), f) for f in frames)
-                darkest = ranked[0][1]
-                brightest = ranked[-1][1]
-                Image.open(brightest).convert("RGB").save(dest_dir / day_file, quality=92)
-                Image.open(darkest).convert("RGB").save(dest_dir / night_file, quality=92)
+    if not ((dest_dir / day_file).is_file() and (dest_dir / night_file).is_file()):
+        heic_candidates = sorted(source_dir.glob("Mojave*.heic"))
+        if heic_candidates and (shutil.which("heif-convert") or shutil.which("magick")):
+            heic = heic_candidates[0]
+            with tempfile.TemporaryDirectory() as scratch:
+                frames = []
+                if shutil.which("heif-convert"):
+                    res = subprocess.run(
+                        ["heif-convert", str(heic), str(Path(scratch) / "frame.png")],
+                        capture_output=True, text=True,
+                    )
+                    if res.returncode == 0:
+                        frames = sorted(Path(scratch).glob("frame*.png"))
+                elif shutil.which("magick"):
+                    res = subprocess.run(
+                        ["magick", str(heic), str(Path(scratch) / "frame-%02d.png")],
+                        capture_output=True, text=True,
+                    )
+                    if res.returncode == 0:
+                        frames = sorted(Path(scratch).glob("frame-*.png"))
+                if frames:
+                    ranked = sorted((mean_luminance(f), f) for f in frames)
+                    Image.open(ranked[-1][1]).convert("RGB").save(dest_dir / day_file, quality=92)
+                    Image.open(ranked[0][1]).convert("RGB").save(dest_dir / night_file, quality=92)
 
-    for pic in sorted(source_dir.iterdir()):
-        if not pic.is_file():
-            continue
-        suf = pic.suffix.lower()
-        if suf in (".jpg", ".jpeg", ".png"):
-            target_name = pic.stem + ".jpg"
-            target = dest_dir / target_name
-            if not target.exists():
-                Image.open(pic).convert("RGB").save(target, quality=92)
-
-    # Pick fallback names if Mojave.heic did not decode frames
     available = sorted(p.name for p in dest_dir.glob("*.jpg"))
     if available:
         if not (dest_dir / day_file).is_file():
@@ -870,6 +892,10 @@ def build_theme_text(variant, palette, font_family, button_size, status_icons, d
     dark_kvantum_line = "dark = true\n" if is_dark else ""
     icon_theme = palette["icon_theme"]
 
+    overhang = max(0, (bw - 12) // 2)
+    spacing = max(2, 8 - 2 * overhang)
+    edge_inset = max(4, 8 - overhang)
+
     return f"""# {palette["theme_name"]} theme, built from macOS 10.14 Mojave assets.
 [theme]
 name = "{palette["theme_name"]}"
@@ -932,8 +958,8 @@ title_padding = 8
 
 [window.buttons]
 size = [{bw}, {bh}]
-spacing = 8
-edge_inset = 8
+spacing = {spacing}
+edge_inset = {edge_inset}
 hover_together = true
 
 [window.buttons.close]
@@ -1130,7 +1156,7 @@ drop_well = {{ color = "{palette["window_bg"]}", radius = 10, border = {{ color 
 drop_well_ready = {{ color = "{palette["installer_pane"]}", radius = 10, border = {{ color = "{accent}", width = 2 }} }}
 drop_well_height = 220
 drop_well_icon_size = 64
-drop_well_picture = "share/icons/{LIGHT_ICON_THEME}/128x128/devices/media-optical.png"
+drop_well_picture = "share/icons/{palette["icon_theme"]}/128x128/devices/media-optical.png"
 progress_height = 8
 progress_track = {{ color = "{palette["control_fill"]}", radius = 4 }}
 progress_fill = {{ color = "{accent}", radius = 4 }}

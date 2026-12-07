@@ -363,7 +363,10 @@ def _stream_pbzx(first_bytes, stdout_pipe, dest_stream, total_size, report):
             out_bytes = lzma.decompress(data) if data.startswith(XZ_MAGIC) else data
         except lzma.LZMAError as error:
             raise InstallerProblem(f"Corrupt pbzx LZMA chunk in package Payload: {error}") from error
-        dest_stream.write(out_bytes)
+        try:
+            dest_stream.write(out_bytes)
+        except BrokenPipeError:
+            break
         report.fraction(passed / max(total_size, 1))
 
 
@@ -400,11 +403,15 @@ def take_files_from_package(package, paths, root, report):
                     unpack.stdin.close()
                 except OSError:
                     pass
+                read_payload.stdout.close()
 
         passing = threading.Thread(target=feed_pbzx)
         passing.start()
-        cpio_messages = unpack.communicate()[1].decode(errors="replace")
+        cpio_messages = unpack.stderr.read().decode(errors="replace")
         passing.join()
+        unpack.wait()
+        if read_payload.poll() is None:
+            read_payload.terminate()
         read_payload.wait()
         if stream_error:
             raise stream_error[0]

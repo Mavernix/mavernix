@@ -1191,11 +1191,13 @@ class TestMojaveTheme(SessionTestCase):
         raw_stream = b"bvx-" + len(payload).to_bytes(4, "little") + payload + b"bvx$"
         self.assertEqual(apple_lzfse.decode(raw_stream), payload)
 
-        # bvxn LZVN block: opcode 0xE1..0xEF (sml_l literals), then 0x06 EOS.
+        # bvxn LZVN block: sml_l literals (0xE1..0xEF), lrg_m repeat match (0xF0 + len-16), and sml_m (0xF1..0xFF).
+        # Build "AppleMojave!AAAA" + 20x 'A' using sml_l + sml_d(dist=1, len=4) + lrg_m(len=16) + eos
         short = b"AppleMojave!"
-        lzvn_body = bytes([0xE0 | len(short)]) + short + b"\x06"
-        lzvn_stream = b"bvxn" + len(short).to_bytes(4, "little") + len(lzvn_body).to_bytes(4, "little") + lzvn_body + b"bvx$"
-        self.assertEqual(apple_lzfse.decode(lzvn_stream), short)
+        lzvn_body = bytes([0xE0 | len(short)]) + short + b"\x48\x01A" + b"\xf0\x00" + b"\x06"
+        expected = short + (b"A" * (1 + 4 + 16))
+        lzvn_stream = b"bvxn" + len(expected).to_bytes(4, "little") + len(lzvn_body).to_bytes(4, "little") + lzvn_body + b"bvx$"
+        self.assertEqual(apple_lzfse.decode(lzvn_stream), expected)
 
     def test_pbzx_streaming_mixed_chunks(self):
         import io
