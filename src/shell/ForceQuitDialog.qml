@@ -29,7 +29,7 @@ PanelWindow {
     }
 
     property bool open: false
-    property int selectedIndex: 0
+    property int selectedIndex: -1
 
     readonly property var theme: settings.theme
     readonly property var looks: theme.dialog ?? ({})
@@ -74,11 +74,15 @@ PanelWindow {
         runningApps.forceQuit(chosen.pids)
     }
 
-    onListedAppsChanged: {
-        if (listedApps.length === 0) {
-            selectedIndex = -1
-        } else if (selectedIndex < 0 || selectedIndex >= listedApps.length) {
-            selectedIndex = 0
+    Connections {
+        target: runningApps
+        function onAppsChanged() {
+            const count = runningApps.apps.length
+            if (count === 0) {
+                overlay.selectedIndex = -1
+            } else if (overlay.selectedIndex < 0 || overlay.selectedIndex >= count) {
+                overlay.selectedIndex = 0
+            }
         }
     }
 
