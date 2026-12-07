@@ -1,0 +1,34 @@
+# Corrections applied to previously imported Mojave themes at login.
+
+[[update]]
+revision = 1
+
+[[update.corrections]]
+table = "dock"
+key = "base"
+was = 4
+now = [0.06, 4]
+
+[[update.corrections]]
+table = "dock"
+key = "end_padding"
+was = 8
+now = [0.15, 4]
+
+[[update.corrections]]
+table = "dock"
+key = "magnification_reach"
+was = 85
+now = 3
+
+[[update.corrections]]
+table = "dock"
+key = "magnification_ramp_ms"
+was = 150
+now = [1, 42]
+
+[[update.corrections]]
+table = "dock.shelf"
+key = "height_above_base"
+was = [1.0, 2]
+now = [1.0, 0]

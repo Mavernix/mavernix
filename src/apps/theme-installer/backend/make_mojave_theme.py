@@ -1403,16 +1403,16 @@ compact_icon_size = 38
 compact_up_to_height = 600
 tile_margin = 5
 headroom = 6
-base = 4
-end_padding = 8
+base = [0.06, 4]
+end_padding = [0.15, 4]
 row_shift = 0
 end_trim = 0
 fit_spare_tiles = 2
 fit_overhang = 10
 largest_icon_size = 110
 smallest_icon_size = 16
-magnification_reach = 85
-magnification_ramp_ms = 150
+magnification_reach = 3
+magnification_ramp_ms = [1, 42]
 pressed_darken = 0.45
 tile_slide_ms = 190
 tile_appear_ms = 180
@@ -1420,7 +1420,7 @@ tile_appear_scale = 0.1
 
 [dock.shelf]
 shape = "box"
-height_above_base = [1.0, 2]
+height_above_base = [1.0, 0]
 background = {{ color = "{palette["dock_bg"]}", radius = 14, border = {{ color = "{palette["dock_border"]}", width = 1 }} }}
 
 [dock.indicator]
