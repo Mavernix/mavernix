@@ -29,5 +29,7 @@ class DockPane : public QWidget
     QCheckBox* magnification = nullptr;
     QSlider* magnified_size = nullptr;
     QCheckBox* hides = nullptr;
+    QCheckBox* click_minimizes = nullptr;
+    QCheckBox* minimize_into_icon = nullptr;
     QFileSystemWatcher* watcher = nullptr;
 };

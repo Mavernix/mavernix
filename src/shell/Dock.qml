@@ -780,6 +780,7 @@ PanelWindow {
     // Later, everything has settled. callLater also folds many changes into one call.
     onRowChanged: Qt.callLater(dock.tellWindowPlaces)
     onWindowCountChanged: Qt.callLater(dock.tellWindowPlaces)
+    onMinimizeIntoAppIconChanged: Qt.callLater(dock.tellWindowPlaces)
 
     // --- Sizes ------------------------------------------------------------------
 
@@ -1489,6 +1490,7 @@ PanelWindow {
         words: dock.words
         dockFolders: folders
         magnificationWanted: dock.magnificationWanted
+        minimizeIntoAppIcon: dock.minimizeIntoAppIcon
         trashIsEmpty: dock.trashIsEmpty
         addableFolders: dock.addableFolders
         resizedByUser: (dock.choices.changed.dock ?? ({})).icon_size !== undefined
@@ -1583,6 +1585,8 @@ PanelWindow {
             emptyTrash()
         } else if (id === menus.magnificationId) {
             choices.set("dock", "magnification", !magnificationWanted)
+        } else if (id === menus.minimizeIntoIconId) {
+            choices.set("dock", "minimize_into_app_icon", !minimizeIntoAppIcon)
         } else if (id === menus.originalSizeId) {
             // Left out of the user's file, the size is the desktop's again.
             choices.set("dock", "icon_size", undefined)
