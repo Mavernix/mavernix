@@ -14,16 +14,19 @@ position (DECODED_BY_POSITION) must be the one they were made for; any other
 file may differ, and the theme is then made from what the installer has.
 """
 
+import fnmatch
 import hashlib
+import lzma
 import os
 import re
 import shutil
+import struct
 import subprocess
 import threading
 from dataclasses import dataclass
 from pathlib import Path
 
-# The parts of the installer the theme needs, by where they lie in it.
+# Sea Lion defaults (used when a look omits [parts] in look.toml).
 PARTS = {
     "BaseSystem": "BaseSystem.dmg",
     "BaseSystemBinaries": "Packages/BaseSystemBinaries.pkg",
@@ -32,11 +35,15 @@ PARTS = {
     "MediaFiles": "Packages/MediaFiles.pkg",
 }
 
+PART_ORDER = ["BaseSystem", "BaseSystemBinaries", "Essentials", "AdditionalEssentials", "MediaFiles"]
+
+PBZX_MAGIC = b"pbzx"
+XZ_MAGIC = b"\xfd7zXZ\x00"
+BZIP2_MAGIC = b"BZh"
+GZIP_MAGIC = b"\x1f\x8b"
+
 # Files the decoders read by picture number or offset: in another version the
-# same numbers would name other pictures. (CoreUI's colour table is found by
-# its symbol's name, so another build of the library is read correctly; the
-# library of 10.9.0, build 13A603, differs from 10.9.5's and gives the same
-# 386 colours.)
+# same numbers would name other pictures.
 DECODED_BY_POSITION = {
     "System/Library/PrivateFrameworks/CoreUI.framework/Versions/A/Resources/ArtFile.bin",
     "System/Library/PrivateFrameworks/CoreUI.framework/Versions/A/Resources/ArtFile200.bin",
@@ -47,8 +54,14 @@ DECODED_BY_POSITION = {
     "Applications/iTunes.app/Contents/Resources/Images2.rsrc",
 }
 
-# Packages are installed over the base system, so the base system goes first.
-PART_ORDER = ["BaseSystem", "BaseSystemBinaries", "Essentials", "AdditionalEssentials", "MediaFiles"]
+
+def look_parts(look):
+    """Returns (parts_dict, part_order_list) for a look.toml table."""
+    if look and "parts" in look:
+        parts = dict(look["parts"])
+        order = list(look.get("part_order", parts.keys()))
+        return parts, order
+    return dict(PARTS), list(PART_ORDER)
 
 
 # 7-Zip's switch that leaves out alternate streams: otherwise it writes a
@@ -126,8 +139,12 @@ def file_checksum(path):
 
 def differing_files(files, root):
     """The files of {path: SHA-256} under `root` whose content is not the
-    expected one. Refuses the installer if one of them is read by position."""
-    differing = [path for path, checksum in files.items() if file_checksum(root / path) != checksum]
+    expected one. Checksum "*" accepts any content. Refuses the installer
+    if a DECODED_BY_POSITION file differs."""
+    differing = [
+        path for path, checksum in files.items()
+        if checksum != "*" and ("*" not in path) and ("?" not in path) and file_checksum(root / path) != checksum
+    ]
     decoded = [path for path in differing if path in DECODED_BY_POSITION]
     if decoded:
         raise InstallerProblem(
@@ -136,51 +153,77 @@ def differing_files(files, root):
     return differing
 
 
-def find_installer(source, work, report, known_listing=None):
-    """Where the installer's parts are: (the archive holding them, {part:
-    Member}). An archive that holds InstallESD.dmg only, as the .app does
-    or a disk image made of the .app, is opened one level deeper.
-
-    `known_listing(path)` gives an image's list of files when it was listed
-    before (or None), saving a full read of it."""
+def find_installer(source, work, report, known_listing=None, look=None):
+    """Where the installer's parts are: (archives_by_part, parts_by_name) -> wait:
+    returns (main_archive, parts_dict) where each value is (archive_path, Member) or Member.
+    For compatibility, if all parts share one archive returns (archive, {part: Member}),
+    or if BaseSystem sits beside InstallESD returns (inner_archive, {part: (src_archive, Member)})."""
+    expected_parts, _order = look_parts(look)
     source = Path(source)
+    wrapped = (look or {}).get("wrapped_in", "InstallESD.dmg")
+    inside_app_rel = (look or {}).get("inside_program", "Contents/SharedSupport/InstallESD.dmg")
+
     if source.is_dir():
-        inside_app = source / "Contents" / "SharedSupport" / "InstallESD.dmg"
+        inside_app = source / inside_app_rel
         if not inside_app.is_file():
-            raise InstallerProblem(f"{source.name} is a folder, but not Apple's installer program: "
-                               "it has no Contents/SharedSupport/InstallESD.dmg.")
+            raise InstallerProblem(f"{source.name} is a folder, but lacks {inside_app_rel}.")
+        # Remember shared support folder in case BaseSystem.dmg sits alongside InstallESD.dmg.
+        outer_shared = inside_app.parent
         source = inside_app
+    else:
+        outer_shared = None
 
     members = known_listing(source) if known_listing else None
     if members is None:
         members = list_archive(source)
-    parts = match_parts(members)
+    parts = match_parts(members, expected_parts)
     if parts:
         return source, parts
 
-    nested = [member for member in members if member.path.endswith("InstallESD.dmg")]
+    if outer_shared is not None and "BaseSystem" in expected_parts and (outer_shared / "BaseSystem.dmg").is_file():
+        pkg_parts = {k: v for k, v in expected_parts.items() if k != "BaseSystem"}
+        found_pkgs = match_parts(members, pkg_parts)
+        if found_pkgs:
+            base_dmg = outer_shared / "BaseSystem.dmg"
+            found_pkgs["BaseSystem"] = (base_dmg, Member("BaseSystem.dmg", base_dmg.stat().st_size))
+            return source, {k: (v if isinstance(v, tuple) else (source, v)) for k, v in found_pkgs.items()}
+
+    nested = [member for member in members if member.path == wrapped or member.path.endswith("/" + wrapped)]
     if not nested:
-        raise InstallerProblem(f"{source.name} does not contain OS X 10.9's installer: "
-                           "there is no BaseSystem.dmg and no Packages folder in it.")
+        look_label = (look or {}).get("source", "OS X 10.9")
+        raise InstallerProblem(f"{source.name} does not contain {look_label}: "
+                               "required installer parts are missing.")
     report.detail("The installer is wrapped in another image; taking it out first.")
-    inner = copy_member(source, nested[0], work / "InstallESD.dmg", report)
-    parts = match_parts(list_archive(inner))
-    if not parts:
-        raise InstallerProblem("The InstallESD.dmg inside the image does not contain the installer's parts.")
-    return inner, parts
+    inner = copy_member(source, nested[0], work / Path(wrapped).name, report)
+    inner_members = list_archive(inner)
+    parts = match_parts(inner_members, expected_parts)
+    if parts:
+        return inner, parts
+
+    # Some 10.14+ ISOs put BaseSystem.dmg beside InstallESD.dmg inside SharedSupport/.
+    if "BaseSystem" in expected_parts:
+        base_candidates = [m for m in members if m.path == "BaseSystem.dmg" or m.path.endswith("/BaseSystem.dmg")]
+        pkg_parts = {k: v for k, v in expected_parts.items() if k != "BaseSystem"}
+        found_pkgs = match_parts(inner_members, pkg_parts)
+        if base_candidates and found_pkgs:
+            base_copy = copy_member(source, base_candidates[0], work / "BaseSystem.dmg", report)
+            result = {k: (inner, v) for k, v in found_pkgs.items()}
+            result["BaseSystem"] = (base_copy, Member("BaseSystem.dmg", base_copy.stat().st_size))
+            return inner, result
+
+    raise InstallerProblem(f"The {Path(wrapped).name} inside the image does not contain the installer's parts.")
 
 
-def match_parts(members):
-    """{part name: Member} for every part found, or {} if any is missing.
-    Parts are recognised by the end of their path, so that any volume name
-    or folder around them does not matter."""
+def match_parts(members, expected_parts=None):
+    """{part name: Member} for every part found, or {} if any is missing."""
+    wanted = expected_parts or PARTS
     found = {}
-    for name, suffix in PARTS.items():
+    for name, suffix in wanted.items():
         for member in members:
             if member.path == suffix or member.path.endswith("/" + suffix):
                 found[name] = member
                 break
-    return found if len(found) == len(PARTS) else {}
+    return found if len(found) == len(wanted) else {}
 
 
 def copy_member(archive, member, destination, report):
@@ -239,41 +282,96 @@ def copy_members(archive, members, destination, report):
     return copied
 
 
+def _is_pattern(path):
+    return "*" in path or "?" in path or "[" in path
+
+
 def take_files_from_base_system(image, paths, root, report):
-    """Copies the listed files out of BaseSystem.dmg into root."""
+    """Copies the listed files (or glob patterns) out of BaseSystem.dmg into root."""
     members = list_archive(image)
     by_installed_path = {}
     for member in members:
         # Paths start with the volume's name ("OS X Base System/...").
         _volume, _, installed_path = member.path.partition("/")
         by_installed_path[installed_path] = member.path
-    missing = [path for path in paths if path not in by_installed_path]
+
+    resolved = []
+    missing = []
+    for pattern in paths:
+        if _is_pattern(pattern):
+            matches = [p for p in by_installed_path if fnmatch.fnmatch(p, pattern)]
+            resolved.extend(matches)
+        elif pattern in by_installed_path:
+            resolved.append(pattern)
+        else:
+            missing.append(pattern)
     if missing:
         raise InstallerProblem(f"BaseSystem.dmg lacks files the theme needs, such as {missing[0]}.")
+    if not resolved:
+        report.fraction(1)
+        return
 
     extract_to = root.parent / "base-system"
     list_file = root.parent / "base-system-files.txt"
-    list_file.write_text("\n".join(by_installed_path[path] for path in paths) + "\n")
+    list_file.write_text("\n".join(by_installed_path[path] for path in resolved) + "\n")
     result = subprocess.run(["7z", "x", "-y", WITHOUT_STREAMS, f"-o{extract_to}", str(image), f"@{list_file}"],
                             capture_output=True, text=True)
     if result.returncode != 0:
         raise InstallerProblem(f"BaseSystem.dmg is damaged or incomplete: 7-Zip could not take files out of it "
                                f"({result.stderr.strip()}). Download the installer again.")
-    for number, path in enumerate(paths, start=1):
+    for number, path in enumerate(resolved, start=1):
         source = extract_to / by_installed_path[path]
         target = root / path
         target.parent.mkdir(parents=True, exist_ok=True)
         shutil.move(source, target)
-        report.fraction(number / len(paths))
+        report.fraction(number / len(resolved))
     shutil.rmtree(extract_to)
     list_file.unlink()
 
 
-def take_files_from_package(package, paths, root, report):
-    """Copies the listed files out of a package's payload into root.
+def _stream_pbzx(first_bytes, stdout_pipe, dest_stream, total_size, report):
+    """Streams an Apple pbzx payload (mixed raw + XZ chunks) into dest_stream."""
+    buf = bytearray(first_bytes)
 
-    7-Zip, the decompressor and cpio are joined by pipes, so the payload is
-    never written out whole.
+    def read_exact(n):
+        while len(buf) < n:
+            chunk = stdout_pipe.read(max(CHUNK_BYTES, n - len(buf)))
+            if not chunk:
+                return None
+            buf.extend(chunk)
+        out = bytes(buf[:n])
+        del buf[:n]
+        return out
+
+    header = read_exact(12)  # 4-byte "pbzx" + 8-byte flags/chunk_size
+    if header is None or header[:4] != PBZX_MAGIC:
+        raise InstallerProblem("Invalid pbzx header in package Payload.")
+    passed = len(header)
+    while True:
+        chunk_hdr = read_exact(16)  # 8-byte flags + 8-byte compressed length
+        if chunk_hdr is None:
+            break
+        passed += 16
+        comp_len = int.from_bytes(chunk_hdr[8:16], "big")
+        if comp_len == 0:
+            break
+        data = read_exact(comp_len)
+        if data is None:
+            raise InstallerProblem("Truncated pbzx chunk in package Payload.")
+        passed += comp_len
+        try:
+            out_bytes = lzma.decompress(data) if data.startswith(XZ_MAGIC) else data
+        except lzma.LZMAError as error:
+            raise InstallerProblem(f"Corrupt pbzx LZMA chunk in package Payload: {error}") from error
+        dest_stream.write(out_bytes)
+        report.fraction(passed / max(total_size, 1))
+
+
+def take_files_from_package(package, paths, root, report):
+    """Copies the listed files (supporting globs) out of a package's payload into root.
+
+    Supports bzip2 (10.9), pbzx/xz (10.10-10.14+), xz, and gzip payloads streamed
+    directly into cpio without writing the full payload to disk.
     """
     payload = next((member for member in list_archive(package, "xar") if member.path == "Payload"), None)
     if payload is None:
@@ -281,32 +379,69 @@ def take_files_from_package(package, paths, root, report):
 
     read_payload = subprocess.Popen(["7z", "x", "-txar", WITHOUT_STREAMS, "-so", str(package), "Payload"],
                                     stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
-    decompress = subprocess.Popen(payload_decompressor(), stdin=subprocess.PIPE, stdout=subprocess.PIPE)
-    unpack = subprocess.Popen(
-        ["cpio", "--extract", "--make-directories", "--no-absolute-filenames", "--quiet",
-         *[f"./{path}" for path in paths]],
-        stdin=decompress.stdout, cwd=root, stderr=subprocess.PIPE)
-    decompress.stdout.close()
+    first_bytes = read_payload.stdout.read(6)
+    patterns = []
+    for path in paths:
+        patterns.append(f"./{path}")
+        patterns.append(path)
+    unpack_args = ["cpio", "--extract", "--make-directories", "--no-absolute-filenames", "--quiet", *patterns]
 
-    # Passed on here rather than piped directly, so the bytes can be counted.
-    def pass_payload_on():
-        passed = 0
-        for chunk in iter(lambda: read_payload.stdout.read(CHUNK_BYTES), b""):
-            decompress.stdin.write(chunk)
-            passed += len(chunk)
-            report.fraction(passed / max(payload.size, 1))
-        decompress.stdin.close()
+    if first_bytes.startswith(PBZX_MAGIC):
+        unpack = subprocess.Popen(unpack_args, stdin=subprocess.PIPE, cwd=root, stderr=subprocess.PIPE)
+        stream_error = []
 
-    passing = threading.Thread(target=pass_payload_on)
-    passing.start()
-    cpio_messages = unpack.communicate()[1].decode(errors="replace")
-    passing.join()
-    read_payload.wait()
-    if decompress.wait() != 0:
-        raise InstallerProblem(f"{package.name} is damaged or incomplete: its contents did not decompress "
-                               "cleanly. Download the installer again.")
+        def feed_pbzx():
+            try:
+                _stream_pbzx(first_bytes, read_payload.stdout, unpack.stdin, payload.size, report)
+            except InstallerProblem as problem:
+                stream_error.append(problem)
+            finally:
+                try:
+                    unpack.stdin.close()
+                except OSError:
+                    pass
 
-    missing = [path for path in paths if not (root / path).exists()]
+        passing = threading.Thread(target=feed_pbzx)
+        passing.start()
+        cpio_messages = unpack.communicate()[1].decode(errors="replace")
+        passing.join()
+        read_payload.wait()
+        if stream_error:
+            raise stream_error[0]
+        if unpack.returncode != 0:
+            raise InstallerProblem(f"{package.name} could not extract files via cpio: {cpio_messages.strip()}")
+    else:
+        if first_bytes.startswith(XZ_MAGIC):
+            cmd = ["xz", "-dc"]
+        elif first_bytes.startswith(GZIP_MAGIC):
+            cmd = ["gzip", "-dc"]
+        else:
+            cmd = payload_decompressor()
+
+        decompress = subprocess.Popen(cmd, stdin=subprocess.PIPE, stdout=subprocess.PIPE)
+        unpack = subprocess.Popen(unpack_args, stdin=decompress.stdout, cwd=root, stderr=subprocess.PIPE)
+        decompress.stdout.close()
+
+        def pass_payload_on():
+            passed = len(first_bytes)
+            if first_bytes:
+                decompress.stdin.write(first_bytes)
+            for chunk in iter(lambda: read_payload.stdout.read(CHUNK_BYTES), b""):
+                decompress.stdin.write(chunk)
+                passed += len(chunk)
+                report.fraction(passed / max(payload.size, 1))
+            decompress.stdin.close()
+
+        passing = threading.Thread(target=pass_payload_on)
+        passing.start()
+        cpio_messages = unpack.communicate()[1].decode(errors="replace")
+        passing.join()
+        read_payload.wait()
+        if decompress.wait() != 0:
+            raise InstallerProblem(f"{package.name} is damaged or incomplete: its contents did not decompress "
+                                   "cleanly. Download the installer again.")
+
+    missing = [path for path in paths if not _is_pattern(path) and not (root / path).exists()]
     if missing:
         raise InstallerProblem(f"{package.name} lacks files the theme needs, such as {missing[0]}. "
-                           f"{cpio_messages.strip()}")
+                               f"{cpio_messages.strip()}")

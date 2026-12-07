@@ -61,41 +61,55 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("work", type=Path, help="the work folder, holding the unpacked installer under root/")
     parser.add_argument("theme", type=Path, help="the theme folder to write into")
+    parser.add_argument("--theme-name", default=SOUND_THEME_NAME,
+                        help=f"sound theme directory name (default: {SOUND_THEME_NAME})")
+    parser.add_argument("--allow-missing", action="store_true",
+                        help="skip sounds whose source files are absent in the installer")
     arguments = parser.parse_args()
 
     if shutil.which("ffmpeg") is None:
         fail("ffmpeg is not installed; it is what rewrites the installer's sound files. Install ffmpeg and run this again.")
 
     root = arguments.work / "root"
-    sound_theme = arguments.theme / "share" / "sounds" / SOUND_THEME_NAME
+    sound_theme = arguments.theme / "share" / "sounds" / arguments.theme_name
     if sound_theme.exists():
         shutil.rmtree(sound_theme)
     sounds_directory = sound_theme / "stereo"
     sounds_directory.mkdir(parents=True)
 
+    event_count = 0
     for event, source_path in EVENT_SOUNDS.items():
-        convert(root / source_path, sounds_directory / f"{event}.wav")
+        source = root / source_path
+        if not source.is_file() and arguments.allow_missing:
+            continue
+        convert(source, sounds_directory / f"{event}.wav")
+        event_count += 1
 
     alerts = sorted((root / ALERT_SOUNDS_DIRECTORY).glob("*.aiff"))
-    if not alerts:
+    if not alerts and not arguments.allow_missing:
         fail(f"no alert sounds in {root / ALERT_SOUNDS_DIRECTORY}")
     for alert in alerts:
         convert(alert, sounds_directory / f"alert-{alert.stem}.wav")
-    for event in ALERT_EVENTS:
-        shutil.copyfile(sounds_directory / f"alert-{DEFAULT_ALERT}.wav",
-                        sounds_directory / f"{event}.wav")
+
+    default_alert_wav = sounds_directory / f"alert-{DEFAULT_ALERT}.wav"
+    if not default_alert_wav.is_file() and alerts:
+        default_alert_wav = sounds_directory / f"alert-{alerts[0].stem}.wav"
+    if default_alert_wav.is_file():
+        for event in ALERT_EVENTS:
+            shutil.copyfile(default_alert_wav, sounds_directory / f"{event}.wav")
+            event_count += 1
 
     # Sounds this theme lacks are looked for in the stock theme.
     (sound_theme / "index.theme").write_text(
         "[Sound Theme]\n"
-        f"Name={SOUND_THEME_NAME}\n"
+        f"Name={arguments.theme_name}\n"
         "Inherits=freedesktop\n"
         "Directories=stereo\n"
         "\n"
         "[stereo]\n"
         "OutputProfile=stereo\n"
     )
-    print(f"wrote {len(EVENT_SOUNDS) + len(ALERT_EVENTS)} event sounds and {len(alerts)} alert sounds "
+    print(f"wrote {event_count} event sounds and {len(alerts)} alert sounds "
           f"into {sound_theme}")
 
 

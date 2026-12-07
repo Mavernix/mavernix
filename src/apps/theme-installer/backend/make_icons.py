@@ -471,16 +471,46 @@ def bundle_info(bundle):
         return plistlib.load(file)
 
 
-def icns_file_for(root, source):
+# Sources that were renamed in later macOS releases (e.g. Mojave).
+SOURCE_FALLBACKS = {
+    "Applications/Utilities/Grab.app": ["Applications/Utilities/Screenshot.app"],
+    "Applications/Utilities/AppleScript Editor.app": ["Applications/Utilities/Script Editor.app"],
+    "Applications/iBooks.app": ["Applications/Books.app"],
+}
+
+
+def resolve_source(root, source):
+    """Returns the matching relative source path, checking fallbacks if absent."""
+    candidates = [source] + SOURCE_FALLBACKS.get(source, [])
+    for candidate in candidates:
+        if candidate.endswith(".icns"):
+            path = (root / candidate) if "/" in candidate else (root / SYSTEM_ICONS / candidate)
+            if path.is_file():
+                return candidate
+        else:
+            if (root / candidate / "Contents" / "Info.plist").is_file():
+                return candidate
+    return source
+
+
+def icns_file_for(root, source, allow_missing=False):
     """The .icns file a source in ICONS stands for."""
+    source = resolve_source(root, source)
     if source.endswith(".icns"):
         if "/" in source:
             return root / source
         return root / SYSTEM_ICONS / source
 
     bundle = root / source
+    plist_path = bundle / "Contents" / "Info.plist"
+    if not plist_path.is_file():
+        if allow_missing:
+            return None
+        fail(f"{plist_path} is missing")
     name = bundle_info(bundle).get("CFBundleIconFile")
     if name is None:
+        if allow_missing:
+            return None
         fail(f"{bundle} names no icon in its Info.plist")
     if not name.endswith(".icns"):
         name += ".icns"
@@ -572,7 +602,7 @@ def folder_name(size, scale):
     return f"{size}x{size}@{scale}"
 
 
-def index_text(contexts_by_size):
+def index_text(contexts_by_size, theme_name=ICON_THEME_NAME):
     """The theme's index file; contexts_by_size is {(size, scale): contexts}."""
     directories = []
     sections = []
@@ -591,10 +621,15 @@ def index_text(contexts_by_size):
                 lines += ["Type=Fixed"]
             sections.append("\n".join(lines))
 
+    comment = (
+        "Sea Lion's icons, made by make_icons.py"
+        if theme_name == ICON_THEME_NAME
+        else f"{theme_name}'s icons, made by make_icons.py"
+    )
     head = "\n".join([
         "[Icon Theme]",
-        f"Name={ICON_THEME_NAME}",
-        "Comment=Sea Lion's icons, made by make_icons.py",
+        f"Name={theme_name}",
+        f"Comment={comment}",
         f"Inherits={','.join(INHERITS)}",
         f"Directories={','.join(directories)}",
     ])
@@ -605,49 +640,85 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("work", type=Path, help="the work folder, holding the unpacked installer under root/")
     parser.add_argument("output", type=Path, help="theme directory, e.g. OUTPUT/sea-lion")
+    parser.add_argument("--theme-name", default=ICON_THEME_NAME,
+                        help=f"icon theme directory/name (default: {ICON_THEME_NAME})")
+    parser.add_argument("--allow-missing", action="store_true",
+                        help="skip installer icons that are absent or use unsupported formats")
     arguments = parser.parse_args()
 
     root = arguments.work / "root"
-    theme_directory = arguments.output / "share" / "icons" / ICON_THEME_NAME
+    theme_directory = arguments.output / "share" / "icons" / arguments.theme_name
     if theme_directory.exists():
         shutil.rmtree(theme_directory)
 
     contexts_by_size = {}  # (size, scale) -> the contexts that have a folder there
     converted = {}  # .icns path -> {size: PNG path}, so each file is converted once
+    written = 0
     with tempfile.TemporaryDirectory() as scratch:
 
         def sizes_of(icon_name, source):
-            icns_file = icns_file_for(root, source)
-            if not icns_file.is_file():
+            icns_file = icns_file_for(root, source, allow_missing=arguments.allow_missing)
+            if icns_file is None or not icns_file.is_file():
+                if arguments.allow_missing:
+                    return None
                 fail(f"{icns_file} is missing (wanted for the icon \"{icon_name}\")")
             if icns_file not in converted:
-                converted[icns_file] = extract_sizes(icns_file, Path(scratch) / str(len(converted)))
+                try:
+                    converted[icns_file] = extract_sizes(icns_file, Path(scratch) / str(len(converted)))
+                except SystemExit:
+                    if arguments.allow_missing:
+                        converted[icns_file] = {}
+                    else:
+                        raise
             return converted[icns_file]
 
         def write_icon(icon_name, context, source):
-            for size, picture in sizes_of(icon_name, source).items():
+            nonlocal written
+            sizes = sizes_of(icon_name, source)
+            if not sizes:
+                return
+            wrote_any = False
+            for size, picture in sizes.items():
                 if size not in SIZES:
                     continue
                 target = theme_directory / folder_name(size, 1) / context / f"{icon_name}.png"
                 target.parent.mkdir(parents=True, exist_ok=True)
                 shutil.copyfile(picture, target)
                 contexts_by_size.setdefault((size, 1), set()).add(context)
+                wrote_any = True
+            if wrote_any:
+                written += 1
 
         for icon_name, (context, source) in ICONS.items():
             write_icon(icon_name, context, source)
         for bundle in BUNDLES:
-            write_icon(bundle_info(root / bundle)["CFBundleIdentifier"], "apps", bundle)
+            resolved = resolve_source(root, bundle)
+            plist_path = root / resolved / "Contents" / "Info.plist"
+            if arguments.allow_missing and not plist_path.is_file():
+                continue
+            bundle_id = bundle_info(root / resolved).get("CFBundleIdentifier")
+            if bundle_id:
+                write_icon(bundle_id, "apps", resolved)
 
         for icon_name, (context, source) in SIDE_BAR_ICONS.items():
-            whole_file = icns_file_for(root, source)
-            if not whole_file.is_file():
+            whole_file = icns_file_for(root, source, allow_missing=arguments.allow_missing)
+            if whole_file is None or not whole_file.is_file():
+                if arguments.allow_missing:
+                    continue
                 fail(f"{whole_file} is missing (wanted for the side-bar icon \"{icon_name}\")")
             side_bar_file = Path(scratch) / "side-bar" / source
             if side_bar_file not in converted:
-                nested_set(whole_file, SIDE_BAR_SET_TYPE, side_bar_file)
-                converted[side_bar_file] = extract_sizes(
-                    side_bar_file, Path(scratch) / str(len(converted)))
+                try:
+                    nested_set(whole_file, SIDE_BAR_SET_TYPE, side_bar_file)
+                    converted[side_bar_file] = extract_sizes(
+                        side_bar_file, Path(scratch) / str(len(converted)))
+                except SystemExit:
+                    if arguments.allow_missing:
+                        converted[side_bar_file] = {}
+                    else:
+                        raise
             pictures = converted[side_bar_file]
+            wrote_any = False
             for scale in (1, 2):
                 picture = pictures.get(SIDE_BAR_DRAWING_SIZE * scale)
                 if picture is None:
@@ -656,9 +727,12 @@ def main():
                           / f"{icon_name}.png")
                 write_centred(picture, SIDE_BAR_SIZE * scale, target)
                 contexts_by_size.setdefault((SIDE_BAR_SIZE, scale), set()).add(context)
+                wrote_any = True
+            if wrote_any:
+                written += 1
 
-    (theme_directory / "index.theme").write_text(index_text(contexts_by_size))
-    print(f"wrote {len(ICONS) + len(BUNDLES) + len(SIDE_BAR_ICONS)} icons from {len(converted)} of the installer's "
+    (theme_directory / "index.theme").write_text(index_text(contexts_by_size, arguments.theme_name))
+    print(f"wrote {written} icons from {len(converted)} of the installer's "
           f"icon files into {theme_directory}")
 
 

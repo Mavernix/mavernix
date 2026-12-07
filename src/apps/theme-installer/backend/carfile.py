@@ -22,12 +22,19 @@ the container and little-endian inside the records:
 """
 
 import argparse
+import io
 import json
+import shutil
 import struct
+import subprocess
 import sys
+import tempfile
+import zlib
 from pathlib import Path
 
 from PIL import Image
+
+import apple_lzfse
 
 # --- BOM container -------------------------------------------------------------
 # magic (8 bytes), version, block count, offset and length of the block
@@ -69,9 +76,15 @@ TAG_METRICS = 1003  # count, then the stretchable insets and the full size
 PIXELS_HEADER = struct.Struct("<4sIII")
 GRADIENT_HEADER = struct.Struct("<4sII")
 PIXELS_MAGIC = b"MLEP"
+PIXELS_MAGIC_ALT = b"CELM"
 GRADIENT_MAGIC = b"DARG"
+PDF_MAGIC = b"PDF "
 PIXELS_RAW = 0
 PIXELS_ROW_CODED = 1
+PIXELS_ZLIB = 2
+PIXELS_LZVN = 3
+PIXELS_LZFSE = 4
+PIXELS_JPEG_OR_PNG = 6
 
 # A row-coded payload continues with: bytes per pixel, width, height, and
 # for each row the offset of that row's data from the start of this part.
@@ -167,17 +180,56 @@ def read_info_names(store, tree_name):
     return names
 
 
-def read_colours(store):
-    """Named colours of each look: {look: {name: "#rrggbbaa"}}.
+def read_keyformat(store):
+    """Returns (key_struct, slot_map) from KEYFORMAT if present, else Sea Lion defaults."""
+    default_slots = {"look": 0, "element": 1, "part": 2, "size": 3, "direction": 4,
+                     "value": 6, "state": 10, "scale": 12}
+    if "KEYFORMAT" not in store.named:
+        return KEY, default_slots
+    raw = store.block(store.named["KEYFORMAT"])
+    magic, _version, count = struct.unpack_from("<4sII", raw, 0)
+    if magic not in (b"tmfk", b"kfmt") or count == 0:
+        return KEY, default_slots
+    attrs = struct.unpack_from(f"<{count}I", raw, 12)
+    # CoreUI attribute tag numbers -> slot names.
+    tag_names = {
+        0: "look", 1: "element", 2: "part", 3: "size", 4: "direction",
+        6: "value", 7: "appearance", 10: "state", 12: "scale",
+        15: "appearance", 17: "idiom", 20: "appearance",
+    }
+    slots = {}
+    for index, tag in enumerate(attrs):
+        if tag in tag_names and tag_names[tag] not in slots:
+            slots[tag_names[tag]] = index
+    return struct.Struct(f"<{count}H"), slots
 
-    Key: the look (u32) and the name. Value: two numbers, then four bytes
-    taken to be blue, green, red, alpha (the colour order is inferred).
-    """
+
+def read_appearance_keys(store):
+    """Named appearances in modern .car catalogues: {id: name}."""
+    if "APPEARANCEKEYS" not in store.named:
+        return {}
+    names = {}
+    for key, value in store.tree("APPEARANCEKEYS"):
+        if len(value) >= 2:
+            (num,) = struct.unpack_from("<H", value)
+            names[num] = zero_terminated(key)
+    return names
+
+
+def read_colours(store):
+    """Named colours of each look: {look: {name: "#rrggbbaa"}}."""
+    if "COLORS" not in store.named:
+        return {}
     colours = {}
     for key, value in store.tree("COLORS"):
         (look,) = struct.unpack_from("<I", key)
         name = zero_terminated(key[4:])
-        blue, green, red, alpha = value[8:12]
+        if len(value) >= 12:
+            blue, green, red, alpha = value[8:12]
+        elif len(value) >= 4:
+            blue, green, red, alpha = value[-4:]
+        else:
+            continue
         colours.setdefault(look, {})[name] = f"#{red:02x}{green:02x}{blue:02x}{alpha:02x}"
     return colours
 
@@ -230,15 +282,34 @@ def decode_row_coded(payload, width, height):
     return bytes(pixels)
 
 
-def to_picture(argb, width, height):
-    # Pixels are premultiplied ARGB (the format word "BGRA" is "ARGB" read
-    # little-endian). Pillow cannot unpack alpha-first premultiplied pixels
-    # in one step, so the channels are put in order first.
-    in_order = Image.frombytes("RGBA", (width, height), argb, "raw", "ARGB")
+def to_picture(raw_bytes, width, height, pixel_format):
+    # Support BGRA (4 bpp premultiplied ARGB) and GA8 (2 bpp gray+alpha).
+    if pixel_format in (b"GA8 ", b" 8AG"):
+        expected = width * height * 2
+        if len(raw_bytes) < expected:
+            return None
+        return Image.frombytes("LA", (width, height), raw_bytes[:expected]).convert("RGBA")
+    expected = width * height * BYTES_PER_PIXEL
+    if len(raw_bytes) < expected:
+        return None
+    in_order = Image.frombytes("RGBA", (width, height), raw_bytes[:expected], "raw", "ARGB")
     return Image.frombytes("RGBa", (width, height), in_order.tobytes()).convert("RGBA")
 
 
-def read_rendition(record):
+def decode_compressed_pixels(kind, rest):
+    """Decompresses modern CoreUI pixel payloads (zlib, LZVN, LZFSE)."""
+    if kind == PIXELS_ZLIB:
+        return zlib.decompress(rest)
+    if kind == PIXELS_LZVN:
+        if rest.startswith((apple_lzfse.BVX_RAW, apple_lzfse.BVX_LZVN, apple_lzfse.BVX1, apple_lzfse.BVX2)):
+            return apple_lzfse.decode(rest)
+        return apple_lzfse.decode_lzvn(rest)
+    if kind == PIXELS_LZFSE:
+        return apple_lzfse.decode(rest)
+    return None
+
+
+def read_rendition(record, scale_hint=1):
     """One rendition. Returns (description, picture or None, gradient or None)."""
     (
         magic, _version, _flags, width, height, _scale, pixel_format, colour_space,
@@ -251,7 +322,7 @@ def read_rendition(record):
         "source_name": zero_terminated(raw_name),
         "width": width,
         "height": height,
-        "pixel_format": pixel_format.decode("ascii"),
+        "pixel_format": pixel_format.decode("ascii", "replace"),
         "colour_space": colour_space,
         "layout": layout,
         **read_tagged_values(record, RENDITION_HEADER.size, tagged_length),
@@ -264,8 +335,6 @@ def read_rendition(record):
         _magic, _version, rest_length = GRADIENT_HEADER.unpack_from(record, payload_start)
         rest_start = payload_start + GRADIENT_HEADER.size
         rest = record[rest_start:rest_start + rest_length]
-        # Not fully understood: a four-letter type ("Lnr ", linear), two
-        # numbers, then 64-bit floats holding the colour stops. Kept as numbers.
         gradient = {
             "type": rest[:4][::-1].decode("ascii", "replace"),
             "numbers": list(struct.unpack_from("<II", rest, 4)),
@@ -274,8 +343,33 @@ def read_rendition(record):
         description["kind"] = "gradient"
         return description, None, gradient
 
-    if payload_magic != PIXELS_MAGIC:
-        fail(f"unknown payload {payload_magic!r} in {description['source_name']}")
+    if payload_magic == PDF_MAGIC or record[payload_start:payload_start + 5] == b"%PDF-":
+        pdf_bytes = record[payload_start:]
+        if payload_magic == PDF_MAGIC and len(record) >= payload_start + 12:
+            # CoreUI raw vector wrapper: 'PDF ', version(u32), len(u32), then %PDF-...
+            idx = pdf_bytes.find(b"%PDF-")
+            if idx >= 0:
+                pdf_bytes = pdf_bytes[idx:]
+        if shutil.which("pdftocairo") and b"%PDF-" in pdf_bytes[:16]:
+            with tempfile.TemporaryDirectory() as tmp:
+                pdf_file = Path(tmp) / "vec.pdf"
+                pdf_file.write_bytes(pdf_bytes)
+                dpi = 72 * max(1, scale_hint)
+                out_prefix = Path(tmp) / "out"
+                res = subprocess.run(
+                    ["pdftocairo", "-png", "-singlefile", "-r", str(dpi), str(pdf_file), str(out_prefix)],
+                    capture_output=True,
+                )
+                png_out = Path(tmp) / "out.png"
+                if res.returncode == 0 and png_out.is_file():
+                    description["kind"] = "pdf"
+                    return description, Image.open(png_out).convert("RGBA"), None
+        description["kind"] = "pdf-skipped"
+        return description, None, None
+
+    if payload_magic not in (PIXELS_MAGIC, PIXELS_MAGIC_ALT):
+        description["kind"] = f"other:{payload_magic!r}"
+        return description, None, None
     _magic, _version, kind, rest_length = PIXELS_HEADER.unpack_from(record, payload_start)
     rest_start = payload_start + PIXELS_HEADER.size
     rest = record[rest_start:rest_start + rest_length]
@@ -283,20 +377,42 @@ def read_rendition(record):
         description["kind"] = "empty"
         return description, None, None
 
+    if rest.startswith((b"\x89PNG\r\n\x1a\n", b"\xff\xd8\xff")) or kind == PIXELS_JPEG_OR_PNG:
+        try:
+            pic = Image.open(io.BytesIO(rest)).convert("RGBA")
+            description["kind"] = "pixels"
+            return description, pic, None
+        except OSError:
+            pass
+
     if kind == PIXELS_RAW:
-        argb = rest[:width * height * BYTES_PER_PIXEL]
+        raw_pixels = rest
     elif kind == PIXELS_ROW_CODED:
-        argb = decode_row_coded(rest, width, height)
+        raw_pixels = decode_row_coded(rest, width, height)
+    elif kind in (PIXELS_ZLIB, PIXELS_LZVN, PIXELS_LZFSE):
+        try:
+            raw_pixels = decode_compressed_pixels(kind, rest)
+        except (zlib.error, apple_lzfse.LzfseError):
+            description["kind"] = f"corrupt:{kind}"
+            return description, None, None
     else:
-        fail(f"unknown pixel coding {kind} in {description['source_name']}")
+        description["kind"] = f"unknown:{kind}"
+        return description, None, None
+
+    pic = to_picture(raw_pixels, width, height, pixel_format)
+    if pic is None:
+        description["kind"] = "empty"
+        return description, None, None
     description["kind"] = "pixels"
-    return description, to_picture(argb, width, height), None
+    return description, pic, None
 
 
 def decode(car_path, output_dir):
     store = BomStore(car_path.read_bytes())
-    elements = read_info_names(store, "ELEMENT_INFO")
-    parts = read_info_names(store, "PART_INFO")
+    elements = read_info_names(store, "ELEMENT_INFO") if "ELEMENT_INFO" in store.named else {}
+    parts = read_info_names(store, "PART_INFO") if "PART_INFO" in store.named else {}
+    key_struct, slots = read_keyformat(store)
+    appearances = read_appearance_keys(store)
 
     output_dir.mkdir(parents=True, exist_ok=True)
     index = []
@@ -304,19 +420,31 @@ def decode(car_path, output_dir):
     count_in_source = {}
 
     for key, record in store.tree("RENDITIONS"):
-        numbers = list(KEY.unpack_from(key))
-        description, picture, gradient = read_rendition(record)
-        look = numbers[KEY_LOOK]
-        scale = numbers[KEY_SCALE]
-        element = elements.get(numbers[KEY_ELEMENT], ("", ""))[1]
-        part = parts.get(numbers[KEY_PART], ("", ""))[1]
+        if len(key) < key_struct.size:
+            continue
+        numbers = list(key_struct.unpack_from(key))
+        look = numbers[slots["look"]] if "look" in slots else 0
+        scale = numbers[slots["scale"]] if "scale" in slots else 1
+        appearance_id = numbers[slots["appearance"]] if "appearance" in slots else 0
+        elem_id = numbers[slots["element"]] if "element" in slots else 0
+        part_id = numbers[slots["part"]] if "part" in slots else 0
 
-        entry = {"key": numbers, "look": look, "scale": scale, "element": element, "part": part, **description}
+        description, picture, gradient = read_rendition(record, scale_hint=scale or 1)
+        element = elements.get(elem_id, ("", ""))[1]
+        part = parts.get(part_id, ("", ""))[1]
+
+        entry = {
+            "key": numbers,
+            "look": look,
+            "appearance": appearances.get(appearance_id, ""),
+            "scale": scale,
+            "element": element,
+            "part": part,
+            **description,
+        }
 
         if picture is not None:
-            # Many renditions come from one source file (its states, sizes
-            # and slices), so a running number per source keeps names apart.
-            stem = Path(description["source_name"]).stem
+            stem = Path(description["source_name"] or "asset").stem
             number = count_in_source.get((look, stem), 0)
             count_in_source[(look, stem)] = number + 1
             suffix = "@2x" if scale == 2 else ""
@@ -332,6 +460,7 @@ def decode(car_path, output_dir):
     (output_dir / "index.json").write_text(json.dumps(
         {
             "source": car_path.name,
+            "appearances": appearances,
             "elements": {number: names for number, names in elements.items()},
             "parts": {number: names for number, names in parts.items()},
             "renditions": index,

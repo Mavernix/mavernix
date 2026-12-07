@@ -34,6 +34,7 @@ from macho import MachO
 CURSOR_THEME_NAME = "SeaLion"
 
 CORE_GRAPHICS = "System/Library/Frameworks/CoreGraphics.framework/Versions/A/CoreGraphics"
+SKYLIGHT = "System/Library/PrivateFrameworks/SkyLight.framework/Versions/A/SkyLight"
 HISERVICES_CURSORS = ("System/Library/Frameworks/ApplicationServices.framework/Versions/A/Frameworks/"
                       "HIServices.framework/Versions/A/Resources/cursors")
 
@@ -257,17 +258,38 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     parser.add_argument("work", type=Path)
     parser.add_argument("theme", type=Path)
+    parser.add_argument("--theme-name", default=CURSOR_THEME_NAME,
+                        help=f"icon theme directory name (default: {CURSOR_THEME_NAME})")
+    parser.add_argument("--allow-missing", action="store_true",
+                        help="skip cursors whose installer source files or symbols are absent")
     arguments = parser.parse_args()
 
     root = arguments.work / "root"
-    icon_theme = arguments.theme / "share" / "icons" / CURSOR_THEME_NAME
+    icon_theme = arguments.theme / "share" / "icons" / arguments.theme_name
     if not (icon_theme / "index.theme").is_file():
         fail(f"{icon_theme}/index.theme is missing; run make_icons.py first")
-    binary_path = root / CORE_GRAPHICS
-    if not binary_path.is_file():
-        fail(f"{binary_path} is missing; has the installer image been unpacked?")
-    binary = MachO(binary_path)
+
+    binaries = []
+    for rel in (CORE_GRAPHICS, SKYLIGHT):
+        candidate = root / rel
+        if candidate.is_file():
+            try:
+                binaries.append(MachO(candidate))
+            except Exception:
+                if not arguments.allow_missing:
+                    raise
+    if not binaries and not arguments.allow_missing:
+        fail(f"{root / CORE_GRAPHICS} is missing; has the installer image been unpacked?")
+
     drawings = root / HISERVICES_CURSORS
+
+    def find_cg_cursor(symbol_name):
+        for binary in binaries:
+            try:
+                return core_graphics_cursor(binary, symbol_name)
+            except SystemExit:
+                continue
+        return None
 
     target = icon_theme / "cursors"
     target.mkdir(parents=True, exist_ok=True)
@@ -275,13 +297,23 @@ def main():
         for name, names in NAMES.items():
             sized = {}
             if name in CORE_GRAPHICS_CURSORS:
-                cursor = core_graphics_cursor(binary, CORE_GRAPHICS_CURSORS[name])
-                shadow = SYSTEM_SHADOW if name in SHADOWED_CORE_GRAPHICS_CURSORS else None
-                for size in NOMINAL_SIZES:
-                    sized[size] = frames_from_core_graphics(cursor, size / POINTS_AT_NOMINAL, shadow)
+                cursor = find_cg_cursor(CORE_GRAPHICS_CURSORS[name])
+                if cursor is not None:
+                    shadow = SYSTEM_SHADOW if name in SHADOWED_CORE_GRAPHICS_CURSORS else None
+                    for size in NOMINAL_SIZES:
+                        sized[size] = frames_from_core_graphics(cursor, size / POINTS_AT_NOMINAL, shadow)
+                elif (drawings / name / "cursor.pdf").is_file():
+                    for size in NOMINAL_SIZES:
+                        sized[size] = frames_from_drawing(drawings / name, size / POINTS_AT_NOMINAL, Path(scratch))
+                elif arguments.allow_missing:
+                    continue
+                else:
+                    fail(f"CoreGraphics has no _kCGX{CORE_GRAPHICS_CURSORS[name]}Cursor; is this OS X 10.9's?")
             else:
                 folder = drawings / name
                 if not (folder / "cursor.pdf").is_file():
+                    if arguments.allow_missing:
+                        continue
                     fail(f"{folder}/cursor.pdf is missing; has the installer image been unpacked?")
                 for size in NOMINAL_SIZES:
                     sized[size] = frames_from_drawing(folder, size / POINTS_AT_NOMINAL, Path(scratch))

@@ -1,0 +1,424 @@
+# The Mojave desktop: the plain desktop with macOS Mojave layout, keys and
+# flat translucent light theme, which the Theme Installer makes.
+
+based_on = "plain"
+theme = "mojave"
+
+[window]
+button_side = "left"
+button_order = ["close", "minimize", "maximize"]
+joined_tool_bar_apps = ["mavernix-settings", "mavernix-app-store", "bandstand", "org.kde.dolphin", "org.kde.konsole"]
+
+[panel]
+left = ["logo", "app_name", "menus"]
+right = ["tray", "bluetooth", "volume", "network", "battery", "clock", "search", "notifications"]
+quit_label = "Quit %1"
+logo_menu = [
+    { label = "About This Mac", command = ["mavernix-about"] },
+    { separator = true },
+    { label = "System Preferences…", command = ["mavernix-settings"] },
+    { label = "App Store…", command = ["mavernix-app-store"] },
+    { separator = true },
+    { label = "Dock", special = "dock" },
+    { separator = true },
+    { label = "Recent Items", special = "recent_items" },
+    { separator = true },
+    { label = "Force Quit…", action = "force_quit", shortcut = ["Alt", "Super", "⎋"] },
+    { separator = true },
+    { label = "Sleep", command = ["systemctl", "suspend"] },
+    { label = "Restart…", command = ["systemctl", "reboot"], confirm = { title = "Are you sure you want to restart your computer now?", text = "If you do nothing, the computer will restart automatically in %1 seconds.", button = "Restart", cancel = "Cancel", icon = "system-reboot", seconds = 60 } },
+    { label = "Shut Down…", command = ["systemctl", "poweroff"], confirm = { title = "Are you sure you want to shut down your computer now?", text = "If you do nothing, the computer will shut down automatically in %1 seconds.", button = "Shut Down", cancel = "Cancel", icon = "system-shutdown", seconds = 60 } },
+    { separator = true },
+    { label = "Lock Screen", action = "lock", shortcut = ["Control", "Super", "Q"] },
+    { label = "Log Out {user}…", command = ["sh", "-c", "kill \"$DESKTOP_SESSION_PID\""], shortcut = ["Shift", "Super", "Q"], confirm = { title = "Are you sure you want to quit all applications and log out now?", text = "If you do nothing, you will be logged out automatically in %1 seconds.", button = "Log Out", cancel = "Cancel", icon = "system-log-out", seconds = 60 } },
+]
+clock_format = "ddd h:mm AP"
+clock_menu_date_format = "dddd, MMMM d, yyyy"
+
+[[desktop_menus.menus]]
+entries = [
+    { label = "System Preferences…", command = ["mavernix-settings", "desktop"] },
+    { separator = true },
+    { label = "Empty Trash…", action = "empty_trash" },
+]
+
+[[desktop_menus.menus]]
+title = "File"
+entries = [
+    { label = "New Window", command = ["gio", "open", "~"] },
+    { label = "New Folder", command = ["mavernix-file-action", "new-folder", "~/Desktop", "untitled folder"] },
+    { separator = true },
+    { label = "Find", action = "search" },
+]
+
+[[desktop_menus.menus]]
+title = "Go"
+entries = [
+    { label = "Home", command = ["gio", "open", "~"] },
+    { label = "Desktop", command = ["gio", "open", "~/Desktop"] },
+    { label = "Documents", command = ["gio", "open", "~/Documents"] },
+    { label = "Downloads", command = ["gio", "open", "~/Downloads"] },
+    { label = "Pictures", command = ["gio", "open", "~/Pictures"] },
+    { separator = true },
+    { label = "Applications", action = "app_grid" },
+    { label = "Trash", command = ["gio", "open", "trash:///"] },
+]
+
+[[desktop_menus.menus]]
+title = "Window"
+entries = [
+    { label = "All Windows", action = "window_overview" },
+]
+
+[shortcuts]
+app_grid = "KEY_F4 | KEY_ALL_APPLICATIONS"
+window_overview = "KEY_F3 | KEY_SCALE | <ctrl> KEY_UP"
+show_desktop = "KEY_F11 | <super> KEY_SCALE"
+close_window = "<super> KEY_Q"
+switch_window = "<super> KEY_GRAVE"
+minimize_window = "<super> KEY_M"
+fullscreen_window = "<ctrl> <super> KEY_F"
+force_quit = "<alt> <super> KEY_ESC"
+lock = "<ctrl> <super> KEY_L"
+tile_top_left = "<ctrl> <alt> KEY_U"
+tile_top_right = "<ctrl> <alt> KEY_I"
+tile_bottom_left = "<ctrl> <alt> KEY_J"
+tile_bottom_right = "<ctrl> <alt> KEY_K"
+previous_desktop = "<ctrl> <alt> KEY_LEFT"
+next_desktop = "<ctrl> <alt> KEY_RIGHT"
+
+[desktops]
+count = 1
+still = ["dock"]
+slides_as_two = ["panel"]
+
+[gestures]
+swipe_up_4 = "window_overview"
+pinch_out_4 = "show_desktop"
+
+[window_overview]
+desktop_name = "Desktop"
+desktop_numbered_name = "Desktop %1"
+
+[screenshot]
+flash = false
+
+[search]
+top_hit_label = "Top Hit"
+web_label = "Web Searches"
+web = [
+    { label = "Search Web for “%s”", address = "https://www.google.com/search?q=%s", icon = "web-browser" },
+    { label = "Search Wikipedia for “%s”", address = "https://en.wikipedia.org/wiki/Special:Search?search=%s", icon = "web-browser" },
+]
+
+[notifications]
+none_label = "No New Notifications"
+time_minutes = "%1m ago"
+time_hours = "%1h ago"
+
+[dock]
+window_reflections = false
+rear_outline = false
+groups = [
+    [
+        { name = "Home", icon = "user-home", folder = "~", view = "list", order = "name" },
+        { name = "App Grid", icon = "view-app-grid", shell = "app_grid" },
+        "foot",
+        "mavernix-app-store",
+        "mavernix-settings",
+    ],
+    [
+        { name = "Applications", icon = "folder-applications", programs = true, view = "grid", subfolders = [{ name = "Utilities", icon = "folder-utilities", categories = ["System"] }] },
+        { name = "Downloads", icon = "folder-download", folder = "~/Downloads", view = "fan", order = "added" },
+    ],
+]
+last_group_at_end = true
+trash_label = "Trash"
+new_folder_view = "fan"
+actions_when_closed = false
+minimize_into_app_icon = true
+
+[dock.trash_empty.confirm]
+title = "Are you sure you want to permanently erase the items in the Trash?"
+text = "You can’t undo this action."
+button = "Empty Trash"
+
+[dock.words]
+keep = "Keep in Dock"
+remove = "Remove from Dock"
+open_named = "Open “%1”"
+empty_trash = "Empty Trash"
+magnification_on = "Turn Magnification On"
+magnification_off = "Turn Magnification Off"
+minimize_into_app_icon = "Minimize windows into application icon"
+settings = "Dock Preferences…"
+sort_added = "Date Added"
+sort_modified = "Date Modified"
+sort_created = "Date Created"
+display_as = "Display as"
+display_stack = "Stack"
+display_folder = "Folder"
+view_as = "View content as"
+view_fan = "Fan"
+programs_folder = "Applications"
+open_app_grid = "Open App Grid"
+
+[desktop_files.words]
+new_folder_name = "untitled folder"
+change_background = "Change Desktop Background…"
+clean_up = "Clean Up"
+sort_by_name = "Sort By Name"
+sort_by_kind = "Sort By Kind"
+sort_by_modified = "Sort By Date Modified"
+sort_by_added = "Sort By Date Added"
+
+[settings]
+name = "System Preferences"
+
+[settings.words]
+icons_title = "App Icons\n& Names"
+icons_group_own = "Changed by You"
+icons_none = "No Applications Are Installed."
+icons_choose = "Choose Icon…"
+icons_choose_heading = "Choose an Icon for %1"
+icons_use_default = "Use Original"
+icons_name_use_original = "Use Original"
+icons_picture_file = "Picture File…"
+bluetooth_on = "Bluetooth On"
+bluetooth_not_connected = "Not Connected"
+bluetooth_not_paired = "Not Paired"
+bluetooth_forget = "Remove"
+bluetooth_searching = "Searching for devices…"
+bluetooth_none = "Bluetooth: Not Available"
+extensions_group_on = "Turned On"
+extensions_group_off = "Turned Off"
+extensions_switch = "Turn On %1"
+extensions_open_folder = "Open Extensions Folder…"
+desktops_title = "Mission Control"
+desktops_swipe_three = "Swipe left or right with three fingers"
+desktops_swipe_four = "Swipe left or right with four fingers"
+desktops_drag_to_edge = "A window held at the screen’s edge moves to the next desktop"
+windows_snap = "Snap windows to the screen’s edges"
+windows_snap_note = "Dragging a window to an edge, a corner or the top resizes it, so it fills that half, quarter or the whole screen."
+windows_drag_key_super = "Super (Command)"
+windows_drag_key_alt = "Alt (Option)"
+toolkits_icons_own = "The theme’s own"
+toolkits_gtk_theme = "Drawn in the desktop’s look"
+toolkits_qt_theme = "Drawn in the desktop’s look"
+keyboard_title = "Keyboard"
+keyboard_category_desktops = "Mission Control"
+keyboard_category_launching = "Launchpad & Spotlight"
+keyboard_category_programs = "App Shortcuts"
+keyboard_tab_input_sources = "Input Sources"
+keyboard_tab_shortcuts = "Shortcuts"
+shortcut_window_overview = "Mission Control"
+shortcut_show_desktop = "Show Desktop"
+shortcut_previous_desktop = "Move left a space"
+shortcut_next_desktop = "Move right a space"
+shortcut_window_to_previous_desktop = "Move window to the space on the left"
+shortcut_window_to_next_desktop = "Move window to the space on the right"
+shortcut_app_grid = "Show Launchpad"
+shortcut_search = "Show Spotlight Search"
+shortcut_switch_window = "Move focus to next window"
+shortcut_switch_program = "Switch to the next application"
+shortcut_switch_program_back = "Switch to the previous application"
+shortcut_force_quit = "Force Quit Applications"
+shortcut_notification_list = "Show Notification Center"
+shortcut_lock = "Lock Screen"
+shortcut_mod_ctrl = "⌃"
+shortcut_mod_alt = "⌥"
+shortcut_mod_shift = "⇧"
+shortcut_mod_super = "⌘"
+shortcut_mod_join = ""
+shortcut_mod_ctrl_name = "Control"
+shortcut_mod_alt_name = "Option"
+shortcut_mod_shift_name = "Shift"
+shortcut_mod_super_name = "Command"
+shortcut_key_KEY_UP = "↑"
+shortcut_key_KEY_DOWN = "↓"
+shortcut_key_KEY_LEFT = "←"
+shortcut_key_KEY_RIGHT = "→"
+shortcut_key_KEY_TAB = "⇥"
+shortcut_key_KEY_ENTER = "↩"
+shortcut_key_KEY_ESC = "⎋"
+shortcut_key_KEY_BACKSPACE = "⌫"
+shortcut_key_KEY_DELETE = "⌦"
+shortcut_key_KEY_PAGEUP = "⇞"
+shortcut_key_KEY_PAGEDOWN = "⇟"
+shortcut_key_KEY_HOME = "↖"
+shortcut_key_KEY_END = "↘"
+shortcut_key_KEY_SCALE = "Mission Control"
+shortcut_key_KEY_ALL_APPLICATIONS = "Launchpad"
+command_terminal = "Open Terminal"
+command_end_session = "End Session"
+command_brightness_up = "Brighter"
+command_brightness_down = "Dimmer"
+command_play_pause = "Play/Pause"
+command_next_track = "Next Track"
+command_previous_track = "Previous Track"
+command_screenshot = "Screen Shot of the Screen"
+command_screenshot_part = "Screen Shot of a Selection"
+command_screenshot_to_clipboard = "Copy Screen Shot of the Screen"
+command_screenshot_part_to_clipboard = "Copy Screen Shot of a Selection"
+defaults_title = "Default\nApps"
+defaults_intro = "Choose the program that opens each kind of file or web address."
+defaults_web = "Default web browser:"
+defaults_mail = "Default email reader:"
+dock_minimize_into_app_icon = "Minimize windows into application icon"
+show_all = "Show All"
+search = ""
+menu_view = "View"
+menu_back = "Back"
+menu_forward = "Forward"
+menu_show_all = "Show All Preferences"
+menu_search = "Search"
+menu_window = "Window"
+menu_minimize = "Minimize"
+menu_close = "Close"
+dock_size = "Size:"
+dock_magnification = "Magnification:"
+dock_autohide = "Automatically hide and show the Dock"
+dock_magnification_min = "Min"
+dock_magnification_max = "Max"
+windows_double_click = "Double-click a window’s title bar to"
+windows_double_click_none = "do nothing"
+windows_double_click_minimize = "minimize"
+windows_double_click_maximize = "zoom"
+desktop_picture = "Desktop picture:"
+desktop_picture_choose = "Choose a Picture…"
+desktop_picture_default = "Use the Default"
+trackpad_title = "Trackpad"
+trackpad_tap_note = "A light tap on the trackpad clicks, so you don't have to press it down."
+trackpad_natural_scroll = "Scroll direction: natural"
+trackpad_natural_scroll_note = "The page moves the way your fingers move, as on a touchscreen."
+mouse_natural_scroll = "Scroll direction: natural"
+mouse_natural_scroll_note = ""
+mouse_acceleration_note = ""
+mouse_speed = "Tracking speed"
+mouse_scroll_speed = "Scrolling speed"
+display_title = "Displays"
+display_size = "Resolution:"
+display_automatic = "Best for display"
+display_chosen = "Scaled"
+display_larger = "Larger Text"
+display_smaller = "More Space"
+display_looks_like = "Looks like %1 × %2"
+display_note = "Between the two ends the desktop's pictures are drawn less sharply."
+display_arrangement_note = "To rearrange the displays, drag them to the desired position. To relocate the menu bar, drag it to a different display. Click a display to change its settings."
+display_main_here = "Show the menu bar on this display"
+display_built_in = "Built-in Display"
+display_one_screen = "Connect another display to arrange your displays and choose settings for each one."
+display_resolution = "Display mode:"
+display_refresh = "Refresh Rate:"
+display_recommended = "%1 (Default)"
+display_keep = "Do you want to keep these display settings?"
+display_keep_countdown = "If you don’t respond in %1 seconds, the display returns to its previous settings."
+display_keep_button = "Keep"
+display_revert_button = "Revert"
+startup_title = "Login\nItems"
+startup_intro = "These items open automatically when you log in:"
+startup_add_heading = "Add Login Item"
+startup_none = "No Login Items"
+energy_title = "Energy\nSaver"
+energy_screen_off = "Display sleep:"
+energy_sleep = "Computer sleep:"
+energy_lid = "When the lid is closed:"
+energy_lid_lock = "Lock Screen"
+energy_lid_nothing = "Do Nothing"
+energy_lock = "Require password after sleep or screen saver begins"
+energy_lock_note = "Waking the computer or the screen asks for your password, so nobody else can use it."
+sound_enabled = "Play user interface sound effects"
+sound_alert = "Select an alert sound:"
+sound_alert_default = "Funk (the default)"
+sound_volume_feedback = "Play feedback when volume is changed"
+sound_try = "Play a Sound"
+desktop_note = "The desktop changes at once. Windows that are open keep their look until you open them again."
+
+[input]
+keyboard_switch_key = "ctrl_space"
+tap_to_click = false
+natural_scroll = true
+secondary_click = "two_fingers"
+
+[commands.screenshot]
+key = "<super> <shift> KEY_3"
+run = [
+    "sh",
+    "-c",
+    "f=\"$HOME/Desktop/Screen Shot $(date +'%Y-%m-%d at %H.%M.%S').png\"; grim \"$f\" && { wl-copy --type image/png < \"$f\"; mavernix-sound screen-capture; }",
+]
+
+[commands.screenshot_part]
+key = "<super> <shift> KEY_4"
+run = [
+    "sh",
+    "-c",
+    "f=\"$HOME/Desktop/Screen Shot $(date +'%Y-%m-%d at %H.%M.%S').png\"; grim -g \"$(slurp)\" \"$f\" && { wl-copy --type image/png < \"$f\"; mavernix-sound screen-capture; }",
+]
+
+[commands.screenshot_to_clipboard]
+key = "<ctrl> <super> <shift> KEY_3"
+run = ["sh", "-c", "grim - | wl-copy --type image/png && mavernix-sound screen-capture"]
+
+[commands.screenshot_part_to_clipboard]
+key = "<ctrl> <super> <shift> KEY_4"
+run = [
+    "sh",
+    "-c",
+    "grim -g \"$(slurp)\" - | wl-copy --type image/png && mavernix-sound screen-capture",
+]
+
+[status.volume]
+settings_label = "Sound Preferences…"
+
+[status.bluetooth]
+on_label = "Bluetooth: On"
+off_label = "Bluetooth: Off"
+turn_off_label = "Turn Bluetooth Off"
+turn_on_label = "Turn Bluetooth On"
+settings_label = "Open Bluetooth Preferences…"
+
+[status.battery]
+show_percentage = false
+charged_label = "Battery Is Charged"
+until_full_label = "%1 Until Full"
+remaining_label = "%1 Remaining"
+on_battery_label = "Power Source: Battery"
+on_adapter_label = "Power Source: Power Adapter"
+show_percentage_label = "Show Percentage"
+settings_label = "Open Energy Saver Preferences…"
+low_title = "Your battery is running low."
+low_text = "%1% left. Plug your computer into a power outlet soon."
+critical_title = "You are now running on reserve battery power."
+critical_text = "Your computer will sleep soon unless plugged into a power outlet."
+
+[app_store.words]
+search = ""
+
+[about]
+name = "About This Mac"
+version_lines = ["{os_name}", "Version {os_version}", "Kernel {kernel}", "{host_name}"]
+rows = ["processor", "memory", "startup_disk"]
+more_rows = ["graphics", "computer"]
+keep_idle_buttons = true
+footer = ["Mavernix", "A desktop for Linux, after macOS 10.14 Mojave"]
+
+[about.words]
+processor = "Processor"
+memory = "Memory"
+startup_disk = "Startup Disk"
+graphics = "Graphics"
+computer = "Computer"
+update = "Software Update…"
+more = "More Info…"
+
+[blur]
+panel = true
+dock = true
+panel_opacity = 0.78
+dock_opacity = 0.86
+method = "gaussian"
+iterations = 2
+degrade = 1
+offset = 1.85
+saturation = 1.15

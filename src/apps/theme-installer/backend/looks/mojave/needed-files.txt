@@ -1,0 +1,45 @@
+# Files taken out of the macOS 10.14 Mojave installer (Part\tSHA256\tPath-or-glob).
+# '*' skips strict Sea Lion positional checksum verification while still requiring
+# real Apple assets to be present in the installer archive.
+
+# Appearance .car catalogues
+Core	*	System/Library/CoreServices/SystemAppearance.bundle/Contents/Resources/*.car
+
+# Dock artwork & CoreTypes system icons
+Core	*	System/Library/CoreServices/Dock.app/Contents/Resources/*
+Core	*	System/Library/CoreServices/CoreTypes.bundle/Contents/Resources/*
+Core	*	System/Library/CoreServices/CoreTypes.bundle/Contents/Info.plist
+
+# Menu Extras & Search / SystemUIServer glyphs
+Core	*	System/Library/CoreServices/Menu Extras/*.menu/Contents/Resources/*
+Core	*	System/Library/CoreServices/Search.bundle/Contents/Resources/*
+Core	*	System/Library/CoreServices/SystemUIServer.app/Contents/Resources/*
+
+# Fonts & Desktop Pictures
+Core	*	System/Library/Fonts/SFNS*.ttf
+Core	*	System/Library/Fonts/SFNS*.otf
+Core	*	Library/Desktop Pictures/Mojave*
+Core	*	Library/Desktop Pictures/*.jpg
+Core	*	Library/Desktop Pictures/*.heic
+
+# Cursors & CoreGraphics / SkyLight
+Core	*	System/Library/Frameworks/ApplicationServices.framework/Versions/A/Frameworks/HIServices.framework/Versions/A/Resources/cursors/*
+Core	*	System/Library/Frameworks/CoreGraphics.framework/Versions/A/CoreGraphics
+Core	*	System/Library/PrivateFrameworks/SkyLight.framework/Versions/A/SkyLight
+
+# Sounds
+Core	*	System/Library/Sounds/*.aiff
+Core	*	System/Library/Components/CoreAudio.component/Contents/SharedSupport/SystemSounds/*
+Core	*	System/Library/LoginPlugins/BezelServices.loginPlugin/Contents/Resources/volume.aiff
+
+# Applications & Utilities (icon bundles for make_icons.py)
+Core	*	Applications/*.app/Contents/Info.plist
+Core	*	Applications/*.app/Contents/Resources/*.icns
+Core	*	Applications/Utilities/*.app/Contents/Info.plist
+Core	*	Applications/Utilities/*.app/Contents/Resources/*.icns
+Core	*	System/Library/CoreServices/*.app/Contents/Info.plist
+Core	*	System/Library/CoreServices/*.app/Contents/Resources/*.icns
+Core	*	System/Library/CoreServices/Applications/*.app/Contents/Info.plist
+Core	*	System/Library/CoreServices/Applications/*.app/Contents/Resources/*.icns
+Core	*	System/Library/PreferencePanes/*.prefPane/Contents/Info.plist
+Core	*	System/Library/PreferencePanes/*.prefPane/Contents/Resources/*.icns

@@ -1178,5 +1178,150 @@ class TestStartProgram(unittest.TestCase):
         self.assertEqual(module.exec_word('my$app "50%" \\'), '"my$$app \\"50%%\\" \\\\"')
 
 
+class TestMojaveTheme(SessionTestCase):
+    """macOS 10.14 Mojave theme generation, archive decoders, and schema checks."""
+
+    def test_apple_lzfse_decodes_raw_and_lzvn(self):
+        sys.path.insert(0, str(LOOKS_DIR.parent))
+        self.addCleanup(sys.path.remove, str(LOOKS_DIR.parent))
+        import apple_lzfse
+
+        payload = b"Mojave-CoreUI-Test"
+        # bvx- uncompressed block (magic, raw_size u32, raw_bytes, bvx$)
+        raw_stream = b"bvx-" + len(payload).to_bytes(4, "little") + payload + b"bvx$"
+        self.assertEqual(apple_lzfse.decode(raw_stream), payload)
+
+        # bvxn LZVN block: opcode 0xE1..0xEF (sml_l literals), then 0x06 EOS.
+        short = b"AppleMojave!"
+        lzvn_body = bytes([0xE0 | len(short)]) + short + b"\x06"
+        lzvn_stream = b"bvxn" + len(short).to_bytes(4, "little") + len(lzvn_body).to_bytes(4, "little") + lzvn_body + b"bvx$"
+        self.assertEqual(apple_lzfse.decode(lzvn_stream), short)
+
+    def test_pbzx_streaming_mixed_chunks(self):
+        import io
+        import lzma
+
+        sys.path.insert(0, str(LOOKS_DIR.parent))
+        self.addCleanup(sys.path.remove, str(LOOKS_DIR.parent))
+        import installer_image
+
+        part1 = b"chunk-one-xz-" * 20
+        part2 = b"chunk-two-raw-" * 10
+        comp1 = lzma.compress(part1)
+        pbzx_bytes = (
+            b"pbzx"
+            + (0).to_bytes(8, "big")
+            + (0).to_bytes(8, "big") + len(comp1).to_bytes(8, "big") + comp1
+            + (0).to_bytes(8, "big") + len(part2).to_bytes(8, "big") + part2
+            + (0).to_bytes(8, "big") + (0).to_bytes(8, "big")
+        )
+        src = io.BytesIO(pbzx_bytes)
+        first = src.read(64)
+        out = io.BytesIO()
+
+        class SilentReport:
+            def fraction(self, _value):
+                pass
+
+        installer_image._stream_pbzx(first, src, out, len(pbzx_bytes), SilentReport())
+        self.assertEqual(out.getvalue(), part1 + part2)
+
+    def test_identify_distinguishes_sea_lion_and_mojave(self):
+        sys.path.insert(0, str(LOOKS_DIR.parent))
+        self.addCleanup(sys.path.remove, str(LOOKS_DIR.parent))
+        import import_theme
+        import installer_image
+
+        listings = {
+            "mavericks.dmg": [
+                installer_image.Member("BaseSystem.dmg", 10),
+                installer_image.Member("Packages/Essentials.pkg", 20),
+            ],
+            "mojave-esd.dmg": [
+                installer_image.Member("Packages/Core.pkg", 30),
+            ],
+            "Install-Mojave.iso": [
+                installer_image.Member("Install macOS Mojave.app/Contents/SharedSupport/InstallESD.dmg", 40),
+            ],
+            "not-macos.iso": [
+                installer_image.Member("README.txt", 5),
+            ],
+        }
+
+        def fake_list(path):
+            return listings[Path(path).name]
+
+        dummy_dir = Path(self.folder.name) / "imgs"
+        dummy_dir.mkdir(exist_ok=True)
+        for name in listings:
+            (dummy_dir / name).write_bytes(b"stub")
+
+        self.assertEqual(import_theme.identify(dummy_dir / "mavericks.dmg", list_image=fake_list), "sea-lion")
+        self.assertEqual(import_theme.identify(dummy_dir / "mojave-esd.dmg", list_image=fake_list), "mojave")
+        self.assertEqual(import_theme.identify(dummy_dir / "Install-Mojave.iso", list_image=fake_list), "mojave")
+        with self.assertRaises(installer_image.InstallerProblem):
+            import_theme.identify(dummy_dir / "not-macos.iso", list_image=fake_list)
+
+    def test_generated_mojave_themes_pass_check_theme(self):
+        from PIL import Image
+
+        work = Path(self.folder.name) / "mojave-work"
+        root = work / "root"
+        (root / "Library/Desktop Pictures").mkdir(parents=True)
+        (root / "System/Library/Fonts").mkdir(parents=True)
+        (root / "System/Library/Sounds").mkdir(parents=True)
+        (root / "System/Library/CoreServices/CoreTypes.bundle/Contents/Resources").mkdir(parents=True)
+
+        # Synthetic wallpaper + alert sound (only testing theme generator output + schema)
+        Image.new("RGB", (64, 36), (180, 200, 220)).save(root / "Library/Desktop Pictures/Mojave.jpg")
+        Image.new("RGBA", (12, 12), (255, 95, 87, 255)).save(
+            root / "System/Library/CoreServices/CoreTypes.bundle/Contents/Resources/TrashIcon.png"
+        )
+        for car_dir in ("system-appearance", "dark-appearance"):
+            d = work / "artwork" / car_dir / "assets"
+            d.mkdir(parents=True)
+            Image.new("RGBA", (12, 12), (255, 95, 87, 255)).save(d / "close.png")
+            (work / "artwork" / car_dir / "index.json").write_text(json.dumps([{
+                "name": "close", "source_name": "titlebar_close",
+                "width": 12, "height": 12, "scale": 1,
+                "theme_state": 0, "theme_presentation_state": 0,
+                "file": "assets/close.png",
+            }]))
+            (work / "artwork" / car_dir / "colors.json").write_text(json.dumps({
+                "controlAccentColor": "#0a60ff",
+                "windowBackgroundColor": "#ececec" if car_dir == "system-appearance" else "#323232",
+            }))
+
+        light_out = Path(self.folder.name) / "themes" / "mojave"
+        dark_out = Path(self.folder.name) / "themes" / "mojave-dark"
+        backend = LOOKS_DIR.parent
+        subprocess.run([sys.executable, str(backend / "make_mojave_theme.py"), str(work), str(light_out),
+                        "--variant", "light"], check=True)
+        subprocess.run([sys.executable, str(backend / "make_mojave_theme.py"), str(work), str(dark_out),
+                        "--variant", "dark", "--light-theme", str(light_out)], check=True)
+
+        for out in (light_out, dark_out):
+            with self.subTest(theme=out.name):
+                check = self.run_script("check_theme.py", out, may_fail=True)
+                self.assertEqual((check.returncode, check.stdout, check.stderr), (0, "", ""))
+
+        light_cfg = tomllib.loads((light_out / "theme.toml").read_text())
+        dark_cfg = tomllib.loads((dark_out / "theme.toml").read_text())
+        self.assertEqual(light_cfg["animation"]["notification_list"]["kind"], "slide")
+        self.assertEqual(dark_cfg["animation"]["notification_list"]["kind"], "slide")
+        self.assertEqual(light_cfg["dock"]["shelf"]["shape"], "box")
+        self.assertEqual(dark_cfg["dock"]["shelf"]["shape"], "box")
+        self.assertEqual(light_cfg["controls"]["kvantum_base"], "KvMojaveLight")
+        self.assertEqual(dark_cfg["controls"]["kvantum_base"], "KvMojave")
+        self.assertTrue(dark_cfg["controls"]["dark"])
+
+        # Look desktop configs validate via mojave.toml + mojave-dark.toml
+        look_mojave = tomllib.loads((LOOKS_DIR / "mojave" / "mojave.toml").read_text())
+        look_dark = tomllib.loads((LOOKS_DIR / "mojave" / "mojave-dark.toml").read_text())
+        self.assertEqual(look_mojave["theme"], "mojave")
+        self.assertEqual(look_dark["based_on"], "mojave")
+        self.assertEqual(look_dark["theme"], "mojave-dark")
+
+
 if __name__ == "__main__":
     unittest.main()
