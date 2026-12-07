@@ -27,6 +27,8 @@ Flickable {
     clip: true
     boundsBehavior: Flickable.StopAtBounds
 
+    TrackpadScroll {}
+
     Column {
         id: content
         x: page.looks.value("side_margin")

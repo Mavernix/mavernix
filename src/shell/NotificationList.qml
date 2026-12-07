@@ -164,6 +164,8 @@ PanelWindow {
                 clip: true
                 visible: list.sections.length > 0
 
+                TrackpadScroll {}
+
                 Column {
                     id: column
                     width: parent.width

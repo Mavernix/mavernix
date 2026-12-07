@@ -22,6 +22,8 @@ Flickable {
     clip: true
     boundsBehavior: Flickable.StopAtBounds
 
+    TrackpadScroll {}
+
     // "45.4 MB" or "12 KB", the way OS X counts (1000, not 1024). A size that
     // would round to 1000 of one unit is shown in the next: "1.0 MB", not "1000 KB".
     function sizeText(bytes) {

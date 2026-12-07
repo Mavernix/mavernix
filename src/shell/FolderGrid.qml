@@ -266,6 +266,12 @@ Item {
         clip: true
         onMovementEnded: grid.snapToRow()
 
+        TrackpadScroll {
+            id: trackpadScroll
+            onScrollStarted: snap.stop()
+            onScrollSettled: grid.snapToRow()
+        }
+
         // The fade at the top and bottom: the cells drawn through fadeMask.
         layer.enabled: grid.fadeLength > 0
         layer.effect: MultiEffect {
@@ -301,6 +307,6 @@ Item {
     FolderScrollBar {
         folderGrid: grid
         view: cells
-        settling: snap.running
+        settling: snap.running || trackpadScroll.scrolling
     }
 }

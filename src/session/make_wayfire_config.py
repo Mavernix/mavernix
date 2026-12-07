@@ -52,6 +52,7 @@ BASE_PLUGINS = [
     "desktop-focus",
     "desktop-aside",
     "window-attention",
+    "scroll-momentum",
     "game-keys",
     "x11-settings",
     "x11-windows",

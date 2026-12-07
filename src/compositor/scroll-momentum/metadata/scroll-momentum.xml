@@ -1,0 +1,21 @@
+<?xml version="1.0"?>
+<wayfire>
+	<plugin name="scroll-momentum">
+		<_short>Trackpad Scroll Momentum</_short>
+		<_long>Adds kinetic inertial deceleration after a two-finger trackpad scroll ends for applications without native Wayland scroll momentum.</_long>
+		<category>Input</category>
+		<option name="deceleration_ms" type="double">
+			<_short>Deceleration time constant (ms)</_short>
+			<_long>Exponential velocity decay time constant in milliseconds after fingers lift.</_long>
+			<default>260.0</default>
+			<min>50.0</min>
+			<max>1000.0</max>
+		</option>
+		<option name="min_start_velocity" type="double">
+			<_short>Minimum flick speed (px/s)</_short>
+			<_long>Minimum finger-lift scroll velocity needed to trigger inertial coasting.</_long>
+			<default>120.0</default>
+			<min>20.0</min>
+		</option>
+	</plugin>
+</wayfire>
