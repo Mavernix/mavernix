@@ -112,3 +112,79 @@ table = "dock.separator"
 key = "top_gap"
 was = 8
 now = 6
+
+# Sea Lion's icon proportions: tiles hardly wider than their icons.
+[[update]]
+revision = 5
+
+[[update.corrections]]
+table = "dock"
+key = "icon_size"
+was = 54
+now = 64
+
+[[update.corrections]]
+table = "dock"
+key = "compact_icon_size"
+was = 38
+now = 52
+
+[[update.corrections]]
+table = "dock"
+key = "compact_up_to_height"
+was = 600
+now = 800
+
+[[update.corrections]]
+table = "dock"
+key = "tile_margin"
+was = 5
+now = 1
+
+[[update.corrections]]
+table = "dock"
+key = "base"
+was = [0.0, 9]
+now = [0.0, 6]
+
+[[update.corrections]]
+table = "dock"
+key = "end_padding"
+was = [0.16, 4]
+now = [0.0, 8]
+
+[[update.corrections]]
+table = "dock"
+key = "largest_icon_size"
+was = 110
+now = 128
+
+[[update.corrections]]
+table = "dock"
+key = "pressed_darken"
+was = 0.45
+now = 0.4
+
+[[update.corrections]]
+table = "dock.shelf"
+key = "height_above_base"
+was = [1.0, -2]
+now = [1.0, 4]
+
+[[update.corrections]]
+table = "dock.separator"
+key = "width"
+was = 0.4
+now = 0.5
+
+[[update.corrections]]
+table = "dock.separator"
+key = "bottom"
+was = 8
+now = 6
+
+[[update.corrections]]
+table = "dock.separator"
+key = "top_gap"
+was = 6
+now = 4

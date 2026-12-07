@@ -1398,22 +1398,22 @@ kind = "fade"
 duration_ms = 120
 
 [dock]
-icon_size = 54
-compact_icon_size = 38
-compact_up_to_height = 600
-tile_margin = 5
+icon_size = 64
+compact_icon_size = 52
+compact_up_to_height = 800
+tile_margin = 1
 headroom = 6
-base = [0.0, 9]
-end_padding = [0.16, 4]
+base = [0.0, 6]
+end_padding = [0.0, 8]
 row_shift = 0
 end_trim = 0
 fit_spare_tiles = 2
 fit_overhang = 10
-largest_icon_size = 110
+largest_icon_size = 128
 smallest_icon_size = 16
 magnification_reach = 3
 magnification_ramp_ms = [1, 42]
-pressed_darken = 0.45
+pressed_darken = 0.4
 tile_slide_ms = 190
 tile_appear_ms = 180
 tile_appear_scale = 0.1
@@ -1421,7 +1421,7 @@ tile_appear_scale = 0.1
 [dock.shelf]
 shape = "box"
 flat_bottom = true
-height_above_base = [1.0, -2]
+height_above_base = [1.0, 4]
 background = {{ color = "{palette["dock_bg"]}", radius = 5, border = {{ color = "{palette["dock_border"]}", width = 1 }} }}
 
 [dock.indicator]
@@ -1431,9 +1431,9 @@ height = 4
 center_height = 4
 
 [dock.separator]
-width = 0.4
-bottom = 8
-top_gap = 6
+width = 0.5
+bottom = 6
+top_gap = 4
 color = "{palette["dock_separator"]}"
 line_width = 1
 
