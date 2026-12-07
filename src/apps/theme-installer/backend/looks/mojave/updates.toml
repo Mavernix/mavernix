@@ -496,4 +496,18 @@ was = "#28282aeb"
 now = "#28282acc"
 themes = ["mojave-dark"]
 
+# Fix premultiplied GA8 artwork, tab pane slice for Qt/GTK, and dark sidebar icon tint.
+[[update]]
+revision = 9
+import_brings = [
+    "Visible inactive traffic-light buttons and properly decoded dark-mode CoreUI controls",
+    "Light-tinted sidebar icons in Mojave Dark (Dolphin Places)",
+]
+
+[[update.corrections]]
+table = "controls.tabs"
+key = "pane_slice"
+was = [6, 6, 6, 6]
+now = [3, 3, 3, 3]
+
 

@@ -1366,6 +1366,7 @@ class TestMojaveTheme(SessionTestCase):
                 ("text_field", "normal", "slice"),
                 ("progress_bar", "track", "track_slice"),
                 ("tabs", "normal", "slice"),
+                ("tabs", "pane", "pane_slice"),
                 ("popup_button", "normal", "slice"),
                 ("tool_button", "normal", "slice"),
                 ("slider", "track", "track_slice"),
@@ -1378,6 +1379,20 @@ class TestMojaveTheme(SessionTestCase):
                         w, h = im.size
                     self.assertGreater(w - right * d, left * d)
                     self.assertGreater(h - bottom * d, top * d)
+
+            app_out = Path(self.folder.name) / f"app-theme-{td.name}"
+            self.run_script("make_app_theme.py", td, app_out)
+            self.assertTrue((app_out / "share/themes/DesktopTheme/gtk-3.0/gtk.css").is_file())
+            self.assertTrue((app_out / "share/themes/DesktopTheme/gtk-4.0/gtk.css").is_file())
+            self.assertTrue((app_out / "xdg/kdeglobals").is_file())
+            if Path("/usr/share/Kvantum").is_dir():
+                self.assertTrue((app_out / "share/themes/DesktopTheme/Kvantum/DesktopTheme.kvconfig").is_file())
+
+    def test_carfile_unpremultiplies_ga8_grayscale_alpha(self):
+        sys.path.insert(0, str(LOOKS_DIR.parent))
+        import carfile
+        img = carfile.to_picture(bytes([41, 41]), 1, 1, b" 8AG")
+        self.assertEqual(img.getpixel((0, 0)), (255, 255, 255, 41))
 
 
 if __name__ == "__main__":

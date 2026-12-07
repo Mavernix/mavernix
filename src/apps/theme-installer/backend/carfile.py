@@ -308,7 +308,8 @@ def to_picture(raw_bytes, width, height, pixel_format, bgr_order=False):
         expected = width * height * 2
         if len(raw_bytes) < expected:
             return None
-        return Image.frombytes("LA", (width, height), raw_bytes[:expected]).convert("RGBA")
+        # GA8 / " 8AG" stores premultiplied luminance + alpha (like BGRa).
+        return Image.frombytes("La", (width, height), raw_bytes[:expected]).convert("LA").convert("RGBA")
     expected = width * height * BYTES_PER_PIXEL
     if len(raw_bytes) < expected:
         return None

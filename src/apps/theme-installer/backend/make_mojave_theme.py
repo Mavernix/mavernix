@@ -898,7 +898,7 @@ def extract_controls(catalogs, palette, images_dir):
     write_control("popup-pressed", pop_pat, state=2, fallback_size=(34, 22), radius=4, fill_hex=palette["button_pressed"])
     write_control("popup-disabled", pop_pat, state=4, fallback_size=(34, 22), radius=4, fill_hex=palette["control_fill"])
 
-    tool_pat = [r"^ToolbarButton(\.psd|@2x\.psd)?$", r"^TexturedButton(\.psd|@2x\.psd)?$"]
+    tool_pat = [r"\bToolbarButton(?:@2x)?\.psd(?:\s|$)", r"\bTexturedButton(?:@2x)?\.psd(?:\s|$)"]
     write_control("tool-button", tool_pat, state=0, fallback_size=(26, 22), radius=4, fill_hex=palette["button_bg"])
     write_control("tool-button-pressed", tool_pat, state=2, fallback_size=(26, 22), radius=4, fill_hex=palette["button_pressed"])
     write_control("tool-button-disabled", tool_pat, state=4, fallback_size=(26, 22), radius=4, fill_hex=palette["control_fill"])
@@ -1803,7 +1803,7 @@ joined = true
 centered = true
 on_pane_edge = true
 pane = "images/controls/tab-pane.png"
-pane_slice = [6, 6, 6, 6]
+pane_slice = [3, 3, 3, 3]
 
 [controls.popup_button]
 slice = [5, 8, 5, 12]
@@ -1918,9 +1918,17 @@ def link_dark_shared_assets(light_dir, output_dir):
         dark_icons.mkdir(parents=True, exist_ok=True)
         for child in sorted(light_icons.iterdir()):
             if child.is_dir():
-                link = dark_icons / child.name
-                if not link.exists():
-                    link.symlink_to(Path("../../../..") / light_dir.name / "share" / "icons" / LIGHT_ICON_THEME / child.name)
+                dst_dir = dark_icons / child.name
+                if child.name in ("22x22", "22x22@2"):
+                    # Sidebar icons (Dolphin Places) are black shapes; tint light grey for dark mode.
+                    for src_png in child.rglob("*.png"):
+                        rel = src_png.relative_to(child)
+                        target_png = dst_dir / rel
+                        target_png.parent.mkdir(parents=True, exist_ok=True)
+                        with Image.open(src_png) as im:
+                            tint_mask(im, "#c8c8cc").save(target_png)
+                elif not dst_dir.exists():
+                    dst_dir.symlink_to(Path("../../../..") / light_dir.name / "share" / "icons" / LIGHT_ICON_THEME / child.name)
         idx = light_icons / "index.theme"
         if idx.is_file():
             text = idx.read_text()
