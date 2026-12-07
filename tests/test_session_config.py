@@ -1329,6 +1329,25 @@ class TestMojaveTheme(SessionTestCase):
         self.assertEqual(look_dark["based_on"], "mojave")
         self.assertEqual(look_dark["theme"], "mojave-dark")
 
+        # Every control 1x/@2x slice leaves positive middle crop box for make_app_theme.cut_middles.
+        for cfg, td in ((light_cfg, light_out), (dark_cfg, dark_out)):
+            for sec, img_k, sl_k in (
+                ("button", "normal", "slice"),
+                ("text_field", "normal", "slice"),
+                ("progress_bar", "track", "track_slice"),
+                ("tabs", "normal", "slice"),
+                ("popup_button", "normal", "slice"),
+                ("tool_button", "normal", "slice"),
+                ("slider", "track", "track_slice"),
+            ):
+                top, right, bottom, left = cfg["controls"][sec][sl_k]
+                p1 = td / cfg["controls"][sec][img_k]
+                p2 = p1.parent / f"{p1.stem}@2x{p1.suffix}"
+                for d, p in ((1, p1), (2, p2)):
+                    w, h = Image.open(p).size
+                    self.assertGreater(w - right * d, left * d)
+                    self.assertGreater(h - bottom * d, top * d)
+
 
 if __name__ == "__main__":
     unittest.main()

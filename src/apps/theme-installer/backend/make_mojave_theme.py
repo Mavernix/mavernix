@@ -1652,7 +1652,7 @@ pane = "images/controls/tab-pane.png"
 pane_slice = [6, 6, 6, 6]
 
 [controls.popup_button]
-slice = [5, 8, 5, 16]
+slice = [5, 8, 5, 12]
 normal = "images/controls/popup.png"
 pressed = "images/controls/popup-pressed.png"
 disabled = "images/controls/popup-disabled.png"

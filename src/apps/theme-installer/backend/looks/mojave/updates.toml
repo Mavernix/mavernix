@@ -32,3 +32,12 @@ table = "dock.shelf"
 key = "height_above_base"
 was = [1.0, 2]
 now = [1.0, 0]
+
+[[update]]
+revision = 2
+
+[[update.corrections]]
+table = "controls.popup_button"
+key = "slice"
+was = [5, 8, 5, 16]
+now = [5, 8, 5, 12]
