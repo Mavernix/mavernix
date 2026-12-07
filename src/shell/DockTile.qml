@@ -38,23 +38,23 @@ Item {
     signal shellActionWanted(string action)
     property bool opensFolder: false
     property var custom: null
-    property var folders: null
+    property var dockFolders: null
     property var previewFrame: null
     signal folderWanted()
 
-    readonly property bool isProgramFolder: opensFolder && folders !== null && folders.isProgramFolder(custom)
-    readonly property bool showsStack: opensFolder && folders !== null && folders.displayOf(custom) === "stack"
+    readonly property bool isProgramFolder: opensFolder && dockFolders !== null && dockFolders.isProgramFolder(custom)
+    readonly property bool showsStack: opensFolder && dockFolders !== null && dockFolders.displayOf(custom) === "stack"
     FolderContents {
         id: stackContents
         path: (tile.opensFolder && !tile.isProgramFolder && tile.showsStack && (tile.custom?.folder ?? "") !== "")
-            ? tile.folders.expandedPath(tile.custom.folder) : ""
+            ? tile.dockFolders.expandedPath(tile.custom.folder) : ""
         order: tile.custom?.order ?? "name"
     }
     readonly property var stackEntries: {
-        if (!showsStack || custom === null || folders === null) {
+        if (!showsStack || custom === null || dockFolders === null) {
             return []
         }
-        const list = isProgramFolder ? folders.programEntries(custom) : stackContents.entries
+        const list = isProgramFolder ? dockFolders.programEntries(custom) : stackContents.entries
         return list.slice(0, 4)
     }
     readonly property bool hasStackPreview: showsStack && stackEntries.length > 0

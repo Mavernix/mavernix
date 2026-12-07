@@ -1372,7 +1372,7 @@ PanelWindow {
             choices: dock.choices
             minimizedWindow: place.window
             custom: place.custom ?? null
-            folders: folders
+            dockFolders: folders
             previewFrame: dock.previewFrame
             readonly property bool showsOpenFolder:
                 index === dock.folderIndex && dock.looks.folder?.open_image !== undefined && !hasStackPreview
