@@ -1,12 +1,9 @@
 // Where windows go in the window overview. Each program's windows group
-// together near where they sit on screen (spatial macOS Mission Control
-// layout, independent of focus order). Groups stand in rows ordered
-// top-to-bottom and left-to-right; all windows share one scale capped by
-// the theme.
+// together near their average desktop position (macOS Mission Control 2D
+// spatial layout, independent of focus order). Groups stay in their screen
+// regions and repel minimally to avoid overlap while sharing one scale.
 
 .pragma library
-
-const MOST_GROUPS_IN_A_ROW = 3
 
 function clamp(value, low, high) {
     return Math.max(low, Math.min(high, value))
@@ -63,8 +60,7 @@ function spreadStacked(windows) {
     return items
 }
 
-// One group per program, sorted canonically by spatial screen position:
-// [{ appId, windows, bounds, cx, cy }].
+// One group per program, ordered canonically so layout is independent of focus order.
 function grouped(windows, screen) {
     const byApp = {}
     const groups = []
@@ -85,166 +81,138 @@ function grouped(windows, screen) {
     const refH = (screen && screen.height > 0) ? screen.height : Math.max(1, fallbackBounds.height)
 
     for (const group of groups) {
-        const rawBounds = boundsOf(group.rawWindows)
         group.windows = spreadStacked(group.rawWindows)
         group.bounds = boundsOf(group.windows)
-        group.cx = rawBounds.x + rawBounds.width / 2
-        group.cy = rawBounds.y + rawBounds.height / 2
+        // Average center of the program's windows on the desktop.
+        let sumCx = 0, sumCy = 0
+        for (const w of group.rawWindows) {
+            sumCx += w.x + w.width / 2
+            sumCy += w.y + w.height / 2
+        }
+        group.cx = sumCx / group.rawWindows.length
+        group.cy = sumCy / group.rawWindows.length
         group.nx = clamp((group.cx - refX) / refW, 0, 1)
         group.ny = clamp((group.cy - refY) / refH, 0, 1)
     }
 
-    // Order top-to-bottom then left-to-right regardless of focus history.
-    groups.sort((a, b) => (a.ny - b.ny) || (a.nx - b.nx) || (a.appId < b.appId ? -1 : a.appId > b.appId ? 1 : 0))
-    return groups
+    groups.sort((a, b) =>
+        (a.ny - b.ny) || (a.nx - b.nx) || (a.appId < b.appId ? -1 : a.appId > b.appId ? 1 : 0))
+    return { groups: groups, refW: refW, refH: refH }
 }
 
-function sortedByX(groups) {
-    return groups.slice().sort((a, b) =>
-        (a.nx - b.nx) || (a.ny - b.ny) || (a.appId < b.appId ? -1 : a.appId > b.appId ? 1 : 0))
-}
-
-function inRows(groups, rowCount) {
-    const perRow = Math.ceil(groups.length / rowCount)
-    const rows = []
-    for (let first = 0; first < groups.length; first += perRow) {
-        rows.push(sortedByX(groups.slice(first, first + perRow)))
-    }
-    return rows
-}
-
-function splitAtLargestYGaps(groups, rowCount) {
-    if (rowCount <= 1 || groups.length <= rowCount) {
-        return groups.map(g => [g])
-    }
-    const gaps = []
-    for (let i = 0; i < groups.length - 1; i++) {
-        gaps.push({ index: i + 1, gap: groups[i + 1].ny - groups[i].ny })
-    }
-    gaps.sort((a, b) => b.gap - a.gap)
-    const cuts = gaps.slice(0, rowCount - 1).map(g => g.index).sort((a, b) => a - b)
-    const rows = []
-    let prev = 0
-    for (const cut of cuts) {
-        rows.push(sortedByX(groups.slice(prev, cut)))
-        prev = cut
-    }
-    rows.push(sortedByX(groups.slice(prev)))
-    return rows
-}
-
-function candidateRowSplits(groups, rowCount) {
-    if (rowCount === 1) {
-        return [[sortedByX(groups)]]
-    }
-    if (rowCount === 2) {
-        const candidates = []
-        const start = groups.length > 14 ? Math.max(1, Math.floor(groups.length / 2) - 3) : 1
-        const end = groups.length > 14 ? Math.min(groups.length - 1, Math.ceil(groups.length / 2) + 3) : groups.length - 1
-        for (let k = start; k <= end; k++) {
-            candidates.push([sortedByX(groups.slice(0, k)), sortedByX(groups.slice(k))])
+function buildAnchors(groups) {
+    const N = groups.length
+    const anchors = groups.map(g => ({ nx: g.nx, ny: g.ny }))
+    const used = new Array(N).fill(false)
+    for (let i = 0; i < N; i++) {
+        if (used[i]) {
+            continue
         }
-        return candidates
-    }
-    const balanced = inRows(groups, rowCount)
-    const gapBased = splitAtLargestYGaps(groups, rowCount)
-    return [balanced, gapBased]
-}
-
-function scaleThatFits(rows, area, gap) {
-    let widest = 0
-    let heightOfAll = 0
-    let mostInARow = 0
-    for (const row of rows) {
-        let rowW = 0
-        let rowH = 0
-        for (const group of row) {
-            rowW += group.bounds.width
-            rowH = Math.max(rowH, group.bounds.height)
-        }
-        widest = Math.max(widest, rowW)
-        heightOfAll += rowH
-        mostInARow = Math.max(mostInARow, row.length)
-    }
-    const acrossScale = (area.width - gap * (mostInARow - 1)) / Math.max(1, widest)
-    const downScale = (area.height - gap * (rows.length - 1)) / Math.max(1, heightOfAll)
-    return Math.min(acrossScale, downScale)
-}
-
-function evaluateLayout(rows, area, mostScale, gap, groupCount) {
-    const scale = Math.min(scaleThatFits(rows, area, gap), mostScale)
-    if (scale <= 0) {
-        return null
-    }
-
-    const rowHeights = rows.map(row => Math.max(...row.map(g => g.bounds.height)) * scale)
-    const heightOfAll = rowHeights.reduce((sum, h) => sum + h, 0) + gap * (rows.length - 1)
-    const slackY = Math.max(0, area.height - heightOfAll)
-
-    // Base centered vertical start, gently nudged toward average screen Y when slack exists.
-    let rowTop = area.y + slackY / 2
-    if (slackY > 0) {
-        let sumDy = 0
-        let n = 0
-        let curTop = rowTop
-        rows.forEach((row, r) => {
-            const rh = rowHeights[r]
-            for (const g of row) {
-                const gh = g.bounds.height * scale
-                const gCy = curTop + rh - gh / 2
-                const targetCy = area.y + g.ny * area.height
-                sumDy += (targetCy - gCy)
-                n += 1
+        const cluster = [i]
+        used[i] = true
+        for (let j = i + 1; j < N; j++) {
+            if (!used[j] && Math.hypot(anchors[j].nx - anchors[i].nx, anchors[j].ny - anchors[i].ny) < 0.04) {
+                cluster.push(j)
+                used[j] = true
             }
-            curTop += rh + gap
-        })
-        const pull = rows.length === 1 ? 0.5 : 0.65
-        rowTop = clamp(rowTop + (sumDy / Math.max(1, n)) * pull, area.y, area.y + slackY)
+        }
+        if (cluster.length > 1) {
+            const cols = Math.ceil(Math.sqrt(cluster.length))
+            const rows = Math.ceil(cluster.length / cols)
+            for (let k = 0; k < cluster.length; k++) {
+                const r = Math.floor(k / cols)
+                const c = k % cols
+                const rowCols = (r === rows - 1) ? (cluster.length - r * cols) : cols
+                anchors[cluster[k]].nx = clamp(anchors[cluster[k]].nx + (c - (rowCols - 1) / 2) * 0.16, 0.05, 0.95)
+                anchors[cluster[k]].ny = clamp(anchors[cluster[k]].ny + (r - (rows - 1) / 2) * 0.16, 0.05, 0.95)
+            }
+        }
+    }
+    return anchors
+}
+
+function runSpatialSolver(groups, anchors, area, gap, refW, refH, scale, strictAxis) {
+    const N = groups.length
+    const boxes = []
+    for (let i = 0; i < N; i++) {
+        const w = groups[i].bounds.width * scale
+        const h = groups[i].bounds.height * scale
+        if (w > area.width + 0.5 || h > area.height + 0.5) {
+            return null
+        }
+        const ax = clamp(area.x + anchors[i].nx * area.width, area.x + w / 2, area.x + area.width - w / 2)
+        const ay = clamp(area.y + anchors[i].ny * area.height, area.y + h / 2, area.y + area.height - h / 2)
+        boxes.push({ w: w, h: h, ax: ax, ay: ay, cx: ax, cy: ay })
     }
 
-    let cost = 0
-    const rowBoxes = []
-    let curTop = rowTop
-    rows.forEach((row, rowNumber) => {
-        const rowWidth = row.reduce((sum, g) => sum + g.bounds.width * scale, 0) + gap * (row.length - 1)
-        const slackX = Math.max(0, area.width - rowWidth)
-        let groupLeft = area.x + slackX / 2
+    const pairPref = []
+    for (let i = 0; i < N; i++) {
+        for (let j = i + 1; j < N; j++) {
+            const minDx = (boxes[i].w + boxes[j].w) / 2 + gap
+            const minDy = (boxes[i].h + boxes[j].h) / 2 + gap
+            const sdx = (anchors[i].nx - anchors[j].nx) * refW
+            const sdy = (anchors[i].ny - anchors[j].ny) * refH
+            const halfSumW = Math.max(1, (groups[i].bounds.width + groups[j].bounds.width) / 2)
+            const halfSumH = Math.max(1, (groups[i].bounds.height + groups[j].bounds.height) / 2)
+            pairPref.push({
+                i: i,
+                j: j,
+                minDx: minDx,
+                minDy: minDy,
+                preferY: (Math.abs(sdy) / halfSumH) > (Math.abs(sdx) / halfSumW),
+                signX: sdx >= 0 ? 1 : -1,
+                signY: sdy >= 0 ? 1 : -1
+            })
+        }
+    }
 
-        if (slackX > 0) {
-            let sumDx = 0
-            let curLeft = groupLeft
-            for (const g of row) {
-                const gw = g.bounds.width * scale
-                const gCx = curLeft + gw / 2
-                const targetCx = area.x + g.nx * area.width
-                sumDx += (targetCx - gCx)
-                curLeft += gw + gap
+    const fx = new Array(N)
+    const fy = new Array(N)
+    for (let iter = 0; iter < 72; iter++) {
+        const spring = iter < 30 ? 0.14 : 0.0
+        for (let i = 0; i < N; i++) {
+            fx[i] = spring > 0 ? (boxes[i].ax - boxes[i].cx) * spring : 0
+            fy[i] = spring > 0 ? (boxes[i].ay - boxes[i].cy) * spring : 0
+        }
+        for (const p of pairPref) {
+            const a = boxes[p.i]
+            const b = boxes[p.j]
+            const dx = a.cx - b.cx
+            const dy = a.cy - b.cy
+            const ox = p.minDx - Math.abs(dx)
+            const oy = p.minDy - Math.abs(dy)
+            if (ox > 0 && oy > 0) {
+                const useY = strictAxis ? p.preferY : (iter < 35 ? p.preferY : (oy < ox))
+                if (useY) {
+                    const dir = Math.abs(dy) > 0.5 ? (dy > 0 ? 1 : -1) : p.signY
+                    const push = oy * 0.45
+                    fy[p.i] += dir * push
+                    fy[p.j] -= dir * push
+                } else {
+                    const dir = Math.abs(dx) > 0.5 ? (dx > 0 ? 1 : -1) : p.signX
+                    const push = ox * 0.45
+                    fx[p.i] += dir * push
+                    fx[p.j] -= dir * push
+                }
             }
-            const pull = groupCount === 1 ? 0.45 : 0.75
-            groupLeft = clamp(groupLeft + (sumDx / row.length) * pull, area.x, area.x + slackX)
         }
-
-        const placements = []
-        for (const group of row) {
-            const width = group.bounds.width * scale
-            const height = group.bounds.height * scale
-            // Groups stand on their row's bottom line, so their names are level.
-            const groupTop = curTop + rowHeights[rowNumber] - height
-            const cx = groupLeft + width / 2
-            const cy = groupTop + height / 2
-            const targetCx = area.x + group.nx * area.width
-            const targetCy = area.y + group.ny * area.height
-            const dx = cx - targetCx
-            const dy = cy - targetCy
-            cost += dx * dx + dy * dy
-            placements.push({ group: group, x: groupLeft, y: groupTop, width: width, height: height })
-            groupLeft += width + gap
+        for (let i = 0; i < N; i++) {
+            const b = boxes[i]
+            b.cx = clamp(b.cx + fx[i], area.x + b.w / 2, area.x + area.width - b.w / 2)
+            b.cy = clamp(b.cy + fy[i], area.y + b.h / 2, area.y + area.height - b.h / 2)
         }
-        rowBoxes.push(placements)
-        curTop += rowHeights[rowNumber] + gap
-    })
+    }
 
-    return { scale: scale, cost: cost, rows: rows, rowBoxes: rowBoxes }
+    for (const p of pairPref) {
+        const a = boxes[p.i]
+        const b = boxes[p.j]
+        const ox = p.minDx - Math.abs(a.cx - b.cx)
+        const oy = p.minDy - Math.abs(a.cy - b.cy)
+        if (ox > 1.0 && oy > 1.0) {
+            return null
+        }
+    }
+    return boxes
 }
 
 // `windows` are { id, appId, x, y, width, height } in screen points.
@@ -252,82 +220,54 @@ function evaluateLayout(rows, area, mostScale, gap, groupCount) {
 // Returns { scale, places, groups }: `places[id]` is a window's rectangle in
 // the overview, `groups` each group's [{ appId, x, y, width, height }].
 function place(windows, area, mostScale, gap, screenRect) {
-    const groups = grouped(windows, screenRect)
-    if (groups.length === 0) {
+    if (!windows || windows.length === 0) {
         return { scale: mostScale, places: {}, groups: [] }
     }
 
-    const mostRows = Math.ceil(groups.length / MOST_GROUPS_IN_A_ROW) + 1
-    const maxRows = Math.min(mostRows, groups.length)
-    const candidates = []
-    let maxScale = 0
+    const info = grouped(windows, screenRect)
+    const groups = info.groups
+    const anchors = buildAnchors(groups)
 
-    for (let rowCount = 1; rowCount <= maxRows; rowCount++) {
-        for (const candidateRows of candidateRowSplits(groups, rowCount)) {
-            const evaluated = evaluateLayout(candidateRows, area, mostScale, gap, groups.length)
-            if (evaluated !== null) {
-                candidates.push(evaluated)
-                maxScale = Math.max(maxScale, evaluated.scale)
+    function search(strictAxis) {
+        let lo = 0.02, hi = mostScale, bestS = 0, bestBoxes = null
+        for (let step = 0; step < 22; step++) {
+            const mid = (lo + hi) / 2
+            const res = runSpatialSolver(groups, anchors, area, gap, info.refW, info.refH, mid, strictAxis)
+            if (res !== null) {
+                bestS = mid
+                bestBoxes = res
+                lo = mid
+            } else {
+                hi = mid
             }
         }
+        return { scale: bestS, boxes: bestBoxes }
     }
 
-    // Refine top candidates with cross-row pairwise swaps when it keeps scale within 90%
-    // of maxScale and reduces screen displacement.
-    let best = null
-    const minAcceptableScale = maxScale * 0.90
-    for (let candidate of candidates) {
-        if (candidate.scale < minAcceptableScale) {
-            continue
-        }
-        let improved = true
-        while (improved && candidate.rows.length > 1) {
-            improved = false
-            for (let r1 = 0; r1 < candidate.rows.length && !improved; r1++) {
-                for (let r2 = r1 + 1; r2 < candidate.rows.length && !improved; r2++) {
-                    for (let i = 0; i < candidate.rows[r1].length && !improved; i++) {
-                        for (let j = 0; j < candidate.rows[r2].length; j++) {
-                            const nextRows = candidate.rows.map(r => r.slice())
-                            const tmp = nextRows[r1][i]
-                            nextRows[r1][i] = nextRows[r2][j]
-                            nextRows[r2][j] = tmp
-                            nextRows[r1] = sortedByX(nextRows[r1])
-                            nextRows[r2] = sortedByX(nextRows[r2])
-                            const swapped = evaluateLayout(nextRows, area, mostScale, gap, groups.length)
-                            if (swapped !== null && swapped.scale >= minAcceptableScale && swapped.cost + 1 < candidate.cost) {
-                                candidate = swapped
-                                improved = true
-                                break
-                            }
-                        }
-                    }
-                }
-            }
-        }
-        if (best === null || candidate.cost < best.cost - 1 || (Math.abs(candidate.cost - best.cost) <= 1 && candidate.scale > best.scale)) {
-            best = candidate
-        }
-    }
-
-    if (best === null) {
-        best = evaluateLayout([sortedByX(groups)], area, mostScale, gap, groups.length)
+    const strict = search(true)
+    const flex = search(false)
+    const chosen = (strict.boxes && (flex.scale <= strict.scale * 1.45)) ? strict : (flex.boxes ? flex : strict)
+    if (!chosen.boxes) {
+        return { scale: mostScale, places: {}, groups: [] }
     }
 
     const places = {}
     const placedGroups = []
-    for (const placements of best.rowBoxes) {
-        for (const p of placements) {
-            for (const window of p.group.windows) {
-                places[window.id] = {
-                    x: p.x + (window.x - p.group.bounds.x) * best.scale,
-                    y: p.y + (window.y - p.group.bounds.y) * best.scale,
-                    width: window.width * best.scale,
-                    height: window.height * best.scale
-                }
+    for (let i = 0; i < groups.length; i++) {
+        const group = groups[i]
+        const box = chosen.boxes[i]
+        const gx = box.cx - box.w / 2
+        const gy = box.cy - box.h / 2
+        for (const window of group.windows) {
+            places[window.id] = {
+                x: gx + (window.x - group.bounds.x) * chosen.scale,
+                y: gy + (window.y - group.bounds.y) * chosen.scale,
+                width: window.width * chosen.scale,
+                height: window.height * chosen.scale
             }
-            placedGroups.push({ appId: p.group.appId, x: p.x, y: p.y, width: p.width, height: p.height })
         }
+        placedGroups.push({ appId: group.appId, x: gx, y: gy, width: box.w, height: box.h })
     }
 
-    return { scale: best.scale, places: places, groups: placedGroups }
+    return { scale: chosen.scale, places: places, groups: placedGroups }
 }
