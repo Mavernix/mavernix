@@ -54,6 +54,11 @@ PanelWindow {
     }
     // While true, the dock is kept in front of it.
     readonly property bool showing: open || shown > 0
+    onShowingChanged: {
+        if (!showing) {
+            allWindows = []
+        }
+    }
 
     function toggle() {
         if (open) {
@@ -92,7 +97,8 @@ PanelWindow {
 
     readonly property var windows: windowsOn(overview.currentDesktop)
     readonly property var placement: Layout.place(windows, windowsArea,
-        looks.most_window_scale ?? 0.85, looks.group_gap ?? 50)
+        looks.most_window_scale ?? 0.85, looks.group_gap ?? 50,
+        Qt.rect(0, 0, overview.width, overview.height))
 
     // Pictures are taken at this screen's size (the window has no size yet
     // when they are requested), capped so high-DPI screens don't snapshot and
@@ -298,26 +304,23 @@ PanelWindow {
         id: stageItem
         x: overview.between(0, overview.stage.x)
         y: overview.between(0, overview.stage.y)
-        width: overview.between(overview.width, overview.stage.width)
-        height: overview.between(overview.height, overview.stage.height)
+        width: overview.width
+        height: overview.height
+        transformOrigin: Item.TopLeft
+        scale: overview.width > 0 ? overview.between(1, overview.stageScale) : 1
 
         RectangularShadow {
             visible: overview.looks.stage_shadow !== undefined
             anchors.fill: parent
             color: ThemeValues.color(overview.looks.stage_shadow?.color ?? "#00000000")
-            blur: overview.looks.stage_shadow?.blur ?? 0
+            blur: (overview.looks.stage_shadow?.blur ?? 0) / overview.stageScale
             opacity: overview.shown
         }
-        // Drawn once at screen size and scaled as a whole: drawn at the stage's
-        // size, it was reloaded at every animation step and stayed dark.
         Fill {
             id: desktopFill
-            width: overview.width
-            height: overview.height
+            anchors.fill: parent
             fill: overview.desktopFill
             themeDirectory: overview.themeDirectory
-            transformOrigin: Item.TopLeft
-            scale: overview.width > 0 ? stageItem.width / overview.width : 1
         }
     }
 
@@ -329,10 +332,25 @@ PanelWindow {
     readonly property real stripPitch: stripPictureWidth + (stripLooks.picture_gap ?? 40)
 
     // `mipmap`: shrunk to a tenth, it would otherwise shimmer.
+    // `live: false`: wallpaper only needs re-capturing on change or open, not per animation frame.
     component SmallDesktop: ShaderEffectSource {
+        id: smallDesktopSource
         sourceItem: desktopFill
         mipmap: true
         smooth: true
+        live: false
+        Component.onCompleted: scheduleUpdate()
+        Connections {
+            target: desktopFill
+            function onFillChanged() { smallDesktopSource.scheduleUpdate() }
+            function onReadyChanged() { if (desktopFill.ready) smallDesktopSource.scheduleUpdate() }
+            function onWidthChanged() { smallDesktopSource.scheduleUpdate() }
+            function onHeightChanged() { smallDesktopSource.scheduleUpdate() }
+        }
+        Connections {
+            target: overview
+            function onOpenChanged() { if (overview.open) smallDesktopSource.scheduleUpdate() }
+        }
     }
 
     Item {
@@ -548,10 +566,13 @@ PanelWindow {
                 ?? ({ x: modelData.x, y: modelData.y, width: modelData.width, height: modelData.height })
 
             readonly property bool dragged: overview.draggedId === modelData.id
+            readonly property real startScale: place.width > 0 ? modelData.width / place.width : 1
             x: overview.between(modelData.x, place.x) + (dragged ? overview.dragOffset.x : 0)
             y: overview.between(modelData.y, place.y) + (dragged ? overview.dragOffset.y : 0)
-            width: overview.between(modelData.width, place.width)
-            height: overview.between(modelData.height, place.height)
+            width: place.width
+            height: place.height
+            transformOrigin: Item.TopLeft
+            scale: overview.between(startScale, 1)
             z: dragged ? 1 : 0
 
             Fill {

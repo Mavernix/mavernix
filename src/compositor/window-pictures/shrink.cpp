@@ -10,7 +10,8 @@ const int BYTES_PER_PIXEL = 4;
 const int OPACITY_BYTE = 3;
 const int FULL = 255;
 
-picture_t shrink_part(const picture_t& source, int left, int top, int part_width, int part_height, int largest_side)
+picture_t shrink_part(const picture_t& source, int left, int top, int part_width, int part_height, int largest_side,
+    bool unpremultiply)
 {
     picture_t result;
     const int longer_side = std::max(part_width, part_height);
@@ -32,6 +33,11 @@ picture_t shrink_part(const picture_t& source, int left, int top, int part_width
         {
             const uint8_t* src = &source.pixels[(size_t(top + row) * source.width + left) * BYTES_PER_PIXEL];
             uint8_t* dst = &result.pixels[size_t(row) * result.width * BYTES_PER_PIXEL];
+            if (!unpremultiply)
+            {
+                std::memcpy(dst, src, size_t(result.width) * BYTES_PER_PIXEL);
+                continue;
+            }
             for (int col = 0; col < result.width; col++)
             {
                 const uint8_t a = src[3];
@@ -98,13 +104,12 @@ picture_t shrink_part(const picture_t& source, int left, int top, int part_width
             }
 
             const uint32_t count = row_count * uint32_t(end_column - first_column);
-            if (s3 == count * FULL)
+            if (!unpremultiply || (s3 == count * FULL))
             {
-                // All pixels in this block are opaque: no un-premultiplication needed.
                 out[0] = uint8_t(s0 / count);
                 out[1] = uint8_t(s1 / count);
                 out[2] = uint8_t(s2 / count);
-                out[3] = FULL;
+                out[3] = uint8_t(s3 / count);
             }
             else if (s3 == 0)
             {
@@ -122,5 +127,22 @@ picture_t shrink_part(const picture_t& source, int left, int top, int part_width
     }
 
     return result;
+}
+
+void unpremultiply_rgba(picture_t& picture)
+{
+    const size_t total = size_t(picture.width) * picture.height;
+    uint8_t* p = picture.pixels.data();
+    for (size_t i = 0; i < total; i++, p += BYTES_PER_PIXEL)
+    {
+        const uint8_t a = p[OPACITY_BYTE];
+        if ((a == FULL) || (a == 0))
+        {
+            continue;
+        }
+        p[0] = uint8_t(std::min<uint32_t>(uint32_t(p[0]) * FULL / a, FULL));
+        p[1] = uint8_t(std::min<uint32_t>(uint32_t(p[1]) * FULL / a, FULL));
+        p[2] = uint8_t(std::min<uint32_t>(uint32_t(p[2]) * FULL / a, FULL));
+    }
 }
 } // namespace window_pictures

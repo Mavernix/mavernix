@@ -215,6 +215,7 @@ void WindowPictures::removePictures(int id) const
 {
     QFile::remove(windowPicturePath(id));
     QFile::remove(tilePicturePath(id));
+    QFile::remove(QStringLiteral("%1/overview-%2.rgba").arg(picturesFolder).arg(id));
 }
 
 void WindowPictures::changed()
