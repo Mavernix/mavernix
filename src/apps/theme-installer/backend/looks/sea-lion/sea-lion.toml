@@ -16,16 +16,23 @@ left = ["logo", "app_name", "menus"]
 right = ["tray", "bluetooth", "volume", "network", "battery", "clock", "search", "notifications"]
 quit_label = "Quit %1"
 logo_menu = [
-    { label = "About This PC", command = ["mavernix-about"] },
+    { label = "About This Mac", command = ["mavernix-about"] },
     { separator = true },
     { label = "System Preferences…", command = ["mavernix-settings"] },
+    { label = "App Store…", command = ["mavernix-app-store"] },
+    { separator = true },
+    { label = "Dock", special = "dock" },
+    { separator = true },
+    { label = "Recent Items", special = "recent_items" },
+    { separator = true },
+    { label = "Force Quit…", action = "force_quit", shortcut = ["Alt", "Super", "⎋"] },
     { separator = true },
     { label = "Sleep", command = ["systemctl", "suspend"] },
     { label = "Restart…", command = ["systemctl", "reboot"], confirm = { title = "Are you sure you want to restart your computer now?", text = "If you do nothing, the computer will restart automatically in %1 seconds.", button = "Restart", cancel = "Cancel", icon = "system-reboot", seconds = 60 } },
     { label = "Shut Down…", command = ["systemctl", "poweroff"], confirm = { title = "Are you sure you want to shut down your computer now?", text = "If you do nothing, the computer will shut down automatically in %1 seconds.", button = "Shut Down", cancel = "Cancel", icon = "system-shutdown", seconds = 60 } },
     { separator = true },
-    { label = "Lock Screen", action = "lock" },
-    { label = "Log Out…", command = ["sh", "-c", "kill \"$DESKTOP_SESSION_PID\""], confirm = { title = "Are you sure you want to quit all applications and log out now?", text = "If you do nothing, you will be logged out automatically in %1 seconds.", button = "Log Out", cancel = "Cancel", icon = "system-log-out", seconds = 60 } },
+    { label = "Lock Screen", action = "lock", shortcut = ["Control", "Super", "Q"] },
+    { label = "Log Out {user}…", command = ["sh", "-c", "kill \"$DESKTOP_SESSION_PID\""], shortcut = ["Shift", "Super", "Q"], confirm = { title = "Are you sure you want to quit all applications and log out now?", text = "If you do nothing, you will be logged out automatically in %1 seconds.", button = "Log Out", cancel = "Cancel", icon = "system-log-out", seconds = 60 } },
 ]
 clock_format = "ddd h:mm AP"
 clock_menu_date_format = "dddd, MMMM d, yyyy"
@@ -77,6 +84,7 @@ close_window = "<super> KEY_Q"
 switch_window = "<super> KEY_GRAVE"
 minimize_window = "<super> KEY_M"
 fullscreen_window = "<ctrl> <super> KEY_F"
+force_quit = "<alt> <super> KEY_ESC"
 lock = "<ctrl> <super> KEY_L"
 tile_top_left = "<ctrl> <alt> KEY_U"
 tile_top_right = "<ctrl> <alt> KEY_I"
@@ -230,6 +238,7 @@ shortcut_search = "Show search"
 shortcut_switch_window = "Move focus to next window"
 shortcut_switch_program = "Switch to the next application"
 shortcut_switch_program_back = "Switch to the previous application"
+shortcut_force_quit = "Force Quit Applications"
 shortcut_notification_list = "Show notifications"
 shortcut_lock = "Lock Screen"
 shortcut_mod_ctrl = "⌃"
@@ -408,7 +417,7 @@ search = ""
 # The About This Computer window (mavernix-about): the original's About This
 # Mac, on a PC. Its name is the window's title and the program's name in the
 # dock.
-name = "About This PC"
+name = "About This Mac"
 # The line under the picture: one of these at a time, a press on it shows
 # the next. In braces, facts about the machine: {os_name}, {os_version},
 # {kernel}, {host_name}, {computer}, {processor}, {memory}, {graphics},

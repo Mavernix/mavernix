@@ -1666,6 +1666,7 @@ Up = "\u2191"
 Right = "\u2192"
 Down = "\u2193"
 Backspace = "\u232b"
+Escape = "\u238b"
 
 {MENU_CLOSE_TABLE}
 [dock]

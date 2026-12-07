@@ -7,8 +7,10 @@
 import QtQuick
 import Quickshell
 import Quickshell.Wayland
+import Shell.Native
 import "ApplicationEntry.js" as ApplicationEntry
 import "ApplicationName.js" as ApplicationName
+import "StartProgram.js" as StartProgram
 import "ThemeValues.js" as ThemeValues
 
 Row {
@@ -186,6 +188,130 @@ Row {
 
             // Entries from panel.logo_menu; without any, the logo is only a picture.
             readonly property var entries: row.panel.layout.logo_menu ?? []
+            readonly property var dockWords: row.panel.settings.config.dock?.words ?? ({})
+            readonly property var panelWords: row.panel.layout.logo_words ?? ({})
+            readonly property string userLabel:
+                row.panel.settings.user?.full_name || row.panel.settings.user?.name || ""
+
+            IconSource {
+                id: logoIcons
+                choices: row.panel.choices
+            }
+
+            RecentItems {
+                id: recentItems
+            }
+
+            property var recentAppIds: []
+            function noteRecentWindow(window) {
+                if (window === null || (window.appId ?? "") === "") {
+                    return
+                }
+                const entry = ApplicationEntry.of(DesktopEntries, window.appId)
+                if (entry === null) {
+                    return
+                }
+                recentAppIds = [entry.id].concat(recentAppIds.filter(id => id !== entry.id)).slice(0, 10)
+            }
+            Component.onCompleted: {
+                for (const window of ToplevelManager.toplevels.values) {
+                    noteRecentWindow(window)
+                }
+            }
+            Connections {
+                target: ToplevelManager
+                function onActiveToplevelChanged() {
+                    logoBox.noteRecentWindow(ToplevelManager.activeToplevel)
+                }
+            }
+            id: logoBox
+
+            function formatLabel(text) {
+                return (text ?? "").replace("{user}", userLabel)
+            }
+
+            function formattedEntry(entry) {
+                if (entry.confirm === undefined) {
+                    return entry
+                }
+                const confirm = Object.assign({}, entry.confirm, {
+                    title: formatLabel(entry.confirm.title),
+                    text: formatLabel(entry.confirm.text)
+                })
+                return Object.assign({}, entry, { confirm: confirm })
+            }
+
+            function menuRow(id, label, opts) {
+                const o = opts ?? ({})
+                return {
+                    id: id,
+                    label: label,
+                    icon: o.icon ?? "",
+                    enabled: o.enabled ?? true,
+                    separator: o.separator ?? false,
+                    checkable: o.checkable ?? false,
+                    checked: o.checked ?? false,
+                    shortcut: o.shortcut ?? [],
+                    children: o.children ?? []
+                }
+            }
+
+            function dockSubmenu() {
+                const choices = row.panel.choices
+                const autohide = choices?.value("dock", "autohide") ?? false
+                const magnification = choices?.value("dock", "magnification") ?? false
+                const minIntoIcon = choices?.value("dock", "minimize_into_app_icon") ?? true
+                return [
+                    menuRow(1000, autohide
+                        ? (panelWords.dock_hiding_off ?? "Turn Hiding Off")
+                        : (panelWords.dock_hiding_on ?? "Turn Hiding On")),
+                    menuRow(1001, magnification
+                        ? (dockWords.magnification_off ?? "Turn Magnification Off")
+                        : (dockWords.magnification_on ?? "Turn Magnification On")),
+                    menuRow(-1, "", { separator: true }),
+                    menuRow(1002, dockWords.minimize_into_app_icon ?? "Minimize Windows into Application Icon", {
+                        checkable: true,
+                        checked: minIntoIcon
+                    }),
+                    menuRow(-1, "", { separator: true }),
+                    menuRow(1003, dockWords.settings ?? "Dock Preferences…"),
+                ]
+            }
+
+            property var listedRecentApps: []
+            property var listedRecentDocs: []
+            function recentSubmenu() {
+                const apps = []
+                for (const appId of recentAppIds) {
+                    const desktopEntry = DesktopEntries.applications.values.find(c => c.id === appId)
+                    if (desktopEntry !== undefined) {
+                        apps.push(desktopEntry)
+                    }
+                }
+                listedRecentApps = apps
+                listedRecentDocs = recentItems.documents
+
+                const items = [menuRow(-1, panelWords.recent_apps ?? "Applications", { enabled: false })]
+                if (apps.length === 0) {
+                    items.push(menuRow(-1, panelWords.recent_none_apps ?? "None", { enabled: false }))
+                } else {
+                    apps.forEach((app, i) => items.push(menuRow(2000 + i,
+                        ApplicationName.of(app, row.panel.choices), { icon: logoIcons.forEntry(app) })))
+                }
+                items.push(menuRow(-1, "", { separator: true }))
+                items.push(menuRow(-1, panelWords.recent_docs ?? "Documents", { enabled: false }))
+                if (listedRecentDocs.length === 0) {
+                    items.push(menuRow(-1, panelWords.recent_none_docs ?? "None", { enabled: false }))
+                } else {
+                    listedRecentDocs.forEach((doc, i) => items.push(menuRow(2100 + i,
+                        doc.name, { icon: logoIcons.path(doc.icon, doc.genericIcon) })))
+                }
+                items.push(menuRow(-1, "", { separator: true }))
+                items.push(menuRow(2200, panelWords.recent_clear ?? "Clear Menu", {
+                    enabled: apps.length > 0 || listedRecentDocs.length > 0
+                }))
+                return items
+            }
 
             PanelTitle {
                 id: logoTitle
@@ -196,16 +322,60 @@ Row {
                 openPicture: row.panel.looks.logo_highlighted ?? ""
                 boxOverhang: row.panel.looks.logo_highlight_overhang ?? row.spacing / 2
 
-                // An entry is { label, command, confirm? }, { label, action } or
-                // { separator = true }; its index is its id.
-                menuItems: parent.entries.map((entry, index) => ({
-                    id: index,
-                    label: entry.label ?? "",
-                    enabled: true,
-                    separator: entry.separator ?? false,
-                    checkable: false, checked: false, shortcut: [], children: []
-                }))
-                onChosen: id => row.panel.runEntry(parent.entries[id])
+                // Entries are built when the menu opens so Dock toggles and Recent Items stay current.
+                function rebuildMenu() {
+                    menuItems = logoBox.entries.map((entry, index) => {
+                        let children = []
+                        if (entry.special === "dock") {
+                            children = logoBox.dockSubmenu()
+                        } else if (entry.special === "recent_items") {
+                            children = logoBox.recentSubmenu()
+                        }
+                        return logoBox.menuRow(index, logoBox.formatLabel(entry.label), {
+                            separator: entry.separator ?? false,
+                            shortcut: entry.shortcut ?? [],
+                            children: children
+                        })
+                    })
+                }
+                Component.onCompleted: rebuildMenu()
+                onOpening: rebuildMenu()
+                onChosen: id => {
+                    if (id === 2200) {
+                        logoBox.recentAppIds = []
+                        recentItems.clearDocuments()
+                    } else if (id >= 2100 && id < 2200) {
+                        const doc = logoBox.listedRecentDocs[id - 2100]
+                        if (doc !== undefined) {
+                            const openCmd = row.panel.settings.config.dock?.open_command ?? ["gio", "open"]
+                            Quickshell.execDetached(openCmd.concat([doc.path]))
+                        }
+                    } else if (id >= 2000 && id < 2100) {
+                        const app = logoBox.listedRecentApps[id - 2000]
+                        if (app !== undefined) {
+                            const running = ToplevelManager.toplevels.values.find(
+                                w => ApplicationEntry.of(DesktopEntries, w.appId) === app)
+                            if (running !== undefined && !running.minimized) {
+                                running.activate()
+                            } else {
+                                StartProgram.start(Quickshell, app, null)
+                            }
+                        }
+                    } else if (id === 1000) {
+                        const cur = row.panel.choices?.value("dock", "autohide") ?? false
+                        row.panel.choices?.set("dock", "autohide", !cur)
+                    } else if (id === 1001) {
+                        const cur = row.panel.choices?.value("dock", "magnification") ?? false
+                        row.panel.choices?.set("dock", "magnification", !cur)
+                    } else if (id === 1002) {
+                        const cur = row.panel.choices?.value("dock", "minimize_into_app_icon") ?? true
+                        row.panel.choices?.set("dock", "minimize_into_app_icon", !cur)
+                    } else if (id === 1003) {
+                        Quickshell.execDetached(["mavernix-settings", "dock"])
+                    } else if (id >= 0 && id < logoBox.entries.length) {
+                        row.panel.runEntry(logoBox.formattedEntry(logoBox.entries[id]))
+                    }
+                }
             }
         }
     }

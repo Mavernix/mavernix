@@ -71,6 +71,7 @@ static const QList<Category>& categories()
                 {"switch_program_back", "Previous Program"},
                 {"notification_list", "Show Notifications"},
                 {"lock", "Lock Screen"},
+                {"force_quit", "Force Quit"},
             }},
         {"sound", "Sound",
             {

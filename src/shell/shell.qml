@@ -89,6 +89,13 @@ ShellRoot {
         }
     }
 
+    ForceQuitDialog {
+        screen: shell.mainScreen
+        id: forceQuitDialog
+        settings: shell.settings
+        choices: userChoices
+    }
+
     Banners {
         id: banners
         screen: shell.mainScreen
@@ -255,10 +262,12 @@ ShellRoot {
             dock.emptyTrash()
         } else if (action === "quit_app") {
             quitActiveApp()
+        } else if (action === "force_quit") {
+            forceQuitDialog.showDialog()
         } else {
             console.warn("shell: the config asks for an action the shell does not have:", action,
                          "- known: app_grid, volume_up, volume_down, volume_mute, lock, notification_list,",
-                         "search, window_overview, switch_program, switch_program_back, empty_trash, quit_app")
+                         "search, window_overview, switch_program, switch_program_back, empty_trash, quit_app, force_quit")
         }
     }
 
