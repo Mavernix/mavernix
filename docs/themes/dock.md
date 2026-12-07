@@ -45,6 +45,7 @@ height_above_base = [1.0, -4]  # the shelf's height is the base plus this
 [dock.shelf]
 shape = "box"
 height_above_base = [1.0, -4]
+flat_bottom = false       # optional: true keeps bottom corners square and flush with the screen's edge
 background = { color = "#2b3138e6", radius = 10 }
 ```
 

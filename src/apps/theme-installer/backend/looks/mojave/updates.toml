@@ -41,3 +41,53 @@ table = "controls.popup_button"
 key = "slice"
 was = [5, 8, 5, 16]
 now = [5, 8, 5, 12]
+
+[[update]]
+revision = 3
+
+[update.settings."dock.shelf"]
+flat_bottom = true
+
+[[update.corrections]]
+table = "dock"
+key = "base"
+was = [0.06, 4]
+now = [0.08, 4]
+
+[[update.corrections]]
+table = "dock"
+key = "end_padding"
+was = [0.15, 4]
+now = [0.16, 4]
+
+[[update.corrections]]
+table = "dock.shelf"
+key = "height_above_base"
+was = [1.0, 0]
+now = [1.0, 2]
+
+[[update.corrections]]
+table = "dock.separator"
+key = "bottom"
+was = 10
+now = 8
+
+[[update.corrections]]
+table = "dock.separator"
+key = "top_gap"
+was = 10
+now = 8
+
+[[update.corrections]]
+table = "dock.shelf"
+key = "background"
+was = { color = "#f0f0f299", radius = 14, border = { color = "#ffffff66", width = 1 } }
+now = { color = "#f0f0f299", radius = 5, border = { color = "#ffffff66", width = 1 } }
+themes = ["mojave"]
+
+[[update.corrections]]
+table = "dock.shelf"
+key = "background"
+was = { color = "#1e1e20a8", radius = 14, border = { color = "#ffffff29", width = 1 } }
+now = { color = "#1e1e20a8", radius = 5, border = { color = "#ffffff29", width = 1 } }
+themes = ["mojave-dark"]

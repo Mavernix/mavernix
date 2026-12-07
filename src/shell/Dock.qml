@@ -1178,9 +1178,15 @@ PanelWindow {
 
     Component {
         id: boxShelf
-        Fill {
-            fill: dock.looks.shelf.background
-            themeDirectory: dock.themeDirectory
+        Item {
+            readonly property bool flatBottom: dock.looks.shelf.flat_bottom ?? false
+            clip: flatBottom
+            Fill {
+                anchors.fill: parent
+                anchors.bottomMargin: flatBottom ? -(dock.looks.shelf.background?.radius ?? 0) : 0
+                fill: dock.looks.shelf.background
+                themeDirectory: dock.themeDirectory
+            }
         }
     }
 

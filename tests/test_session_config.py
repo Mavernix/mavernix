@@ -1313,6 +1313,8 @@ class TestMojaveTheme(SessionTestCase):
         self.assertEqual(dark_cfg["animation"]["notification_list"]["kind"], "slide")
         self.assertEqual(light_cfg["dock"]["shelf"]["shape"], "box")
         self.assertEqual(dark_cfg["dock"]["shelf"]["shape"], "box")
+        self.assertTrue(light_cfg["dock"]["shelf"]["flat_bottom"])
+        self.assertEqual(light_cfg["dock"]["shelf"]["background"]["radius"], 5)
         for cfg in (light_cfg, dark_cfg):
             self.assertIsInstance(cfg["dock"]["base"], list)
             self.assertIsInstance(cfg["dock"]["end_padding"], list)
