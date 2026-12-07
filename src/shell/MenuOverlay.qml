@@ -73,6 +73,7 @@ PanelWindow {
     // The menu whose chosen item is blinking.
     property var blinkingMenu: null
 
+    WlrLayershell.namespace: "desktop-menu"
     visible: (open || goingAway.running) && keepShown.canShow
     KeepShown {
         id: keepShown

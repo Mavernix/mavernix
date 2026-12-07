@@ -22,6 +22,8 @@ from pathlib import Path
 
 from PIL import Image
 
+import carfile
+
 ICON_THEME_NAME = "SeaLion"
 
 # Fallback themes, in order. Every application installs its icon into "hicolor".
@@ -476,6 +478,39 @@ SOURCE_FALLBACKS = {
     "Applications/Utilities/Grab.app": ["Applications/Utilities/Screenshot.app"],
     "Applications/Utilities/AppleScript Editor.app": ["Applications/Utilities/Script Editor.app"],
     "Applications/iBooks.app": ["Applications/Books.app"],
+    "System/Library/PreferencePanes/Appearance.prefPane/Contents/Resources/General.icns": [
+        "System/Library/PreferencePanes/Appearance.prefPane",
+    ],
+    "System/Library/PreferencePanes/Bluetooth.prefPane/Contents/Resources/NewBluetoothLogo.icns": [
+        "System/Library/PreferencePanes/Bluetooth.prefPane",
+    ],
+    "Applications/DVD Player.app": ["System/Library/CoreServices/Applications/DVD Player.app"],
+    "Applications/Utilities/DigitalColor Meter.app": ["Applications/Utilities/Digital Color Meter.app"],
+    "System/Library/CoreServices/Archive Utility.app": ["System/Library/CoreServices/Applications/Archive Utility.app"],
+    "System/Library/CoreServices/Screen Sharing.app": ["System/Library/CoreServices/Applications/Screen Sharing.app"],
+    "System/Library/CoreServices/Directory Utility.app": ["System/Library/CoreServices/Applications/Directory Utility.app"],
+    "System/Library/CoreServices/Folder Actions Setup.app": ["System/Library/CoreServices/Applications/Folder Actions Setup.app"],
+    "System/Library/CoreServices/System Image Utility.app": ["System/Library/CoreServices/Applications/System Image Utility.app"],
+    "Applications/Font Book.app/Contents/Resources/ttf.icns": ["Applications/Font Book.app/Contents/Resources/FontbookDocument_ttf.icns"],
+    "Applications/Font Book.app/Contents/Resources/otf.icns": ["Applications/Font Book.app/Contents/Resources/FontbookDocument_otf.icns"],
+    "Applications/Font Book.app/Contents/Resources/ttc.icns": ["Applications/Font Book.app/Contents/Resources/FontbookDocument_ttc.icns"],
+    "Applications/Mail.app/Contents/Resources/document.icns": ["Applications/Mail.app/Contents/Resources/ApplicationIcon.icns"],
+    "Applications/Utilities/Console.app/Contents/Resources/LogFile.icns": ["Applications/Utilities/Console.app/Contents/Resources/Archive.icns"],
+    **{
+        f"System/Library/CoreServices/Archive Utility.app/Contents/Resources/{name}": [
+            f"System/Library/CoreServices/Applications/Archive Utility.app/Contents/Resources/{name}"
+        ]
+        for name in ("bah.icns", "bah-zip.icns", "bah-tar.icns", "bah-tgz.icns",
+                     "bah-gz.icns", "bah-bz2.icns", "bah-tbz2.icns", "bah-cpio.icns")
+    },
+}
+
+# Icons present in later macOS versions (written only when the source exists).
+OPTIONAL_ICONS = {
+    "preferences-plugin": ("apps", "System/Library/PreferencePanes/Extensions.prefPane"),
+    "preferences-system-windows": ("apps", "GenericWindowIcon.icns"),
+    "drive-harddisk": ("devices", "System/Library/Extensions/IOStorageFamily.kext/Contents/Resources/Internal.icns"),
+    "drive-harddisk-root": ("devices", "System/Library/Extensions/IOStorageFamily.kext/Contents/Resources/Internal.icns"),
 }
 
 
@@ -507,14 +542,55 @@ def icns_file_for(root, source, allow_missing=False):
         if allow_missing:
             return None
         fail(f"{plist_path} is missing")
-    name = bundle_info(bundle).get("CFBundleIconFile")
+    plist = bundle_info(bundle)
+    name = plist.get("CFBundleIconFile") or plist.get("CFBundleIconName")
     if name is None:
+        fallback_icns = bundle / "Contents" / "Resources" / "AppIcon.icns"
+        if fallback_icns.is_file():
+            return fallback_icns
         if allow_missing:
             return None
         fail(f"{bundle} names no icon in its Info.plist")
     if not name.endswith(".icns"):
         name += ".icns"
     return bundle / "Contents" / "Resources" / name
+
+
+def extract_car_sizes(car_file, work_directory):
+    """Extracts square app/prefpane icon PNGs from an Assets.car into {size: path}."""
+    import json
+
+    if work_directory.exists():
+        shutil.rmtree(work_directory)
+    work_directory.mkdir(parents=True)
+    decoded = work_directory / "car"
+    carfile.decode(car_file, decoded)
+    index_path = decoded / "index.json"
+    if not index_path.is_file():
+        return {}
+    entries = json.loads(index_path.read_text()).get("renditions", [])
+    by_size = {}
+    for pattern in (r"(?:^icon_|^AppIcon|^Spotlight_)\d", r"icon"):
+        rx = re.compile(pattern, re.IGNORECASE)
+        for entry in entries:
+            rel = entry.get("file")
+            name = entry.get("source_name") or entry.get("name") or ""
+            w, h = int(entry.get("width", 0)), int(entry.get("height", 0))
+            if not rel or w <= 0 or w != h or not rx.search(name):
+                continue
+            src = decoded / rel
+            if not src.is_file():
+                continue
+            if w in SIZES and w not in by_size:
+                by_size[w] = src
+        if by_size:
+            break
+    if by_size and 48 not in by_size:
+        largest = max((s for s in by_size if s >= 64), default=max(by_size))
+        resized = work_directory / "icon-48.png"
+        Image.open(by_size[largest]).convert("RGBA").resize((48, 48), Image.LANCZOS).save(resized)
+        by_size[48] = resized
+    return by_size
 
 
 def icns_elements(icns_file):
@@ -658,20 +734,35 @@ def main():
     with tempfile.TemporaryDirectory() as scratch:
 
         def sizes_of(icon_name, source):
-            icns_file = icns_file_for(root, source, allow_missing=arguments.allow_missing)
-            if icns_file is None or not icns_file.is_file():
-                if arguments.allow_missing:
-                    return None
-                fail(f"{icns_file} is missing (wanted for the icon \"{icon_name}\")")
-            if icns_file not in converted:
-                try:
-                    converted[icns_file] = extract_sizes(icns_file, Path(scratch) / str(len(converted)))
-                except SystemExit:
-                    if arguments.allow_missing:
-                        converted[icns_file] = {}
-                    else:
-                        raise
-            return converted[icns_file]
+            resolved = resolve_source(root, source)
+            icns_file = icns_file_for(root, resolved, allow_missing=arguments.allow_missing)
+            if icns_file is not None and icns_file.is_file():
+                if icns_file not in converted:
+                    try:
+                        converted[icns_file] = extract_sizes(icns_file, Path(scratch) / str(len(converted)))
+                    except SystemExit:
+                        if arguments.allow_missing:
+                            converted[icns_file] = {}
+                        else:
+                            raise
+                return converted[icns_file]
+
+            car_file = None
+            if not resolved.endswith(".icns"):
+                candidate = root / resolved / "Contents" / "Resources" / "Assets.car"
+                if candidate.is_file():
+                    car_file = candidate
+            if arguments.allow_missing and car_file is not None:
+                if car_file not in converted:
+                    try:
+                        converted[car_file] = extract_car_sizes(car_file, Path(scratch) / str(len(converted)))
+                    except Exception:
+                        converted[car_file] = {}
+                return converted[car_file]
+
+            if arguments.allow_missing:
+                return None
+            fail(f"{icns_file} is missing (wanted for the icon \"{icon_name}\")")
 
         def write_icon(icon_name, context, source):
             nonlocal written
@@ -692,6 +783,13 @@ def main():
 
         for icon_name, (context, source) in ICONS.items():
             write_icon(icon_name, context, source)
+        for icon_name, (context, source) in OPTIONAL_ICONS.items():
+            resolved = resolve_source(root, source)
+            exists = (root / resolved / "Contents" / "Info.plist").is_file() if not resolved.endswith(".icns") else (
+                (root / resolved) if "/" in resolved else (root / SYSTEM_ICONS / resolved)
+            ).is_file()
+            if exists:
+                write_icon(icon_name, context, source)
         for bundle in BUNDLES:
             resolved = resolve_source(root, bundle)
             plist_path = root / resolved / "Contents" / "Info.plist"
@@ -715,13 +813,24 @@ def main():
                         side_bar_file, Path(scratch) / str(len(converted)))
                 except SystemExit:
                     if arguments.allow_missing:
-                        converted[side_bar_file] = {}
+                        try:
+                            converted[side_bar_file] = extract_sizes(
+                                whole_file, Path(scratch) / str(len(converted)))
+                        except SystemExit:
+                            converted[side_bar_file] = {}
                     else:
                         raise
             pictures = converted[side_bar_file]
             wrote_any = False
             for scale in (1, 2):
-                picture = pictures.get(SIDE_BAR_DRAWING_SIZE * scale)
+                wanted = SIDE_BAR_DRAWING_SIZE * scale
+                picture = pictures.get(wanted)
+                if picture is None and arguments.allow_missing and pictures:
+                    nearest = min(pictures, key=lambda s: (abs(s - wanted), -s))
+                    scaled = Path(scratch) / f"sb-{len(converted)}-{icon_name}-{scale}.png"
+                    Image.open(pictures[nearest]).convert("RGBA").resize(
+                        (wanted, wanted), Image.LANCZOS).save(scaled)
+                    picture = scaled
                 if picture is None:
                     continue
                 target = (theme_directory / folder_name(SIDE_BAR_SIZE, scale) / context

@@ -62,6 +62,7 @@ PanelWindow {
         bottom: true
     }
     exclusionMode: ExclusionMode.Ignore
+    WlrLayershell.namespace: "desktop-search"
     WlrLayershell.layer: WlrLayer.Overlay
     WlrLayershell.keyboardFocus: open ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
     color: "transparent"

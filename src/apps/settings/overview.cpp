@@ -7,6 +7,21 @@
 #include <QStyle>
 #include <QStyleOptionFocusRect>
 
+static QColor parse_color(const QString& text)
+{
+    // Theme files write #rrggbbaa (CSS order); QColor(QString) reads 8-digit hex as #aarrggbb.
+    if (text.size() == 9 && text.startsWith(QLatin1Char('#')))
+    {
+        bool ok = false;
+        const uint value = text.mid(1).toUInt(&ok, 16);
+        if (ok)
+        {
+            return QColor((value >> 24) & 0xff, (value >> 16) & 0xff, (value >> 8) & 0xff, value & 0xff);
+        }
+    }
+    return QColor(text);
+}
+
 static int number(const QVariantMap& looks, const char* key, int otherwise)
 {
     return looks.value(QLatin1String(key), otherwise).toInt();
@@ -14,7 +29,7 @@ static int number(const QVariantMap& looks, const char* key, int otherwise)
 
 static QColor color(const QVariantMap& looks, const char* key, const char* otherwise)
 {
-    return QColor(looks.value(QLatin1String(key), QLatin1String(otherwise)).toString());
+    return parse_color(looks.value(QLatin1String(key), QLatin1String(otherwise)).toString());
 }
 
 // Opacity of a pane's button that does not match the search.
@@ -209,7 +224,7 @@ void Overview::paintEvent(QPaintEvent*)
     const QStringList lines = looks.value(QStringLiteral("line_colors")).toStringList();
     const QStringList light_lines = looks.value(QStringLiteral("light_line_colors")).toStringList();
     const auto line_color = [](const QStringList& colors, int index, const char* otherwise) {
-        return colors.isEmpty() ? QColor(QLatin1String(otherwise)) : QColor(colors[index % colors.size()]);
+        return colors.isEmpty() ? QColor(QLatin1String(otherwise)) : parse_color(colors[index % colors.size()]);
     };
 
     for (int index = 0; index < stripes.size(); index++)

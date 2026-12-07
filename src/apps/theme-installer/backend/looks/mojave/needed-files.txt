@@ -14,6 +14,14 @@ Core	*	System/Library/CoreServices/CoreTypes.bundle/Contents/Info.plist
 Core	*	System/Library/CoreServices/Menu Extras/*.menu/Contents/Resources/*
 Core	*	System/Library/CoreServices/Search.bundle/Contents/Resources/*
 Core	*	System/Library/CoreServices/SystemUIServer.app/Contents/Resources/*
+Core	*	System/Library/CoreServices/Spotlight.app/Contents/Resources/Assets.car
+Core	*	System/Library/PrivateFrameworks/BatteryUIKit.framework/Versions/A/Resources/Battery*.pdf
+Core	*	System/Library/PrivateFrameworks/CoreWLANKit.framework/Versions/A/Resources/Assets.car
+Core	*	System/Library/PrivateFrameworks/ConsoleKit.framework/Versions/A/Resources/search-glyph.pdf
+Core	*	System/Library/CoreServices/OSDUIHelper.app/Contents/Resources/Volume.pdf
+Core	*	System/Library/CoreServices/OSDUIHelper.app/Contents/Resources/Mute.pdf
+Core	*	System/Library/CoreServices/loginwindow.app/Contents/Resources/*.tiff
+Core	*	System/Library/Extensions/IOStorageFamily.kext/Contents/Resources/Internal.icns
 
 # Fonts & Desktop Pictures
 Core	*	System/Library/Fonts/SFNS*.ttf
@@ -44,3 +52,4 @@ Core	*	System/Library/CoreServices/Applications/*.app/Contents/Info.plist
 Core	*	System/Library/CoreServices/Applications/*.app/Contents/Resources/*.icns
 Core	*	System/Library/PreferencePanes/*.prefPane/Contents/Info.plist
 Core	*	System/Library/PreferencePanes/*.prefPane/Contents/Resources/*.icns
+Core	*	System/Library/PreferencePanes/*.prefPane/Contents/Resources/Assets.car

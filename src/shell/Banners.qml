@@ -168,6 +168,7 @@ Scope {
             right: true
         }
         exclusionMode: ExclusionMode.Ignore
+        WlrLayershell.namespace: "desktop-banner"
         WlrLayershell.layer: WlrLayer.Overlay
         WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
         margins.top: (panelOnTop ? (panelLooks.height ?? 0) : 0) + (root.looks.top_gap ?? 8) - margin[0]

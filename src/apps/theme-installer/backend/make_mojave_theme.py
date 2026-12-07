@@ -86,7 +86,7 @@ VARIANT_DEFAULTS = {
         "panel_separator": "#0000001c",
         "panel_highlight": "#ffffff59",
         "panel_text": "#000000",
-        "menu_bg": "#f4f4f6eb",
+        "menu_bg": "#f4f4f6cc",
         "menu_rim": "#00000022",
         "menu_sep": "#00000018",
         "menu_arrow": "#404040",
@@ -94,16 +94,16 @@ VARIANT_DEFAULTS = {
         "dock_border": "#ffffff66",
         "dock_indicator": "#1d1d1fcc",
         "dock_separator": "#00000038",
-        "dock_grid_bg": "#ededf0eb",
+        "dock_grid_bg": "#ededf0cc",
         "dock_grid_border": "#ffffff66",
         "dock_grid_label": "#1d1d1f",
         "dock_grid_title": "#1d1d1f99",
         "dock_grid_selection": "#0000001a",
-        "notif_list_bg": "#efeff2e6",
+        "notif_list_bg": "#efeff2cc",
         "notif_list_section": "#e2e2e6c0",
         "notif_list_text": "#1d1d1f",
         "notif_list_heading": "#1d1d1f99",
-        "notif_banner_bg": "#f5f5f7eb",
+        "notif_banner_bg": "#f5f5f7d4",
         "notif_banner_border": "#0000001a",
         "notif_banner_text": "#1d1d1f",
         "notif_banner_sub": "#4d4d52",
@@ -159,7 +159,7 @@ VARIANT_DEFAULTS = {
         "panel_separator": "#ffffff14",
         "panel_highlight": "#ffffff18",
         "panel_text": "#ffffff",
-        "menu_bg": "#28282aeb",
+        "menu_bg": "#28282acc",
         "menu_rim": "#ffffff26",
         "menu_sep": "#ffffff1c",
         "menu_arrow": "#cccccc",
@@ -167,16 +167,16 @@ VARIANT_DEFAULTS = {
         "dock_border": "#ffffff29",
         "dock_indicator": "#ffffffd9",
         "dock_separator": "#ffffff40",
-        "dock_grid_bg": "#262629eb",
+        "dock_grid_bg": "#262629cc",
         "dock_grid_border": "#ffffff29",
         "dock_grid_label": "#ffffff",
         "dock_grid_title": "#ffffff99",
         "dock_grid_selection": "#ffffff24",
-        "notif_list_bg": "#242426eb",
+        "notif_list_bg": "#242426cc",
         "notif_list_section": "#323236c8",
         "notif_list_text": "#ffffffeb",
         "notif_list_heading": "#ffffff99",
-        "notif_banner_bg": "#2c2c2eeb",
+        "notif_banner_bg": "#2c2c2ed4",
         "notif_banner_border": "#ffffff24",
         "notif_banner_text": "#ffffff",
         "notif_banner_sub": "#c7c7cc",
@@ -209,6 +209,18 @@ def parse_hex_rgba(value):
     if len(text) == 6:
         text += "ff"
     return tuple(int(text[i:i + 2], 16) for i in (0, 2, 4, 6))
+
+
+def opaque_hex(color_hex, bg_hex):
+    """Alpha-composites color_hex over bg_hex and returns 6-digit #rrggbb."""
+    r, g, b, a = parse_hex_rgba(color_hex)
+    if a >= 255:
+        return f"#{r:02x}{g:02x}{b:02x}"
+    br, bg_, bb, _ = parse_hex_rgba(bg_hex)
+    cr = round((r * a + br * (255 - a)) / 255)
+    cg = round((g * a + bg_ * (255 - a)) / 255)
+    cb = round((b * a + bb * (255 - a)) / 255)
+    return f"#{cr:02x}{cg:02x}{cb:02x}"
 
 
 class CarCatalog:
@@ -296,11 +308,15 @@ class CarCatalog:
 
     def best_pair(self, patterns, state=None, value=None, presentation=None, dim1=None,
                   max_size=None, min_size=None, appearance=None):
-        """Returns (img_1x, img_2x) PIL RGBA images for matching rendition, or None."""
-        matches = self.find(
-            patterns, state=state, value=value, presentation=presentation, dim1=dim1,
-            max_size=max_size, min_size=min_size, appearance=appearance,
-        )
+        """Returns (img_1x, img_2x) PIL RGBA images for highest-priority pattern, or None."""
+        matches = []
+        for pattern in patterns:
+            matches = self.find(
+                [pattern], state=state, value=value, presentation=presentation, dim1=dim1,
+                max_size=max_size, min_size=min_size, appearance=appearance,
+            )
+            if matches:
+                break
         if not matches:
             return None
         by_scale = {}
@@ -438,17 +454,18 @@ def ensure_catalogs(work, root):
     """Loads decoded CoreUI catalogs from work/artwork/, decoding on demand if needed."""
     artwork = work / "artwork"
     targets = {
-        "system": ("SystemAppearance.car", artwork / "system-appearance"),
-        "dark_aqua": ("DarkAquaAppearance.car", artwork / "dark-aqua-appearance"),
-        "dark": ("DarkAppearance.car", artwork / "dark-appearance"),
-        "vibrant_light": ("VibrantLightAppearance.car", artwork / "vibrant-light"),
-        "assets": ("Assets.car", artwork / "assets"),
+        "system": (f"{SYSTEM_APPEARANCE_RESOURCES}/SystemAppearance.car", artwork / "system-appearance"),
+        "dark_aqua": (f"{SYSTEM_APPEARANCE_RESOURCES}/DarkAquaAppearance.car", artwork / "dark-aqua-appearance"),
+        "dark": (f"{SYSTEM_APPEARANCE_RESOURCES}/DarkAppearance.car", artwork / "dark-appearance"),
+        "vibrant_light": (f"{SYSTEM_APPEARANCE_RESOURCES}/VibrantLightAppearance.car", artwork / "vibrant-light"),
+        "assets": (f"{SYSTEM_APPEARANCE_RESOURCES}/Assets.car", artwork / "assets"),
+        "corewlankit": ("System/Library/PrivateFrameworks/CoreWLANKit.framework/Versions/A/Resources/Assets.car",
+                        artwork / "corewlankit"),
     }
-    sys_dir = root / SYSTEM_APPEARANCE_RESOURCES
     catalogs = {}
-    for key, (car_name, out_dir) in targets.items():
+    for key, (rel_car, out_dir) in targets.items():
         if not (out_dir / "index.json").is_file():
-            src_car = sys_dir / car_name
+            src_car = root / rel_car
             if src_car.is_file():
                 carfile.decode(src_car, out_dir)
         if (out_dir / "index.json").is_file():
@@ -471,7 +488,7 @@ def build_palette(variant, catalogs):
     primary = primary_catalog(catalogs, palette["dark"])
 
     color_map = {
-        "accent": ["controlAccentColor", "keyboardFocusIndicatorColor", "selectedContentBackgroundColor"],
+        "accent": ["controlAccentColor", "systemBlueColor", "controlAccentBlueColor"],
         "window_bg": ["windowBackgroundColor"],
         "text": ["labelColor", "controlTextColor"],
         "secondary_text": ["secondaryLabelColor"],
@@ -481,8 +498,17 @@ def build_palette(variant, catalogs):
     }
     for key, candidates in color_map.items():
         found = primary.color(candidates)
-        if found:
-            palette[key] = found
+        if not found:
+            continue
+        if key == "accent" and parse_hex_rgba(found)[3] < 240:
+            # Skip translucent focus rings so selection/accent stay crisp Mojave blue.
+            continue
+        palette[key] = found
+    palette["window_bg"] = opaque_hex(palette["window_bg"], VARIANT_DEFAULTS[variant]["window_bg"])
+    palette["base_bg"] = opaque_hex(palette["base_bg"], VARIANT_DEFAULTS[variant]["base_bg"])
+    palette["accent"] = opaque_hex(palette["accent"], palette["window_bg"])
+    palette["control_text"] = opaque_hex(palette["text"], palette["window_bg"])
+    palette["overview_line"] = opaque_hex(palette["border"], palette["window_bg"])
     return palette
 
 
@@ -586,57 +612,168 @@ def extract_panel_assets(root, catalogs, palette, images_dir):
               images_dir / "panel-logo-highlighted")
 
 
-def extract_status_and_dialog_icons(root, palette, images_dir):
-    """Extracts dialog icons and panel status glyphs from installer bundles when available."""
+def render_pdf(pdf_path, density, target_height=None):
+    """Renders a PDF file at `density` (72 * density dpi) and optionally scales by height."""
+    if not pdf_path.is_file() or not shutil.which("pdftocairo"):
+        return None
+    with tempfile.TemporaryDirectory() as scratch:
+        out_base = Path(scratch) / "render"
+        res = subprocess.run(
+            ["pdftocairo", "-png", "-transp", "-singlefile", "-r", str(72 * density),
+             str(pdf_path), str(out_base)],
+            capture_output=True, text=True,
+        )
+        png = out_base.with_suffix(".png")
+        if res.returncode != 0 or not png.is_file():
+            return None
+        img = Image.open(png).convert("RGBA")
+    if target_height is not None and img.height != target_height:
+        w = max(1, round(img.width * target_height / img.height))
+        img = img.resize((w, target_height), Image.LANCZOS)
+    return img
+
+
+def tiff_frame(path, width):
+    """Returns the frame matching `width` (or closest) from a multi-page TIFF."""
+    if not path.is_file():
+        return None
+    with Image.open(path) as pictures:
+        fallback = None
+        for frame in range(getattr(pictures, "n_frames", 1)):
+            pictures.seek(frame)
+            if pictures.width == width:
+                return pictures.convert("RGBA")
+            if fallback is None or pictures.width > fallback.width:
+                fallback = pictures.convert("RGBA")
+    if fallback is not None and fallback.width != width:
+        return fallback.resize((width, width), Image.LANCZOS)
+    return fallback
+
+
+def extract_status_and_dialog_icons(root, catalogs, palette, images_dir):
+    """Extracts dialog icons, menu bar status glyphs, and Volume HUD pictures."""
     dialog_dir = images_dir / "dialog"
     dialog_dir.mkdir(parents=True, exist_ok=True)
     panel_dir = images_dir / "panel"
     panel_dir.mkdir(parents=True, exist_ok=True)
 
-    dialog_sources = {
-        "dialog-information": [f"{CORETYPES_RESOURCES}/AlertNoteIcon.icns"],
-        "dialog-warning": [f"{CORETYPES_RESOURCES}/AlertCautionIcon.icns"],
-        "dialog-error": [f"{CORETYPES_RESOURCES}/AlertStopIcon.icns"],
-        "dialog-question": [f"{CORETYPES_RESOURCES}/GenericQuestionMarkIcon.icns"],
+    # Power / session dialog icons (64px / 128px @2x), falling back to CoreTypes alerts.
+    login_dir = root / "System/Library/CoreServices/loginwindow.app/Contents/Resources"
+    login_dialogs = {
+        "system-shutdown": "ShutDown.tiff",
+        "system-reboot": "Restart.tiff",
+        "system-log-out": "LogOut.tiff",
+        "system-suspend": "Sleep.tiff",
     }
     dialog_icons = {}
-    for name, candidates in dialog_sources.items():
-        pair = find_icon_asset(root, candidates, 64)
-        if pair is None:
-            pair = find_icon_asset(root, [f"{CORETYPES_RESOURCES}/AlertNoteIcon.icns"], 64)
-        if pair is not None:
-            save_pair(pair[0], pair[1], dialog_dir / name)
+    for name, file_name in login_dialogs.items():
+        im1 = tiff_frame(login_dir / file_name, 64)
+        im2 = tiff_frame(login_dir / file_name, 128)
+        if im1 is not None and im2 is not None:
+            save_pair(im1, im2, dialog_dir / name)
             dialog_icons[name] = f"images/dialog/{name}.png"
+    if not dialog_icons:
+        for name, candidates in {
+            "dialog-information": [f"{CORETYPES_RESOURCES}/AlertNoteIcon.icns"],
+            "dialog-warning": [f"{CORETYPES_RESOURCES}/AlertCautionIcon.icns"],
+            "dialog-error": [f"{CORETYPES_RESOURCES}/AlertStopIcon.icns"],
+            "dialog-question": [f"{CORETYPES_RESOURCES}/GenericQuestionMarkIcon.icns"],
+        }.items():
+            pair = find_icon_asset(root, candidates, 64)
+            if pair is not None:
+                save_pair(pair[0], pair[1], dialog_dir / name)
+                dialog_icons[name] = f"images/dialog/{name}.png"
 
-    status_sources = {
-        "audio-volume-high": [
-            f"{MENU_EXTRAS_DIR}/Volume.menu/Contents/Resources/Volume.pdf",
-            f"{MENU_EXTRAS_DIR}/Volume.menu/Contents/Resources/Volume3.pdf",
-        ],
-        "network-wireless-signal-excellent": [
-            f"{MENU_EXTRAS_DIR}/AirPort.menu/Contents/Resources/AirPort4.pdf",
-            f"{MENU_EXTRAS_DIR}/AirPort.menu/Contents/Resources/wifi_4.pdf",
-        ],
-        "battery-full": [
-            f"{MENU_EXTRAS_DIR}/Battery.menu/Contents/Resources/BatteryCharged.pdf",
-        ],
-        "system-search": [
-            "System/Library/CoreServices/Search.bundle/Contents/Resources/SearchIcon.pdf",
-        ],
-        "preferences-system-notifications": [
-            "System/Library/CoreServices/SystemUIServer.app/Contents/Resources/NotificationCenter.pdf",
-        ],
+    # Panel status icons at native menu-extra point sizes (1x and @2x).
+    battery_dir = root / "System/Library/PrivateFrameworks/BatteryUIKit.framework/Versions/A/Resources"
+    pdf_status_sources = {
+        "audio-volume-muted": root / f"{MENU_EXTRAS_DIR}/Volume.menu/Contents/Resources/Volume1.pdf",
+        "audio-volume-low": root / f"{MENU_EXTRAS_DIR}/Volume.menu/Contents/Resources/Volume2.pdf",
+        "audio-volume-medium": root / f"{MENU_EXTRAS_DIR}/Volume.menu/Contents/Resources/Volume3.pdf",
+        "audio-volume-high": root / f"{MENU_EXTRAS_DIR}/Volume.menu/Contents/Resources/Volume4.pdf",
+        "bluetooth-active": root / f"{MENU_EXTRAS_DIR}/Bluetooth.menu/Contents/Resources/Bluetooth_Idle.pdf",
+        "bluetooth-disabled": root / f"{MENU_EXTRAS_DIR}/Bluetooth.menu/Contents/Resources/Bluetooth_Off.pdf",
+        "media-eject": root / f"{MENU_EXTRAS_DIR}/Eject.menu/Contents/Resources/Eject.pdf",
+        "preferences-system-notifications": root / "System/Library/CoreServices/SystemUIServer.app/Contents/Resources/menuitemNormal.pdf",
+        "battery-good-charging": battery_dir / "BatteryCharging.pdf",
+        "battery-full-charged": battery_dir / "BatteryChargedAndPlugged.pdf",
+        "battery-missing": battery_dir / "BatteryNone.pdf",
     }
     status_icons = {}
-    for name, candidates in status_sources.items():
-        pair = find_icon_asset(root, candidates, 16)
-        if pair is not None:
-            t1 = tint_mask(pair[0], palette["panel_text"])
-            t2 = tint_mask(pair[1], palette["panel_text"])
-            save_pair(t1, t2, panel_dir / name)
-            status_icons[name] = f"images/panel/{name}.png"
+    for icon_name, src_pdf in pdf_status_sources.items():
+        p1 = render_pdf(src_pdf, 1)
+        p2 = render_pdf(src_pdf, 2)
+        if p1 is not None and p2 is not None:
+            save_pair(tint_mask(p1, palette["panel_text"]), tint_mask(p2, palette["panel_text"]), panel_dir / icon_name)
+            status_icons[icon_name] = f"images/panel/{icon_name}.png"
 
-    return status_icons, dialog_icons
+    search_pdf = root / "System/Library/PrivateFrameworks/ConsoleKit.framework/Versions/A/Resources/search-glyph.pdf"
+    s1 = render_pdf(search_pdf, 1, target_height=16)
+    s2 = render_pdf(search_pdf, 2, target_height=32)
+    if s1 is not None and s2 is not None:
+        save_pair(tint_mask(s1, palette["panel_text"]), tint_mask(s2, palette["panel_text"]), panel_dir / "edit-find")
+        status_icons["edit-find"] = "images/panel/edit-find.png"
+
+    # Battery levels 0..100 composited from BatteryEmpty.pdf (23x12) + BatteryLevelCapB-{L,M,R}.pdf (2x8).
+    outline_path = battery_dir / "BatteryEmpty.pdf"
+    cap_paths = {k: battery_dir / f"BatteryLevelCapB-{k}.pdf" for k in ("L", "M", "R")}
+    if outline_path.is_file() and all(p.is_file() for p in cap_paths.values()):
+        outlines = {d: render_pdf(outline_path, d) for d in (1, 2)}
+        caps = {(k, d): render_pdf(p, d) for k, p in cap_paths.items() for d in (1, 2)}
+        if all(outlines.values()) and all(caps.values()):
+            left, top, bar_width_1x = 2, 2, 16
+            for level in range(0, 101, 10):
+                bar_w = round(bar_width_1x * level / 100)
+                imgs = {}
+                for d in (1, 2):
+                    pic = outlines[d].copy()
+                    cap_w = caps[("L", d)].width
+                    bar_px = bar_w * d
+                    for col in range(0, bar_px, cap_w):
+                        piece = "L" if col == 0 else ("R" if col + cap_w >= bar_px else "M")
+                        pic.alpha_composite(caps[(piece, d)], (left * d + col, top * d))
+                    imgs[d] = tint_mask(pic, palette["panel_text"])
+                icon_name = f"battery-level-{level}"
+                save_pair(imgs[1], imgs[2], panel_dir / icon_name)
+                status_icons[icon_name] = f"images/panel/{icon_name}.png"
+
+    # Wi-Fi signal bars from CoreWLANKit Assets.car.
+    wlan_cat = catalogs.get("corewlankit")
+    if wlan_cat is not None:
+        for icon_name, pat in {
+            "network-wireless-signal-none": r"\bAirPort0(?:-1)?\.png(?:\s|$)",
+            "network-wireless-signal-weak": r"\bAirPort1(?:-1)?\.png(?:\s|$)",
+            "network-wireless-signal-ok": r"\bAirPort2(?:-1)?\.png(?:\s|$)",
+            "network-wireless-signal-good": r"\bAirPort3(?:-1)?\.png(?:\s|$)",
+            "network-wireless-signal-excellent": r"\bAirPort4(?:-1)?\.png(?:\s|$)",
+            "network-wireless-offline": r"\bAirPortOff(?:-1)?\.png(?:\s|$)",
+        }.items():
+            pair = wlan_cat.best_pair([pat], max_size=32)
+            if pair is not None:
+                save_pair(tint_mask(pair[0], palette["panel_text"]),
+                          tint_mask(pair[1], palette["panel_text"]),
+                          panel_dir / icon_name)
+                status_icons[icon_name] = f"images/panel/{icon_name}.png"
+
+    # On-screen volume display pictures (OSDUIHelper Volume.pdf & Mute.pdf centered in 200x200 box).
+    has_volume_pictures = False
+    osd_dir = root / "System/Library/CoreServices/OSDUIHelper.app/Contents/Resources"
+    v_vol = {d: render_pdf(osd_dir / "Volume.pdf", d) for d in (1, 2)}
+    v_mute = {d: render_pdf(osd_dir / "Mute.pdf", d) for d in (1, 2)}
+    if all(v_vol.values()) and all(v_mute.values()):
+        for name, rendered in (("volume", v_vol), ("muted", v_mute)):
+            canvases = {}
+            for d in (1, 2):
+                canvas = Image.new("RGBA", (200 * d, 200 * d), (0, 0, 0, 0))
+                tinted = tint_mask(rendered[d], palette["text"])
+                x = (200 * d - tinted.width) // 2
+                y = 10 * d
+                canvas.alpha_composite(tinted, (x, y))
+                canvases[d] = canvas
+            save_pair(canvases[1], canvases[2], images_dir / f"volume-display-{name}")
+        has_volume_pictures = True
+
+    return status_icons, dialog_icons, has_volume_pictures
 
 
 def extract_dock_assets(root, catalogs, palette, images_dir):
@@ -761,7 +898,7 @@ def extract_controls(catalogs, palette, images_dir):
     write_control("popup-pressed", pop_pat, state=2, fallback_size=(34, 22), radius=4, fill_hex=palette["button_pressed"])
     write_control("popup-disabled", pop_pat, state=4, fallback_size=(34, 22), radius=4, fill_hex=palette["control_fill"])
 
-    tool_pat = [r"^SegmentedControlToolbar_Regular", r"^PopUpButtonTextured_PopUpButton_Regular", r"textured.*button"]
+    tool_pat = [r"^ToolbarButton(\.psd|@2x\.psd)?$", r"^TexturedButton(\.psd|@2x\.psd)?$"]
     write_control("tool-button", tool_pat, state=0, fallback_size=(26, 22), radius=4, fill_hex=palette["button_bg"])
     write_control("tool-button-pressed", tool_pat, state=2, fallback_size=(26, 22), radius=4, fill_hex=palette["button_pressed"])
     write_control("tool-button-disabled", tool_pat, state=4, fallback_size=(26, 22), radius=4, fill_hex=palette["control_fill"])
@@ -866,7 +1003,8 @@ def extract_fonts(root, output_dir):
     return family
 
 
-def build_theme_text(variant, palette, font_family, button_size, status_icons, dialog_icons, wallpaper_name):
+def build_theme_text(variant, palette, font_family, button_size, status_icons, dialog_icons, wallpaper_name,
+                     has_volume_pictures=False):
     """Formats the complete schema-valid theme.toml for Mojave Light or Dark."""
     bw, bh = button_size
     panel_text = palette["panel_text"]
@@ -891,6 +1029,12 @@ def build_theme_text(variant, palette, font_family, button_size, status_icons, d
     is_dark = palette["dark"]
     dark_kvantum_line = "dark = true\n" if is_dark else ""
     icon_theme = palette["icon_theme"]
+    volume_pictures_block = (
+        '\n[volume_display.pictures]\n'
+        'volume = "images/volume-display-volume.png"\n'
+        'muted = "images/volume-display-muted.png"\n'
+        if has_volume_pictures else ""
+    )
 
     overhang = max(0, (bw - 12) // 2)
     spacing = max(2, 8 - 2 * overhang)
@@ -1179,10 +1323,10 @@ icon_top = 22
 label_baseline = 79
 label_line_pitch = 14
 label_font_size = 12
-label_color = "{palette["text"]}"
+label_color = "{palette["control_text"]}"
 stripe = "{palette["window_bg"]}"
 stripe_alternate = "{palette["installer_sidebar"]}"
-line_colors = ["{palette["border"]}", "{palette["border"]}"]
+line_colors = ["{palette["overview_line"]}", "{palette["overview_line"]}"]
 light_line_colors = ["{palette["window_bg"]}", "{palette["installer_pane"]}"]
 
 [animation.settings_page]
@@ -1536,7 +1680,7 @@ height = 200
 bottom = 140
 background = {{ color = "{palette["dock_bg"]}", radius = 18 }}
 icon_size = 64
-
+{volume_pictures_block}
 [volume_display.segments]
 count = 16
 width = 7
@@ -1600,7 +1744,7 @@ size = 24
 [controls]
 kvantum_base = "{palette["kvantum_base"]}"
 {dark_kvantum_line}window_color = "{palette["window_bg"]}"
-text_color = "{palette["text"]}"
+text_color = "{palette["control_text"]}"
 base_color = "{palette["base_bg"]}"
 highlight_color = "{accent}"
 highlight_text_color = "{palette["accent_text"]}"
@@ -1670,7 +1814,7 @@ includes_arrows = true
 text_inset = 10
 
 [controls.tool_button]
-slice = [5, 8, 5, 8]
+slice = [5, 5, 5, 5]
 normal = "images/controls/tool-button.png"
 pressed = "images/controls/tool-button-pressed.png"
 disabled = "images/controls/tool-button-disabled.png"
@@ -1823,7 +1967,7 @@ def main():
 
     button_size = extract_traffic_lights(catalogs, palette, images_dir)
     extract_panel_assets(root, catalogs, palette, images_dir)
-    status_icons, dialog_icons = extract_status_and_dialog_icons(root, palette, images_dir)
+    status_icons, dialog_icons, has_volume_pictures = extract_status_and_dialog_icons(root, catalogs, palette, images_dir)
     extract_dock_assets(root, catalogs, palette, images_dir)
     extract_controls(catalogs, palette, images_dir)
 
@@ -1854,6 +1998,7 @@ def main():
 
     theme_text = build_theme_text(
         variant, palette, font_family, button_size, status_icons, dialog_icons, wallpaper_name,
+        has_volume_pictures=has_volume_pictures,
     )
     (output / "theme.toml").write_text(theme_text)
     print(f"wrote Mojave {variant} theme into {output}")

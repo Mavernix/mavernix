@@ -57,6 +57,7 @@ PanelWindow {
     implicitWidth: looks?.width ?? 200
     implicitHeight: looks?.height ?? 200
     exclusionMode: ExclusionMode.Ignore
+    WlrLayershell.namespace: "desktop-volume-display"
     WlrLayershell.layer: WlrLayer.Overlay
     WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
     color: "transparent"

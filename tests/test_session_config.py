@@ -1054,8 +1054,23 @@ class TestShellBlur(SessionTestCase):
             with self.subTest(key=key, value=value), self.assertRaises(SystemExit):
                 self.generator.blur_section({"blur": {"panel": True, key: value, **self.WANTED}, **self.SWITCHED_ON}, {})
 
+    def test_overlay_blur_is_opt_in(self):
+        self.assertEqual(self.generator.blur_section({}, {"blur": {"overlays": False}}), ([], []))
+        lines, plugins = self.generator.blur_section({}, {"blur": {"overlays": True}})
+        self.assertEqual(plugins, ["blur"])
+        matcher = next(line for line in lines if line.startswith("blur_by_default"))
+        for surface in ("desktop-menu", "desktop-search", "desktop-volume-display",
+                        "desktop-notifications", "desktop-banner", "desktop-folder",
+                        "desktop-program-switcher"):
+            self.assertIn(f'app_id is "{surface}"', matcher)
+
 
 class TestKdeColours(SessionTestCase):
+    def test_kvantum_color_converts_rrggbbaa_to_qt_order(self):
+        import make_app_theme
+        self.assertEqual(make_app_theme.kvantum_color("#323232ff"), "#323232")
+        self.assertEqual(make_app_theme.kvantum_color("#ffffff19"), "#19ffffff")
+        self.assertEqual(make_app_theme.kvantum_color("#0a84ff"), "#0a84ff")
     def test_default_scheme_is_the_themes(self):
         # A KDE program set to "Default" takes Breeze's scheme by its file
         # name; the session's own copy of that name must hold the theme's.
@@ -1328,6 +1343,14 @@ class TestMojaveTheme(SessionTestCase):
         self.assertEqual(light_cfg["controls"]["kvantum_base"], "KvMojaveLight")
         self.assertEqual(dark_cfg["controls"]["kvantum_base"], "KvMojave")
         self.assertTrue(dark_cfg["controls"]["dark"])
+        self.assertEqual(light_cfg["controls"]["tool_button"]["slice"], [5, 5, 5, 5])
+        for cfg in (light_cfg, dark_cfg):
+            self.assertRegex(cfg["controls"]["window_color"], r"^#[0-9a-f]{6}$")
+            self.assertRegex(cfg["controls"]["text_color"], r"^#[0-9a-f]{6}$")
+            self.assertRegex(cfg["controls"]["highlight_color"], r"^#[0-9a-f]{6}$")
+            self.assertRegex(cfg["settings"]["overview"]["stripe"], r"^#[0-9a-f]{6}$")
+            for line_c in cfg["settings"]["overview"]["line_colors"]:
+                self.assertRegex(line_c, r"^#[0-9a-f]{6}$")
 
         # Look desktop configs validate via mojave.toml + mojave-dark.toml
         look_mojave = tomllib.loads((LOOKS_DIR / "mojave" / "mojave.toml").read_text())

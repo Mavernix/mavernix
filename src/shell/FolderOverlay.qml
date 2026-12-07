@@ -77,6 +77,7 @@ PanelWindow {
     // with the window already made). warmUp() makes it ahead of time, when
     // the pointer comes to rest on a folder.
     readonly property bool showing: open || shown > 0
+    WlrLayershell.namespace: "desktop-folder"
     visible: (showing || keptMade) && keepShown.canShow
     KeepShown {
         id: keepShown

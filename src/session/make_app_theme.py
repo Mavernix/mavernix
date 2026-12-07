@@ -186,6 +186,14 @@ def color_tuple(text):
     return tuple(int(digits[index:index + 2], 16) for index in (0, 2, 4, 6))
 
 
+def kvantum_color(text):
+    """A theme colour ("#rrggbb" or "#rrggbbaa") as Qt/Kvantum reads it."""
+    red, green, blue, alpha = color_tuple(text)
+    if alpha == 255:
+        return f"#{red:02x}{green:02x}{blue:02x}"
+    return f"#{alpha:02x}{red:02x}{green:02x}{blue:02x}"
+
+
 BAR_PICTURE_WIDTH = 4
 BAR_PICTURE_HEIGHT = 32
 
@@ -269,26 +277,30 @@ def write_kvantum_theme(theme, theme_directory, output_directory):
     colors = settings["GeneralColors"]
     if "window_color" in controls:
         settings["Window"]["interior"] = "false"
-        colors["window.color"] = controls["window_color"]
-        colors["inactive.window.color"] = controls["window_color"]
-        colors["button.color"] = controls["window_color"]
+        window_color = kvantum_color(controls["window_color"])
+        colors["window.color"] = window_color
+        colors["inactive.window.color"] = window_color
+        colors["button.color"] = window_color
     if "text_color" in controls:
         # Inactive colours too: left out, Kvantum defaults them to dark.
+        text_color = kvantum_color(controls["text_color"])
         for key in ("text.color", "window.text.color", "button.text.color",
                     "inactive.text.color", "inactive.window.text.color"):
-            colors[key] = controls["text_color"]
+            colors[key] = text_color
     if "base_color" in controls:
-        colors["base.color"] = controls["base_color"]
-        colors["inactive.base.color"] = controls["base_color"]
+        base_color = kvantum_color(controls["base_color"])
+        colors["base.color"] = base_color
+        colors["inactive.base.color"] = base_color
         # Stock themes may make file managers' views see-through.
         for hack in ("transparent_dolphin_view", "transparent_pcmanfm_view",
                      "transparent_pcmanfm_sidepane"):
             settings["Hacks"][hack] = "false"
     if "highlight_color" in controls:
-        colors["highlight.color"] = controls["highlight_color"]
-        colors["inactive.highlight.color"] = controls["highlight_color"]
+        highlight_color = kvantum_color(controls["highlight_color"])
+        colors["highlight.color"] = highlight_color
+        colors["inactive.highlight.color"] = highlight_color
     if "highlight_text_color" in controls:
-        colors["highlight.text.color"] = controls["highlight_text_color"]
+        colors["highlight.text.color"] = kvantum_color(controls["highlight_text_color"])
 
     button = controls.get("button")
     if button is not None:
@@ -309,7 +321,7 @@ def write_kvantum_theme(theme, theme_directory, output_directory):
         for side in ("top", "bottom", "left", "right"):
             section[f"text.margin.{side}"] = "0"
         for state in ("normal", "focus", "press", "toggle"):
-            section[f"text.{state}.color"] = controls.get("text_color", "#000000")
+            section[f"text.{state}.color"] = kvantum_color(controls.get("text_color", "#000000"))
         section["frame.expansion"] = "0"
 
         # Kvantum marks the default button with bold text (the hack turns it
@@ -341,7 +353,7 @@ def write_kvantum_theme(theme, theme_directory, output_directory):
             for side in ("top", "bottom", "left", "right"):
                 section[f"text.margin.{side}"] = "0"
             for state in ("normal", "focus", "press", "toggle"):
-                section[f"text.{state}.color"] = controls.get("text_color", "#000000")
+                section[f"text.{state}.color"] = kvantum_color(controls.get("text_color", "#000000"))
 
     for kind, kvantum_name in (("checkbox", "checkbox"), ("radio", "radio")):
         indicator = controls.get(kind)
@@ -384,10 +396,10 @@ def write_kvantum_theme(theme, theme_directory, output_directory):
         use_stretching_picture(section, KVANTUM_TAB_ELEMENT, tabs["slice"])
         for side in ("top", "bottom"):
             section[f"text.margin.{side}"] = "0"
-        text_color = controls.get("text_color", "#000000")
+        text_color = kvantum_color(controls.get("text_color", "#000000"))
         for state in ("normal", "focus", "press"):
             section[f"text.{state}.color"] = text_color
-        section["text.toggle.color"] = tabs.get("selected_text_color", text_color)
+        section["text.toggle.color"] = kvantum_color(tabs.get("selected_text_color", controls.get("text_color", "#000000")))
         section["text.bold"] = "false"
 
         general = settings["%General"]
@@ -422,7 +434,7 @@ def write_kvantum_theme(theme, theme_directory, output_directory):
         if "text_inset" in popup_button:
             section["text.margin.left"] = str(max(0, popup_button["text_inset"] - left_strip))
         for state in ("normal", "focus", "press", "toggle"):
-            section[f"text.{state}.color"] = controls.get("text_color", "#000000")
+            section[f"text.{state}.color"] = kvantum_color(controls.get("text_color", "#000000"))
 
         if popup_button.get("includes_arrows", False):
             # The picture has the arrows; hide Kvantum's with an empty picture
@@ -498,8 +510,9 @@ def write_kvantum_theme(theme, theme_directory, output_directory):
         section["frame.right"] = "0"
         # A stock theme with a dark bar has light text and icons on it.
         if "text_color" in controls:
+            text_color = kvantum_color(controls["text_color"])
             for state in ("normal", "focus", "press", "toggle"):
-                section[f"text.{state}.color"] = controls["text_color"]
+                section[f"text.{state}.color"] = text_color
         # A menu bar inside the window is not part of the tool bar's fill.
         settings["%General"]["merge_menubar_with_toolbar"] = "false"
 
@@ -526,8 +539,9 @@ def write_kvantum_theme(theme, theme_directory, output_directory):
         section["frame.left"] = str(left)
         section["frame.expansion"] = "0"
         if "text_color" in selected_item:
+            selected_text_color = kvantum_color(selected_item["text_color"])
             for state in ("toggle", "press", "toggle.inactive"):
-                section[f"text.{state}.color"] = selected_item["text_color"]
+                section[f"text.{state}.color"] = selected_text_color
 
     if "checkbox" in controls:
         # Checkboxes and radio buttons are drawn at this size.

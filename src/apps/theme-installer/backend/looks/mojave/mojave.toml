@@ -416,10 +416,12 @@ more = "More Info…"
 [blur]
 panel = true
 dock = true
+overlays = true
 panel_opacity = 0.78
 dock_opacity = 0.86
-method = "gaussian"
-iterations = 2
+method = "kawase"
+iterations = 3
 degrade = 1
-offset = 1.85
+offset = 2.0
 saturation = 1.15
+alpha_threshold = 0.35

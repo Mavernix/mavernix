@@ -59,6 +59,17 @@ BASE_PLUGINS = [
 ]
 
 
+OVERLAY_BLUR_SURFACES = (
+    "desktop-menu",
+    "desktop-search",
+    "desktop-volume-display",
+    "desktop-notifications",
+    "desktop-banner",
+    "desktop-folder",
+    "desktop-program-switcher",
+)
+
+
 def blur_section(config, theme):
     """Opt-in background blur for named shell surfaces, never normal windows."""
     looks = {**theme.get("blur", {}), **config.get("blur", {})}
@@ -72,6 +83,8 @@ def blur_section(config, theme):
               "dock": looks.get("dock_shelf", False)}
     surfaces = [name for key, name in (("panel", "desktop-panel"), ("dock", dock_surface))
                 if looks.get(key, False) and wanted[key]]
+    if looks.get("overlays", False):
+        surfaces.extend(OVERLAY_BLUR_SURFACES)
     if not surfaces:
         return [], []
     matcher = " | ".join(f'app_id is "{name}"' for name in surfaces)

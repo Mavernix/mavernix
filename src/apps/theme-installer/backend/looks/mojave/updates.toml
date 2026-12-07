@@ -326,3 +326,174 @@ key = "kind_gap"
 was = 0
 now = 8
 
+# Fix #RRGGBBAA colours in System Preferences and Kvantum, translucent vibrancy
+# across overlays, clean toolbar button slices, and extract full Mojave icons.
+[[update]]
+revision = 8
+import_brings = [
+    "All Mojave menu bar status icons (Wi-Fi, Bluetooth, Volume, Battery, Spotlight, Notifications)",
+    "Mojave Volume HUD speaker artwork and power/logout dialog icons",
+    "Clean toolbar buttons and System Preferences pane icons (Theme, Extensions, Windows, Spotlight)",
+]
+
+[[update.corrections]]
+table = "controls.tool_button"
+key = "slice"
+was = [5, 8, 5, 8]
+now = [5, 5, 5, 5]
+
+[[update.corrections]]
+table = "controls"
+key = "window_color"
+was = "#ecececff"
+now = "#ececec"
+themes = ["mojave"]
+
+[[update.corrections]]
+table = "controls"
+key = "window_color"
+was = "#323232ff"
+now = "#323232"
+themes = ["mojave-dark"]
+
+[[update.corrections]]
+table = "controls"
+key = "base_color"
+was = "#ffffffff"
+now = "#ffffff"
+themes = ["mojave"]
+
+[[update.corrections]]
+table = "controls"
+key = "base_color"
+was = "#1e1e1eff"
+now = "#1e1e1e"
+themes = ["mojave-dark"]
+
+[[update.corrections]]
+table = "controls"
+key = "text_color"
+was = "#000000d8"
+now = "#242424"
+themes = ["mojave"]
+
+[[update.corrections]]
+table = "controls"
+key = "text_color"
+was = "#ffffffd8"
+now = "#e0e0e0"
+themes = ["mojave-dark"]
+
+[[update.corrections]]
+table = "controls"
+key = "highlight_color"
+was = "#3b99fcff"
+now = "#007aff"
+themes = ["mojave"]
+
+[[update.corrections]]
+table = "controls"
+key = "highlight_color"
+was = "#25adff7f"
+now = "#0a84ff"
+themes = ["mojave-dark"]
+
+[[update.corrections]]
+table = "settings.overview"
+key = "stripe"
+was = "#ecececff"
+now = "#ececec"
+themes = ["mojave"]
+
+[[update.corrections]]
+table = "settings.overview"
+key = "stripe"
+was = "#323232ff"
+now = "#323232"
+themes = ["mojave-dark"]
+
+[[update.corrections]]
+table = "settings.overview"
+key = "line_colors"
+was = ["#ccccccff", "#ccccccff"]
+now = ["#cccccc", "#cccccc"]
+themes = ["mojave"]
+
+[[update.corrections]]
+table = "settings.overview"
+key = "line_colors"
+was = ["#ffffff19", "#ffffff19"]
+now = ["#464646", "#464646"]
+themes = ["mojave-dark"]
+
+[[update.corrections]]
+table = "settings.overview"
+key = "light_line_colors"
+was = ["#ecececff", "#ffffff"]
+now = ["#ececec", "#ffffff"]
+themes = ["mojave"]
+
+[[update.corrections]]
+table = "settings.overview"
+key = "light_line_colors"
+was = ["#323232ff", "#1e1e20"]
+now = ["#323232", "#1e1e20"]
+themes = ["mojave-dark"]
+
+[[update.corrections]]
+table = "settings.overview"
+key = "label_color"
+was = "#000000d8"
+now = "#242424"
+themes = ["mojave"]
+
+[[update.corrections]]
+table = "settings.overview"
+key = "label_color"
+was = "#ffffffd8"
+now = "#e0e0e0"
+themes = ["mojave-dark"]
+
+[[update.corrections]]
+table = "menu"
+key = "background"
+was = "#f4f4f6eb"
+now = "#f4f4f6cc"
+themes = ["mojave"]
+
+[[update.corrections]]
+table = "menu"
+key = "background"
+was = "#28282aeb"
+now = "#28282acc"
+themes = ["mojave-dark"]
+
+[[update.corrections]]
+table = "search.box"
+key = "background"
+was = "#f4f4f6eb"
+now = "#f4f4f6cc"
+themes = ["mojave"]
+
+[[update.corrections]]
+table = "search.box"
+key = "background"
+was = "#28282aeb"
+now = "#28282acc"
+themes = ["mojave-dark"]
+
+[[update.corrections]]
+table = "dock.menu"
+key = "background"
+was = "#f4f4f6eb"
+now = "#f4f4f6cc"
+themes = ["mojave"]
+
+[[update.corrections]]
+table = "dock.menu"
+key = "background"
+was = "#28282aeb"
+now = "#28282acc"
+themes = ["mojave-dark"]
+
+
