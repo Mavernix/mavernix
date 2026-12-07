@@ -91,3 +91,24 @@ key = "background"
 was = { color = "#1e1e20a8", radius = 14, border = { color = "#ffffff29", width = 1 } }
 now = { color = "#1e1e20a8", radius = 5, border = { color = "#ffffff29", width = 1 } }
 themes = ["mojave-dark"]
+
+[[update]]
+revision = 4
+
+[[update.corrections]]
+table = "dock"
+key = "base"
+was = [0.08, 4]
+now = [0.0, 9]
+
+[[update.corrections]]
+table = "dock.shelf"
+key = "height_above_base"
+was = [1.0, 2]
+now = [1.0, -2]
+
+[[update.corrections]]
+table = "dock.separator"
+key = "top_gap"
+was = 8
+now = 6
