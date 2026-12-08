@@ -5,7 +5,7 @@
 <h1 align="center">Mavernix</h1>
 
 <p align="center">
-  <b>Turns your desktop more… lickable. now more polished, with added themes!</b><br>
+  <b>Turns your desktop more… lickable. now more polished and with added themes!</b><br>
   <a href="docs/building.md">Install</a> · <a href="docs/usage.md">Use</a> · <a href="docs/themes/README.md">Themes</a> · <a href="CONTRIBUTING.md">Contribute</a>
 </p>
 
@@ -32,7 +32,7 @@ Mavernix doesn't ship any of Apple's files. Every look is built from your own co
 
 ## Install
 
-This branch does NOT have prebuilt versions, however installations of the original versrion can be done via the AUR:
+This branch has a prebuilt binary in the releases section, it can be installed via pacman -U.
 Mavernix is built and tested on Arch Linux. It is in the AUR as [`mavernix`](https://aur.archlinux.org/packages/mavernix):
 
 ```sh
