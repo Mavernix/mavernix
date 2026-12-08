@@ -32,7 +32,7 @@ Mavernix doesn't ship any of Apple's files. Every look is built from your own co
 
 ## Install
 
-This brand does NOT have prebuilt versions, however installations of the original fork can be done on the AUR:
+This branch does NOT have prebuilt versions, however installations of the original fork can be done on the AUR:
 Mavernix is built and tested on Arch Linux. It is in the AUR as [`mavernix`](https://aur.archlinux.org/packages/mavernix):
 
 ```sh
