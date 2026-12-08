@@ -1959,7 +1959,7 @@ duration_ms = 420
 curve = "ease-out"
 
 [animation.banner]
-arrive = {{ kind = "drop", duration_ms = 350, curve = "ease-out" }}
+arrive = {{ kind = "slide", duration_ms = 350, curve = "ease-out" }}
 leave = {{ kind = "slide", fade = true, duration_ms = 480, curve = "ease-in" }}
 
 [desktop]
