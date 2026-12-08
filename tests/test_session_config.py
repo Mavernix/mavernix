@@ -1377,6 +1377,7 @@ class TestMojaveTheme(SessionTestCase):
             self.assertEqual(ov["selection"]["border"]["color"], "#2e8bf7eb")
             self.assertEqual(ov["selection_reach"], 4)
             self.assertEqual(ov["hover_label"]["background"]["radius"], 5)
+            self.assertEqual(cfg["notifications"]["banner"]["heights"], [52, 58, 70])
 
         # Look desktop configs validate via mojave.toml + mojave-dark.toml
         look_mojave = tomllib.loads((LOOKS_DIR / "mojave" / "mojave.toml").read_text())

@@ -619,4 +619,32 @@ key = "selection_reach"
 was = 7
 now = 4
 
+# Remove excessive bottom padding on Mojave notification banners.
+[[update]]
+revision = 16
+
+[[update.corrections]]
+table = "notifications.banner"
+key = "heights"
+was = [64, 80, 96]
+now = [52, 58, 70]
+
+[[update.corrections]]
+table = "notifications.banner"
+key = "icon_inset"
+was = [12, 12]
+now = [12, 10]
+
+[[update.corrections]]
+table = "notifications.banner"
+key = "title_baseline_row"
+was = 24
+now = 23
+
+[[update.corrections]]
+table = "notifications.banner"
+key = "text_baseline_row"
+was = 40
+now = 39
+
 

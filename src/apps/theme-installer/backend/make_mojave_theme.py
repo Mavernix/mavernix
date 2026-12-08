@@ -1490,14 +1490,14 @@ backgrounds = [
     {{ color = "{palette["notif_banner_bg"]}", radius = 10, border = {{ color = "{palette["notif_banner_border"]}", width = 1 }} }},
     {{ color = "{palette["notif_banner_bg"]}", radius = 10, border = {{ color = "{palette["notif_banner_border"]}", width = 1 }} }}
 ]
-heights = [64, 80, 96]
+heights = [52, 58, 70]
 background_margins = [0, 0, 0, 0]
 icon_size = 34
-icon_inset = [12, 12]
+icon_inset = [12, 10]
 text_left = 56
 text_right = 14
-title_baseline_row = 24
-text_baseline_row = 40
+title_baseline_row = 23
+text_baseline_row = 39
 text_line_height = 15
 title_color = "{palette["notif_banner_text"]}"
 text_color = "{palette["notif_banner_sub"]}"
