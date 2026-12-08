@@ -1151,7 +1151,7 @@ highlight          = ["{palette["titlebar_highlight"]}"]
 highlight_inactive = ["{palette["titlebar_highlight_inactive"]}"]
 background_joined = {{ gradient = ["{palette["titlebar_top"]}", "{palette["titlebar_bottom"]}"], positions = [0, 1] }}
 separator_joined = ["#00000000"]
-background_joined_inactive = {{ gradient = ["{palette["titlebar_inactive_top"]}", "{palette["titlebar_inactive_bottom"]}"], positions = [0, 1] }}
+background_joined_inactive = {{ gradient = ["{palette["toolbar_top"]}", "{palette["toolbar_top"]}"], positions = [0, 1] }}
 separator_joined_inactive = ["#00000000"]
 title_color          = "{palette["title_color"]}"
 title_color_inactive = "{palette["title_color_inactive"]}"
