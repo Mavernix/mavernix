@@ -12,6 +12,22 @@
 
 const formats = ["text/uri-list", "application/x-kde4-urilist", "text/plain"]
 
+// Fast, non-blocking check whether a drag advertises any file-carrying format.
+// Never call getDataAsString() from onEntered/onPositionChanged on Wayland,
+// because it triggers synchronous wl_data_offer_receive() pipe reads while the
+// source application is mid-drag and can freeze it.
+function canDrop(drag) {
+    if (!drag || !drag.formats) {
+        return false
+    }
+    for (const format of formats) {
+        if (drag.formats.includes(format)) {
+            return true
+        }
+    }
+    return false
+}
+
 // The dropped files as paths, from the first format that names any; [] when
 // none does.
 function paths(drop) {

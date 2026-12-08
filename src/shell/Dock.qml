@@ -607,20 +607,25 @@ PanelWindow {
         anchors.fill: parent
         // No `keys`: with them a drag from another program is never let in.
 
-        // While one file is held over the dock, the tiles part where it would
-        // land, as for a tile dragged along the dock. Several files go to the
-        // end of the last group, as before.
-        function follow(drag) {
+        // While files are held over the dock, part the tiles if dropped onto the
+        // dock body (outside the trash). Never call DroppedFiles.paths() here:
+        // reading drag data on every move over Wayland can freeze the source app.
+        function follow(drag, onEnter) {
+            if (!DroppedFiles.canDrop(drag)) {
+                if (onEnter) {
+                    drag.accepted = false
+                }
+                return
+            }
             dock.dropOverTrash = dock.overTrash(drag.x)
-            const paths = DroppedFiles.paths(drag)
-            if (dock.dropOverTrash || paths.length !== 1) {
+            if (dock.dropOverTrash) {
                 if (dock.dragged?.dropped ?? false) {
                     dock.giveUpDrag()
                 }
                 return
             }
             if (dock.dragged === null) {
-                dock.dragged = { listedAs: dock.droppedEntry(paths[0]), iconSource: "", fromOutside: true,
+                dock.dragged = { listedAs: null, iconSource: "", fromOutside: true,
                                  dropped: true }
             }
             if (dock.dragged.dropped ?? false) {
@@ -628,8 +633,8 @@ PanelWindow {
             }
         }
 
-        onEntered: drag => follow(drag)
-        onPositionChanged: drag => follow(drag)
+        onEntered: drag => follow(drag, true)
+        onPositionChanged: drag => follow(drag, false)
         onExited: {
             dock.dropOverTrash = false
             if (dock.dragged?.dropped ?? false) {
@@ -640,13 +645,18 @@ PanelWindow {
             dock.dropOverTrash = false
             const paths = DroppedFiles.paths(drop)
             if (paths.length === 0) {
+                if (dock.dragged?.dropped ?? false) {
+                    dock.giveUpDrag()
+                }
+                drop.accepted = false
                 return
             }
             // Onto the trash, files go there; anywhere else they are kept.
             if (dock.overTrash(drop.x)) {
                 dock.trashDropped(paths)
                 drop.accept(Qt.MoveAction)
-            } else if ((dock.dragged?.dropped ?? false) && !dock.draggedOut) {
+            } else if ((dock.dragged?.dropped ?? false) && !dock.draggedOut && paths.length === 1) {
+                dock.dragged.listedAs = dock.droppedEntry(paths[0])
                 dock.endDrag()
                 drop.accept(Qt.LinkAction)
             } else {
