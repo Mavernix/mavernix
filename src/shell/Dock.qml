@@ -419,7 +419,10 @@ PanelWindow {
         minimizeOrder.splice(0, minimizeOrder.length, ...minimizedWindows)
     }
     onMinimizedWindowsChanged: keepMinimizeOrder()
-    Component.onCompleted: keepMinimizeOrder()
+    Component.onCompleted: {
+        keepMinimizeOrder()
+        StartProgram.onStarted(launchListener)
+    }
 
     // --- Minimised windows' pictures ---------------------------------------------
     // With dock.minimized.shows = "picture", a minimised window's tile shows a
@@ -1525,7 +1528,6 @@ PanelWindow {
         onTriggered: dock.pruneLaunching()
     }
     readonly property var launchListener: function (entry) { dock.markLaunching(entry) }
-    Component.onCompleted: StartProgram.onStarted(launchListener)
     Component.onDestruction: StartProgram.offStarted(launchListener)
 
     // Programs whose windows ask for the user's attention bounce (DockTile),

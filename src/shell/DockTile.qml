@@ -83,6 +83,9 @@ Item {
         if (appearDuration > 0) {
             appearAnimation.start()
         }
+        if (isLaunching && !running) {
+            bounceAnimation.start()
+        }
     }
 
     // Read by the dock's layers that draw this icon's shadow and reflection.
@@ -128,11 +131,6 @@ Item {
     property bool externallyLaunching: false
     readonly property bool isLaunching: launching || externallyLaunching
     onIsLaunchingChanged: {
-        if (isLaunching && !running) {
-            bounceAnimation.start()
-        }
-    }
-    Component.onCompleted: {
         if (isLaunching && !running) {
             bounceAnimation.start()
         }
