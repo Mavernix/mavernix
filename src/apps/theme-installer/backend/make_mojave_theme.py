@@ -580,12 +580,12 @@ def extract_traffic_lights(catalogs, palette, images_dir):
 
 def extract_panel_assets(root, catalogs, palette, images_dir):
     """Writes Mojave translucent panel background, title highlight, and Apple menu logo."""
-    bg1 = Image.new("RGBA", (1, 22), parse_hex_rgba(palette["panel_fill"]))
-    bg2 = Image.new("RGBA", (1, 44), parse_hex_rgba(palette["panel_fill"]))
+    bg1 = Image.new("RGBA", (1, 24), parse_hex_rgba(palette["panel_fill"]))
+    bg2 = Image.new("RGBA", (1, 48), parse_hex_rgba(palette["panel_fill"]))
     save_pair(bg1, bg2, images_dir / "panel-background")
 
-    hi1 = Image.new("RGBA", (1, 22), parse_hex_rgba(palette["accent"]))
-    hi2 = Image.new("RGBA", (1, 44), parse_hex_rgba(palette["accent"]))
+    hi1 = Image.new("RGBA", (1, 24), parse_hex_rgba(palette["accent"]))
+    hi2 = Image.new("RGBA", (1, 48), parse_hex_rgba(palette["accent"]))
     save_pair(hi1, hi2, images_dir / "panel-title-highlight")
 
     # Search Apple menu logo across Assets.car and appearance .car catalogs
@@ -723,8 +723,8 @@ def extract_status_and_dialog_icons(root, catalogs, palette, images_dir):
             status_icons[icon_name] = f"images/panel/{icon_name}.png"
 
     search_pdf = root / "System/Library/PrivateFrameworks/ConsoleKit.framework/Versions/A/Resources/search-glyph.pdf"
-    s1 = render_pdf(search_pdf, 1, target_height=16)
-    s2 = render_pdf(search_pdf, 2, target_height=32)
+    s1 = render_pdf(search_pdf, 1, target_height=13)
+    s2 = render_pdf(search_pdf, 2, target_height=26)
     if s1 is not None and s2 is not None:
         save_pair(tint_mask(s1, palette["panel_text"]), tint_mask(s2, palette["panel_text"]), panel_dir / "edit-find")
         status_icons["edit-find"] = "images/panel/edit-find.png"
@@ -1193,7 +1193,7 @@ blur_radius_inactive = 14
 offset_inactive = [0, 6]
 
 [panel]
-height = 22
+height = 24
 background = {{ image = "images/panel-background.png" }}
 separator = ["{palette["panel_separator"]}"]
 highlight = ["{palette["panel_highlight"]}"]
@@ -1614,8 +1614,8 @@ compact_icon_size = 52
 compact_up_to_height = 800
 tile_margin = 1
 headroom = 6
-base = [0.0, 6]
-end_padding = [0.0, 8]
+base = [0.0, 5]
+end_padding = [0.0, 3]
 row_shift = 0
 end_trim = 0
 fit_spare_tiles = 2
@@ -1632,18 +1632,18 @@ tile_appear_scale = 0.1
 [dock.shelf]
 shape = "box"
 flat_bottom = true
-height_above_base = [1.0, 4]
+height_above_base = [1.0, 1]
 background = {{ color = "{palette["dock_bg"]}", radius = 5, border = {{ color = "{palette["dock_border"]}", width = 1 }} }}
 
 [dock.indicator]
 fill = {{ color = "{palette["dock_indicator"]}", radius = 2 }}
 width = 4
 height = 4
-center_height = 4
+center_height = 3
 
 [dock.separator]
 width = 0.5
-bottom = 6
+bottom = 5
 top_gap = 4
 color = "{palette["dock_separator"]}"
 line_width = 1

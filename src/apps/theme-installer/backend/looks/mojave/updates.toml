@@ -647,4 +647,44 @@ key = "text_baseline_row"
 was = 40
 now = 39
 
+# Match Mojave 24 px menu bar height, smaller Spotlight glyph, and tighter Dock padding.
+[[update]]
+revision = 17
+
+[[update.corrections]]
+table = "panel"
+key = "height"
+was = 22
+now = 24
+
+[[update.corrections]]
+table = "dock"
+key = "base"
+was = [0.0, 6]
+now = [0.0, 5]
+
+[[update.corrections]]
+table = "dock"
+key = "end_padding"
+was = [0.0, 8]
+now = [0.0, 3]
+
+[[update.corrections]]
+table = "dock.shelf"
+key = "height_above_base"
+was = [1.0, 4]
+now = [1.0, 1]
+
+[[update.corrections]]
+table = "dock.indicator"
+key = "center_height"
+was = 4
+now = 3
+
+[[update.corrections]]
+table = "dock.separator"
+key = "bottom"
+was = 6
+now = 5
+
 

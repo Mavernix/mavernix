@@ -1378,6 +1378,11 @@ class TestMojaveTheme(SessionTestCase):
             self.assertEqual(ov["selection_reach"], 4)
             self.assertEqual(ov["hover_label"]["background"]["radius"], 5)
             self.assertEqual(cfg["notifications"]["banner"]["heights"], [52, 58, 70])
+            self.assertEqual(cfg["panel"]["height"], 24)
+            self.assertEqual(cfg["dock"]["end_padding"], [0.0, 3])
+            self.assertEqual(cfg["dock"]["base"], [0.0, 5])
+            self.assertEqual(cfg["dock"]["shelf"]["height_above_base"], [1.0, 1])
+            self.assertEqual(cfg["dock"]["indicator"]["center_height"], 3)
 
         # Look desktop configs validate via mojave.toml + mojave-dark.toml
         look_mojave = tomllib.loads((LOOKS_DIR / "mojave" / "mojave.toml").read_text())
