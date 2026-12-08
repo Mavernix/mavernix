@@ -270,6 +270,8 @@ label_color = "#ffffff"
 label_shadow_color = "#000000b0"      # optional
 selection = { color = "#00000000", radius = 4, border = { width = 3, color = "#3a6ea5" } }   # any fill: the mark of the window under the pointer
 selection_reach = 4                   # how far the mark reaches beyond the window
+close_button = true                   # optional: show a close button on the hovered window (default true)
+hover_label = { background = { color = "#dcdce0d6", radius = 5, border = { color = "#00000026", width = 1 } }, text_color = "#1d1d1f", padding = 10, height = 24 }   # optional: window title box on hover when group icons are off
 
 [window_overview.strip]               # optional: small pictures of the desktops along the top
 top = 22

@@ -1551,8 +1551,10 @@ group_icon_shadow = {{ color = "#00000060", blur = 10 }}
 group_name_gap = 0
 label_color = "#ffffff"
 label_shadow_color = "#000000b0"
-selection = {{ color = "#00000000", radius = 10, border = {{ color = "#ffffffb0", width = 4 }} }}
-selection_reach = 7
+selection = {{ color = "#00000000", radius = 6, border = {{ color = "#2e8bf7eb", width = 4 }} }}
+selection_reach = 4
+close_button = false
+hover_label = {{ background = {{ color = "#dcdce0d6", radius = 5, border = {{ color = "#00000026", width = 1 }} }}, text_color = "#1d1d1f", padding = 10, height = 24 }}
 
 [window_overview.strip]
 top = 22

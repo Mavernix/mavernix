@@ -598,4 +598,25 @@ stage_veil = "#0000004d"
 background = { color = "#1c1c1e66" }
 separator = "#ffffff1f"
 
+# Yosemite-Catalina Mission Control hover look: blue border, square-ish translucent
+# title label on hover, and no close button over hovered windows.
+[[update]]
+revision = 15
+
+[update.settings."window_overview"]
+close_button = false
+hover_label = { background = { color = "#dcdce0d6", radius = 5, border = { color = "#00000026", width = 1 } }, text_color = "#1d1d1f", padding = 10, height = 24 }
+
+[[update.corrections]]
+table = "window_overview"
+key = "selection"
+was = { color = "#00000000", radius = 10, border = { color = "#ffffffb0", width = 4 } }
+now = { color = "#00000000", radius = 6, border = { color = "#2e8bf7eb", width = 4 } }
+
+[[update.corrections]]
+table = "window_overview"
+key = "selection_reach"
+was = 7
+now = 4
+
 

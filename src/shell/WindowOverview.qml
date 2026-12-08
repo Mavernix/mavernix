@@ -705,7 +705,8 @@ PanelWindow {
             // Under the pointer, a button on the corner closes the window
             // without going to it first.
             CloseCircle {
-                visible: overview.hoveredId === windowItem.modelData.id && overview.open && !windowItem.dragged
+                visible: (overview.looks.close_button ?? true)
+                    && overview.hoveredId === windowItem.modelData.id && overview.open && !windowItem.dragged
                 // Inside the picture, so that the pointer on it is still on the window.
                 x: 6
                 y: 6
@@ -714,19 +715,25 @@ PanelWindow {
                     overview.hoveredId = -1
                 }
             }
-            Rectangle {
+            Item {
+                readonly property var labelLooks: overview.looks.hover_label ?? ({})
+                readonly property real sidePadding: labelLooks.padding ?? 10
                 visible: !overview.showGroupIcons && windowItem.hovered && overview.open
                     && !windowItem.dragged && overview.shown > 0.9 && windowItem.windowTitle !== ""
                 enabled: false
                 anchors.centerIn: parent
-                readonly property real sidePadding: 12
                 width: Math.min(Math.max(40, parent.width - 20), hoverTitle.implicitWidth + 2 * sidePadding)
-                height: hoverTitle.implicitHeight + 10
-                radius: height / 2
-                color: "#000000a6"
-                border.width: 1
-                border.color: "#ffffff2e"
+                height: labelLooks.height ?? (hoverTitle.implicitHeight + 8)
 
+                Fill {
+                    anchors.fill: parent
+                    fill: parent.labelLooks.background ?? ({
+                        color: "#dcdce0d6",
+                        radius: 5,
+                        border: { color: "#00000026", width: 1 }
+                    })
+                    themeDirectory: overview.themeDirectory
+                }
                 Text {
                     id: hoverTitle
                     readonly property var face: overview.theme.fonts.window_overview_label ?? overview.theme.fonts.interface
@@ -734,10 +741,10 @@ PanelWindow {
                     width: Math.min(implicitWidth, parent.width - 2 * parent.sidePadding)
                     elide: Text.ElideMiddle
                     text: windowItem.windowTitle
-                    color: ThemeValues.color(overview.looks.label_color ?? "#ffffff")
+                    color: ThemeValues.color(parent.labelLooks.text_color ?? "#1d1d1f")
                     font.family: face.family
                     font.pixelSize: face.size
-                    font.bold: face.bold ?? true
+                    font.bold: face.bold ?? false
                 }
             }
         }
