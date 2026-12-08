@@ -726,3 +726,13 @@ key = "highlight"
 was = ["#ffffff22"]
 now = ["#ffffff14"]
 themes = ["mojave-dark"]
+
+# Flush maximized windows against the top of the Mojave Dock shelf.
+[[update]]
+revision = 19
+
+[[update.corrections]]
+table = "dock"
+key = "headroom"
+was = 6
+now = 1

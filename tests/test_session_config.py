@@ -1383,6 +1383,7 @@ class TestMojaveTheme(SessionTestCase):
             self.assertNotEqual(cfg["window"]["frame"]["rim"][0][1:7], "ffffff")
             self.assertEqual(cfg["dock"]["end_padding"], [0.0, 3])
             self.assertEqual(cfg["dock"]["base"], [0.0, 5])
+            self.assertEqual(cfg["dock"]["headroom"], 1)
             self.assertEqual(cfg["dock"]["shelf"]["height_above_base"], [1.0, 1])
             self.assertEqual(cfg["dock"]["indicator"]["center_height"], 3)
 
