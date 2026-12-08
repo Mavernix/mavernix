@@ -151,6 +151,7 @@ times = 3
 ```toml
 [lock]
 text_color = "#202020"
+text_shadow_color = "#00000080"        # optional: drop shadow behind the user name
 backdrop_veil = { color = "#00000090" }   # any fill, laid over the background
 name_baseline = 124            # how far below the box's top the name's baseline sits
 

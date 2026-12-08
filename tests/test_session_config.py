@@ -1386,6 +1386,8 @@ class TestMojaveTheme(SessionTestCase):
             self.assertEqual(cfg["dock"]["headroom"], 1)
             self.assertEqual(cfg["volume_display"]["segments"]["width"], 9)
             self.assertIn("track_color", cfg["volume_display"]["segments"])
+            self.assertEqual(cfg["lock"]["backdrop_veil"], {"color": "#00000000"})
+            self.assertEqual(cfg["lock"]["box"]["fill"], {"color": "#00000000"})
             self.assertEqual(cfg["dock"]["shelf"]["height_above_base"], [1.0, 1])
             self.assertEqual(cfg["dock"]["indicator"]["center_height"], 3)
 

@@ -812,3 +812,206 @@ table = "volume_display.segments"
 key = "empty_color"
 was = "#ffffff1c"
 now = "#00000000"
+
+# Yosemite-Mojave lock screen: clear desktop wallpaper, floating avatar/name/glass field, no grey square.
+[[update]]
+revision = 23
+
+[update.settings.lock]
+text_shadow_color = "#00000080"
+
+[[update.corrections]]
+table = "fonts"
+key = "lock_name"
+was = { family = "System Font", size = 13, bold = true }
+now = { family = "System Font", size = 20 }
+
+[[update.corrections]]
+table = "lock"
+key = "backdrop_veil"
+was = { gradient = ["#00000099", "#000000c2"] }
+now = { color = "#00000000" }
+
+[[update.corrections]]
+table = "lock"
+key = "name_baseline"
+was = 145
+now = 146
+
+[[update.corrections]]
+table = "lock.box"
+key = "width"
+was = 240
+now = 280
+
+[[update.corrections]]
+table = "lock.box"
+key = "height"
+was = 240
+now = 220
+
+[[update.corrections]]
+table = "lock.box"
+key = "center_y"
+was = 0.40
+now = 0.46
+
+[[update.corrections]]
+table = "lock.picture"
+key = "size"
+was = 84
+now = 96
+
+[[update.corrections]]
+table = "lock.picture"
+key = "top"
+was = 38
+now = 20
+
+[[update.corrections]]
+table = "lock.field"
+key = "top"
+was = 184
+now = 166
+
+[[update.corrections]]
+table = "lock.field"
+key = "width"
+was = 164
+now = 190
+
+[[update.corrections]]
+table = "lock.field"
+key = "height"
+was = 22
+now = 24
+
+[[update.corrections]]
+table = "lock.field"
+key = "text_inset"
+was = 6
+now = 10
+
+[[update.corrections]]
+table = "lock.field"
+key = "focus_rings"
+was = ["#007aff"]
+now = []
+
+[[update.corrections]]
+table = "lock.field"
+key = "focus_rings"
+was = ["#0a84ff"]
+now = []
+
+[[update.corrections]]
+table = "lock.field"
+key = "fill"
+was = { color = "#ffffff", radius = 4, border = { width = 1, color = "#c6c6c8" } }
+now = { color = "#ffffff38", radius = 5, border = { width = 1, color = "#ffffff4d" } }
+
+[[update.corrections]]
+table = "lock.field"
+key = "fill"
+was = { color = "#1e1e1e", radius = 4, border = { width = 1, color = "#48484a" } }
+now = { color = "#ffffff38", radius = 5, border = { width = 1, color = "#ffffff4d" } }
+
+[[update.corrections]]
+table = "lock.field"
+key = "placeholder_color"
+was = "#6e6e73"
+now = "#ffffffa6"
+
+[[update.corrections]]
+table = "lock.field"
+key = "placeholder_color"
+was = "#98989d"
+now = "#ffffffa6"
+
+[[update.corrections]]
+table = "lock.clock"
+key = "color"
+was = "#ffffff99"
+now = "#ffffffd8"
+
+[[update]]
+revision = 24
+themes = ["mojave"]
+
+[[update.corrections]]
+table = "lock"
+key = "text_color"
+was = "#1d1d1f"
+now = "#ffffff"
+
+[[update.corrections]]
+table = "lock.box"
+key = "fill"
+was = { color = "#f2f3f5", radius = 8 }
+now = { color = "#00000000" }
+
+[[update.corrections]]
+table = "lock.box"
+key = "fill"
+was = { gradient = ["#f2f3f5", "#e5e6e8"], radius = 8 }
+now = { color = "#00000000" }
+
+[[update]]
+revision = 25
+themes = ["mojave-dark"]
+
+[[update.corrections]]
+table = "lock"
+key = "text_color"
+was = "#ffffffeb"
+now = "#ffffff"
+
+[[update.corrections]]
+table = "lock.box"
+key = "fill"
+was = { gradient = ["#2c2c2e", "#232325"], radius = 8 }
+now = { color = "#00000000" }
+
+[[update]]
+revision = 26
+themes = ["mojave"]
+
+[[update.corrections]]
+table = "lock"
+key = "text_color"
+was = "#000000d8"
+now = "#ffffff"
+
+[[update.corrections]]
+table = "lock.field"
+key = "fill"
+was = { color = "#ffffff", radius = 4, border = { width = 1, color = "#ccccccff" } }
+now = { color = "#ffffff38", radius = 5, border = { width = 1, color = "#ffffff4d" } }
+
+[[update.corrections]]
+table = "lock.field"
+key = "placeholder_color"
+was = "#0000007f"
+now = "#ffffffa6"
+
+[[update]]
+revision = 27
+themes = ["mojave-dark"]
+
+[[update.corrections]]
+table = "lock"
+key = "text_color"
+was = "#ffffffd8"
+now = "#ffffff"
+
+[[update.corrections]]
+table = "lock.field"
+key = "fill"
+was = { color = "#1e1e1e", radius = 4, border = { width = 1, color = "#ffffff19" } }
+now = { color = "#ffffff38", radius = 5, border = { width = 1, color = "#ffffff4d" } }
+
+[[update.corrections]]
+table = "lock.field"
+key = "placeholder_color"
+was = "#ffffff8c"
+now = "#ffffffa6"

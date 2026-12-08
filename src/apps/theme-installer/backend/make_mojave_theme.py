@@ -1112,7 +1112,7 @@ dock_label   = {{ family = "{font_family}", size = 13, bold = true }}
 notification_list = {{ family = "{font_family}", size = 13 }}
 notification_list_heading = {{ family = "{font_family}", size = 14, bold = true }}
 notification_list_time = {{ family = "{font_family}", size = 11, bold = true }}
-lock_name    = {{ family = "{font_family}", size = 13, bold = true }}
+lock_name    = {{ family = "{font_family}", size = 20 }}
 dock_folder  = {{ family = "{font_family}", size = 12, bold = true }}
 window_overview_label = {{ family = "{font_family}", size = 13, bold = true }}
 menu         = {{ family = "{font_family}", size = 14 }}
@@ -1763,35 +1763,35 @@ stay_ms = 1100
 fade_out_ms = 600
 
 [lock]
-text_color = "{palette["text"]}"
-backdrop_veil = {{ gradient = ["#00000099", "#000000c2"] }}
-name_baseline = 145
+text_color = "#ffffff"
+text_shadow_color = "#00000080"
+backdrop_veil = {{ color = "#00000000" }}
+name_baseline = 146
 
 [lock.box]
-width = 240
-height = 240
-center_y = 0.40
-fill = {{ gradient = ["{palette["lock_box_start"]}", "{palette["lock_box_end"]}"], radius = 8 }}
-shadow = {{ color = "#00000080", offset = [0, 8], blur = 16 }}
+width = 280
+height = 220
+center_y = 0.46
+fill = {{ color = "#00000000" }}
 
 [lock.picture]
-size = 84
-top = 38
+size = 96
+top = 20
 round = true
 
 [lock.field]
-top = 184
-width = 164
-height = 22
-fill = {{ color = "{palette["base_bg"]}", radius = 4, border = {{ width = 1, color = "{palette["border"]}" }} }}
-focus_rings = ["{accent}"]
-text_inset = 6
-placeholder_color = "{palette["secondary_text"]}"
+top = 166
+width = 190
+height = 24
+fill = {{ color = "#ffffff38", radius = 5, border = {{ width = 1, color = "#ffffff4d" }} }}
+focus_rings = []
+text_inset = 10
+placeholder_color = "#ffffffa6"
 
 [lock.clock]
 right = 24
 baseline = 18
-color = "#ffffff99"
+color = "#ffffffd8"
 
 [animation.lock_wrong]
 kind = "shake"
