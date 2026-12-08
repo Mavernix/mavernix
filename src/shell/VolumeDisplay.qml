@@ -26,11 +26,25 @@ PanelWindow {
     readonly property string themeDirectory: settings.theme_directory
 
     property real shown: 0
+    property string mode: "volume"
+    property real brightnessLevel: 0
 
     function show() {
         if (looks === null) {
             return
         }
+        mode = "volume"
+        leaving.stop()
+        shown = 1
+        staying.restart()
+    }
+
+    function showBrightness(level) {
+        if (looks === null) {
+            return
+        }
+        mode = "brightness"
+        brightnessLevel = Math.max(0, Math.min(1, level))
         leaving.stop()
         shown = 1
         staying.restart()
@@ -73,11 +87,11 @@ PanelWindow {
             themeDirectory: display.themeDirectory
         }
 
-        // The loudspeaker: the theme's full-size picture, or a tinted icon.
+        // The loudspeaker or brightness sun: the theme's full-size picture (volume only), or a tinted icon.
         readonly property bool muted: display.outputVolume.muted || display.outputVolume.loudness <= 0
         readonly property var pictures: display.looks?.pictures ?? null
         Image {
-            visible: parent.pictures !== null
+            visible: parent.pictures !== null && display.mode === "volume"
             anchors.fill: parent
             source: parent.pictures !== null
                 ? "file://" + display.themeDirectory + "/" + (parent.muted ? parent.pictures.muted : parent.pictures.volume)
@@ -85,27 +99,31 @@ PanelWindow {
         }
         Image {
             id: icon
-            visible: parent.pictures === null
+            visible: display.mode === "brightness" || parent.pictures === null
             readonly property real size: display.looks?.icon_size ?? 64
             anchors.horizontalCenter: parent.horizontalCenter
             y: display.looks?.icon_top ?? 30
             width: size
             height: size
             sourceSize: Qt.size(size, size)
-            source: parent.pictures === null
-                ? themeIcons.find(parent.muted ? "audio-volume-muted-symbolic" : "audio-volume-high-symbolic")
-                : ""
+            source: display.mode === "brightness"
+                ? themeIcons.find("display-brightness-symbolic")
+                : (parent.pictures === null
+                    ? themeIcons.find(parent.muted ? "audio-volume-muted-symbolic" : "audio-volume-high-symbolic")
+                    : "")
             // Tinted like the panel's icons (see PanelTitle.qml).
             layer.enabled: true
             layer.effect: MultiEffect {
                 brightness: 1.0
                 colorization: 1.0
-                colorizationColor: ThemeValues.color(display.looks?.icon_color ?? "#ffffff")
+                colorizationColor: ThemeValues.color(display.looks?.icon_color ?? display.segmentLooks.color ?? "#ffffff")
             }
         }
 
         readonly property int segmentCount: display.segmentLooks.count ?? 16
-        readonly property int filled: muted ? 0 : Math.round(display.outputVolume.loudness * segmentCount)
+        readonly property int filled: display.mode === "brightness"
+            ? Math.round(display.brightnessLevel * segmentCount)
+            : (muted ? 0 : Math.round(display.outputVolume.loudness * segmentCount))
         Rectangle {
             readonly property real pad: display.segmentLooks.track_padding ?? 1
             readonly property real segLeft: display.segmentLooks.left ?? 20

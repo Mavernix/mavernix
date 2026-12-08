@@ -264,6 +264,11 @@ lock = "<super> KEY_L"
 volume_up = "KEY_VOLUMEUP"
 volume_down = "KEY_VOLUMEDOWN"
 volume_mute = "KEY_MUTE"
+brightness_up = "KEY_BRIGHTNESSUP"
+brightness_down = "KEY_BRIGHTNESSDOWN"
+media_play_pause = "KEY_PLAYPAUSE"
+media_next = "KEY_NEXTSONG"
+media_previous = "KEY_PREVIOUSSONG"
 
 # Arrow-key snapping, stepping from where the window is: left/right to a
 # half, then up/down to a quarter; up maximizes, down restores or minimizes.
@@ -931,12 +936,6 @@ note_session_ends = true
 # the shell does not. end_session ends it without asking.
 terminal = { key = "<super> KEY_ENTER", run = ["foot"] }
 end_session = { key = "<ctrl> <alt> KEY_BACKSPACE", run = ["sh", "-c", "kill \"$DESKTOP_SESSION_PID\""] }
-# Brightness (needs `brightnessctl`) and media keys (needs `playerctl`).
-brightness_up = { key = "KEY_BRIGHTNESSUP", run = ["brightnessctl", "set", "+5%"], repeat = true }
-brightness_down = { key = "KEY_BRIGHTNESSDOWN", run = ["brightnessctl", "set", "5%-"], repeat = true }
-play_pause = { key = "KEY_PLAYPAUSE", run = ["playerctl", "play-pause"] }
-next_track = { key = "KEY_NEXTSONG", run = ["playerctl", "next"] }
-previous_track = { key = "KEY_PREVIOUSSONG", run = ["playerctl", "previous"] }
 # Screenshots to the desktop and the clipboard (needs `grim`, `slurp` for a
 # part and `wl-clipboard` for the clipboard).
 screenshot = { key = "KEY_SYSRQ", run = ["sh", "-c", "f=\"$HOME/Desktop/Screenshot $(date +'%Y-%m-%d at %H.%M.%S').png\"; grim \"$f\" && { wl-copy --type image/png < \"$f\"; mavernix-sound screen-capture; }"] }

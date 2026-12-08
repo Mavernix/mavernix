@@ -5,6 +5,7 @@
 import QtQuick
 import Quickshell
 import Quickshell.Io
+import Quickshell.Services.Mpris
 import Quickshell.Wayland
 import Shell.Native
 
@@ -163,6 +164,11 @@ ShellRoot {
         onChangedHere: volumeDisplay.show()
     }
 
+    Backlight {
+        id: backlight
+        onChanged: level => volumeDisplay.showBrightness(level)
+    }
+
     VolumeDisplay {
         id: volumeDisplay
         screen: shell.mainScreen
@@ -246,6 +252,12 @@ ShellRoot {
             outputVolume.changeBy(-volumeStep)
         } else if (action === "volume_mute") {
             outputVolume.toggleMute()
+        } else if (action === "brightness_up") {
+            backlight.changeBy(1 / 16)
+        } else if (action === "brightness_down") {
+            backlight.changeBy(-1 / 16)
+        } else if (action === "media_play_pause" || action === "media_next" || action === "media_previous") {
+            controlMedia(action)
         } else if (action === "lock") {
             lockScreen.lock()
         } else if (action === "notification_list") {
@@ -266,8 +278,27 @@ ShellRoot {
             forceQuitDialog.showDialog()
         } else {
             console.warn("shell: the config asks for an action the shell does not have:", action,
-                         "- known: app_grid, volume_up, volume_down, volume_mute, lock, notification_list,",
-                         "search, window_overview, switch_program, switch_program_back, empty_trash, quit_app, force_quit")
+                         "- known: app_grid, volume_up, volume_down, volume_mute, brightness_up, brightness_down,",
+                         "media_play_pause, media_next, media_previous, lock, notification_list, search,",
+                         "window_overview, switch_program, switch_program_back, empty_trash, quit_app, force_quit")
+        }
+    }
+
+    function controlMedia(action) {
+        const players = Mpris.players.values
+        const player = players.find(p => p.isPlaying)
+            ?? players.find(p => p.canControl)
+            ?? players[0]
+            ?? null
+        if (player === null) {
+            return
+        }
+        if (action === "media_play_pause" && player.canTogglePlaying) {
+            player.togglePlaying()
+        } else if (action === "media_next" && player.canGoNext) {
+            player.next()
+        } else if (action === "media_previous" && player.canGoPrevious) {
+            player.previous()
         }
     }
 

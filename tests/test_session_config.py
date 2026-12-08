@@ -1496,6 +1496,25 @@ class TestMojaveTheme(SessionTestCase):
         self.assertEqual(cg_img.size, (9, 18))
         self.assertEqual(cg_img.getpixel((0, 0)), (90, 80, 70, 255))
 
+    def test_backlight_and_media_keys_bind_to_shell_actions(self):
+        sys.path.insert(0, str(SESSION_SOURCE_DIR))
+        import make_wayfire_config
+        plain = tomllib.loads((CONFIG_DIR / "plain.toml").read_text())
+        for action, key in (
+            ("brightness_up", "KEY_BRIGHTNESSUP"),
+            ("brightness_down", "KEY_BRIGHTNESSDOWN"),
+            ("media_play_pause", "KEY_PLAYPAUSE"),
+            ("media_next", "KEY_NEXTSONG"),
+            ("media_previous", "KEY_PREVIOUSSONG"),
+        ):
+            self.assertEqual(plain["shortcuts"][action], key)
+        lines = make_wayfire_config.shortcut_section(plain, {})
+        self.assertIn("repeatable_binding_brightness_up = KEY_BRIGHTNESSUP", lines)
+        self.assertIn("repeatable_binding_brightness_down = KEY_BRIGHTNESSDOWN", lines)
+        self.assertIn("binding_media_play_pause = KEY_PLAYPAUSE", lines)
+        self.assertIn("binding_media_next = KEY_NEXTSONG", lines)
+        self.assertIn("binding_media_previous = KEY_PREVIOUSSONG", lines)
+
 
 if __name__ == "__main__":
     unittest.main()
