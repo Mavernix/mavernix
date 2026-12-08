@@ -56,6 +56,9 @@ PanelWindow {
     onOpenChanged: {
         if (open) {
             grid.reset()
+            if (view === "grid") {
+                gridKeys.forceActiveFocus()
+            }
         } else {
             warmUp()
         }
@@ -76,8 +79,10 @@ PanelWindow {
     // first frame came 110 to 180 ms after the click, against 50 to 90 ms
     // with the window already made). warmUp() makes it ahead of time, when
     // the pointer comes to rest on a folder.
+    //
+    // Keep this full-screen / 60s keptMade surface unblurred; the blurred
+    // FolderGrid lives in gridWindow below, which unmaps as soon as it closes.
     readonly property bool showing: open || shown > 0
-    WlrLayershell.namespace: "desktop-folder"
     visible: (showing || keptMade) && keepShown.canShow
     KeepShown {
         id: keepShown
@@ -98,6 +103,14 @@ PanelWindow {
     }
     mask: Region {
         item: overlay.showing ? pressesOutside : null
+
+        Region {
+            x: gridWindow.margins.left
+            y: gridWindow.margins.top
+            width: overlay.showing && overlay.view === "grid" ? gridWindow.width : 0
+            height: overlay.showing && overlay.view === "grid" ? gridWindow.height : 0
+            intersection: Intersection.Subtract
+        }
     }
 
     anchors {
@@ -113,8 +126,8 @@ PanelWindow {
     // a fullscreen window (a film, a game) instead of drawing it over every
     // frame.
     WlrLayershell.layer: showing ? WlrLayer.Overlay : WlrLayer.Top
-    // The keys, while open, as a menu takes them.
-    WlrLayershell.keyboardFocus: open ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
+    // The keys, while open as a fan, as a menu takes them.
+    WlrLayershell.keyboardFocus: open && view !== "grid" ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
     color: "transparent"
 
     MouseArea {
@@ -125,14 +138,12 @@ PanelWindow {
     }
 
     Item {
-        focus: overlay.open
+        focus: overlay.open && overlay.view !== "grid"
         Keys.onPressed: event => {
             if (event.key === Qt.Key_Escape) {
                 overlay.dismissed()
-            } else if (overlay.view !== "grid" || !grid.handleKey(event)) {
-                return
+                event.accepted = true
             }
-            event.accepted = true
         }
     }
 
@@ -153,36 +164,94 @@ PanelWindow {
         onFolderChosen: overlay.folderChosen()
     }
 
-    FolderGrid {
-        id: grid
-        visible: overlay.view === "grid"
-        settings: overlay.settings
-        plainBoxLooks: overlay.plainBoxLooks
-        title: overlay.title
-        entries: overlay.entries
-        openLabel: overlay.openLabel
-
-        readonly property var boxLooks: looks.box ?? overlay.plainBoxLooks
-        readonly property real pointerLength: boxLooks.pointer_height ?? boxLooks.pointer?.height ?? 0
-        // Centred on the tip but kept off the screen's sides.
-        readonly property real sideRoom: looks.screen_margin ?? 16
-        readonly property real tipY: overlay.anchorY - (boxLooks.tile_gap ?? overlay.plainBoxLooks.tile_gap ?? 4)
-        x: Math.round(Math.max(sideRoom, Math.min(overlay.width - sideRoom - width,
-                                                  overlay.anchorX - width / 2)))
-        y: Math.round(tipY - pointerLength - height)
-        freeWidth: overlay.width
-        freeHeight: overlay.height - overlay.dockThickness - (overlay.settings.theme.panel?.height ?? 0)
-        pointerX: overlay.anchorX - x
-
-        opacity: overlay.shown
-        transform: Scale {
-            origin.x: grid.pointerX
-            origin.y: grid.height + grid.pointerLength
-            xScale: overlay.motion.kind === "grow" ? overlay.shown : 1
-            yScale: xScale
+    PanelWindow {
+        id: gridWindow
+        screen: overlay.screen
+        WlrLayershell.namespace: "desktop-folder"
+        WlrLayershell.layer: WlrLayer.Overlay
+        WlrLayershell.keyboardFocus: overlay.open && overlay.view === "grid"
+            ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
+        visible: overlay.showing && overlay.view === "grid" && gridKeepShown.canShow
+        KeepShown {
+            id: gridKeepShown
+            target: gridWindow
+        }
+        exclusionMode: ExclusionMode.Ignore
+        color: "transparent"
+        anchors {
+            left: true
+            top: true
         }
 
-        onFileChosen: path => overlay.fileChosen(path)
-        onFolderChosen: overlay.folderChosen()
+        readonly property int pad: 36
+        readonly property real screenW: Math.max(1, overlay.screen?.width ?? overlay.width)
+        readonly property real screenH: Math.max(1, overlay.screen?.height ?? overlay.height)
+        readonly property var boxLooks: grid.looks.box ?? overlay.plainBoxLooks
+        readonly property real pointerLength: boxLooks.pointer_height ?? boxLooks.pointer?.height ?? 0
+        // Centred on the tip but kept off the screen's sides.
+        readonly property real sideRoom: grid.looks.screen_margin ?? 16
+        readonly property real tipY: overlay.anchorY - (boxLooks.tile_gap ?? overlay.plainBoxLooks.tile_gap ?? 4)
+        readonly property real gridScreenX: Math.round(Math.max(sideRoom, Math.min(screenW - sideRoom - grid.width,
+                                                                                 overlay.anchorX - grid.width / 2)))
+        readonly property real gridScreenY: Math.round(tipY - pointerLength - grid.height)
+
+        margins.left: Math.max(0, gridScreenX - pad)
+        margins.top: Math.max(0, gridScreenY - pad)
+        implicitWidth: Math.min(screenW - margins.left,
+                                Math.max(1, Math.ceil(grid.width) + (gridScreenX - margins.left) + pad))
+        implicitHeight: Math.min(screenH - margins.top,
+                                 Math.max(1, Math.ceil(grid.height + pointerLength) + (gridScreenY - margins.top) + pad))
+
+        onVisibleChanged: {
+            if (visible && overlay.open && overlay.view === "grid") {
+                gridKeys.forceActiveFocus()
+            }
+        }
+
+        MouseArea {
+            anchors.fill: parent
+            acceptedButtons: Qt.AllButtons
+            onPressed: overlay.dismissed()
+        }
+
+        Item {
+            id: gridKeys
+            focus: overlay.open && overlay.view === "grid"
+            Keys.onPressed: event => {
+                if (event.key === Qt.Key_Escape) {
+                    overlay.dismissed()
+                } else if (!grid.handleKey(event)) {
+                    return
+                }
+                event.accepted = true
+            }
+        }
+
+        FolderGrid {
+            id: grid
+            visible: true
+            settings: overlay.settings
+            plainBoxLooks: overlay.plainBoxLooks
+            title: overlay.title
+            entries: overlay.entries
+            openLabel: overlay.openLabel
+
+            x: gridWindow.gridScreenX - gridWindow.margins.left
+            y: gridWindow.gridScreenY - gridWindow.margins.top
+            freeWidth: gridWindow.screenW
+            freeHeight: gridWindow.screenH - overlay.dockThickness - (overlay.settings.theme.panel?.height ?? 0)
+            pointerX: overlay.anchorX - gridWindow.gridScreenX
+
+            opacity: overlay.shown
+            transform: Scale {
+                origin.x: grid.pointerX
+                origin.y: grid.height + gridWindow.pointerLength
+                xScale: overlay.motion.kind === "grow" ? overlay.shown : 1
+                yScale: xScale
+            }
+
+            onFileChosen: path => overlay.fileChosen(path)
+            onFolderChosen: overlay.folderChosen()
+        }
     }
 }

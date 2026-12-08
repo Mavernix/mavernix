@@ -312,12 +312,8 @@ PanelWindow {
         id: keepShown
         target: switcher
     }
-    anchors {
-        left: true
-        right: true
-        top: true
-        bottom: true
-    }
+    implicitWidth: Math.min(screen?.width ?? 1920, Math.max(1, Math.ceil(plate.width) + 120))
+    implicitHeight: Math.min(screen?.height ?? 1080, Math.max(1, Math.ceil(plate.height) + 40))
     exclusionMode: ExclusionMode.Ignore
     WlrLayershell.layer: WlrLayer.Overlay
     // Needed so the compositor reports held keys, and for Escape and arrows.

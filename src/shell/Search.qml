@@ -54,7 +54,8 @@ PanelWindow {
         target: search
     }
 
-    // Full-screen and keyboard-grabbing; a press outside the box closes it.
+    // Full-screen unblurred click-catcher; the blurred Spotlight box lives in
+    // boxWindow below so Wayfire only blurs the box region.
     anchors {
         left: true
         right: true
@@ -62,12 +63,24 @@ PanelWindow {
         bottom: true
     }
     exclusionMode: ExclusionMode.Ignore
-    WlrLayershell.namespace: "desktop-search"
     WlrLayershell.layer: WlrLayer.Overlay
-    WlrLayershell.keyboardFocus: open ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
+    WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
     color: "transparent"
 
+    mask: Region {
+        item: search.open ? searchOutside : null
+
+        Region {
+            x: boxWindow.margins.left
+            y: boxWindow.margins.top
+            width: search.open ? boxWindow.width : 0
+            height: search.open ? boxWindow.height : 0
+            intersection: Intersection.Subtract
+        }
+    }
+
     MouseArea {
+        id: searchOutside
         anchors.fill: parent
         acceptedButtons: Qt.AllButtons
         onPressed: search.open = false
@@ -254,14 +267,61 @@ PanelWindow {
     readonly property color markTextColor: ThemeValues.color(
         looks.highlight_text_color ?? menuLooks.highlight_text_color)
 
-    Item {
-        id: box
-        width: search.looks.width ?? 420
-        x: search.centered ? Math.round((search.width - width) / 2)
-                           : search.width - width - (search.looks.right_inset ?? 12)
-        y: search.centered ? Math.round(search.height * (search.looks.top_share ?? 0.25))
-                           : (search.theme.panel?.height ?? 0)
-        height: header.height + results.height
+    PanelWindow {
+        id: boxWindow
+        screen: search.screen
+        WlrLayershell.namespace: "desktop-search"
+        WlrLayershell.layer: WlrLayer.Overlay
+        WlrLayershell.keyboardFocus: search.open ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
+        visible: search.open && boxKeepShown.canShow
+        KeepShown {
+            id: boxKeepShown
+            target: boxWindow
+        }
+        exclusionMode: ExclusionMode.Ignore
+        color: "transparent"
+        anchors {
+            left: true
+            top: true
+        }
+
+        readonly property int pad: 40
+        readonly property int topPad: search.centered ? pad : 0
+        readonly property real screenW: Math.max(1, search.screen?.width ?? search.width)
+        readonly property real screenH: Math.max(1, search.screen?.height ?? search.height)
+        readonly property real boxW: search.looks.width ?? 420
+        readonly property real boxScreenX: search.centered
+            ? Math.round((screenW - boxW) / 2)
+            : Math.round(screenW - boxW - (search.looks.right_inset ?? 12))
+        readonly property real boxScreenY: search.centered
+            ? Math.round(screenH * (search.looks.top_share ?? 0.25))
+            : (search.theme.panel?.height ?? 0)
+
+        margins.left: Math.max(0, boxScreenX - pad)
+        margins.top: Math.max(0, boxScreenY - topPad)
+        implicitWidth: Math.min(screenW - margins.left,
+                                Math.max(1, Math.ceil(boxW) + (boxScreenX - margins.left) + pad))
+        implicitHeight: Math.min(screenH - margins.top,
+                                 Math.max(1, Math.ceil(box.height) + (boxScreenY - margins.top) + pad))
+
+        onVisibleChanged: {
+            if (visible && search.open) {
+                field.forceActiveFocus()
+            }
+        }
+
+        MouseArea {
+            anchors.fill: parent
+            acceptedButtons: Qt.AllButtons
+            onPressed: search.open = false
+        }
+
+        Item {
+            id: box
+            width: boxWindow.boxW
+            x: boxWindow.boxScreenX - boxWindow.margins.left
+            y: boxWindow.boxScreenY - boxWindow.margins.top
+            height: header.height + results.height
 
         // Keeps presses on the box from closing it.
         MouseArea {
@@ -526,5 +586,6 @@ PanelWindow {
                 }
             }
         }
+    }
     }
 }

@@ -1064,6 +1064,22 @@ class TestShellBlur(SessionTestCase):
                         "desktop-program-switcher"):
             self.assertIn(f'app_id is "{surface}"', matcher)
 
+    def test_mojave_blur_avoids_full_res_passes(self):
+        mojave_blur = tomllib.loads((LOOKS_DIR / "mojave" / "mojave.toml").read_text())["blur"]
+        self.assertGreaterEqual(mojave_blur["degrade"], 2)
+        self.assertLessEqual(mojave_blur["iterations"], 2)
+
+    def test_folder_overlay_does_not_blur_kept_made_fullscreen_surface(self):
+        qml_dir = SESSION_SOURCE_DIR.parent / "shell"
+        folder_overlay = (qml_dir / "FolderOverlay.qml").read_text()
+        ns_pos = folder_overlay.index('WlrLayershell.namespace: "desktop-folder"')
+        kept_pos = folder_overlay.index("keptMade")
+        # The root full-screen window keeps keptMade; desktop-folder must live on gridWindow below it.
+        self.assertLess(kept_pos, ns_pos)
+        grid_block = folder_overlay[ns_pos:ns_pos + 300]
+        self.assertIn('visible: overlay.showing && overlay.view === "grid"', grid_block)
+        self.assertNotIn("keptMade", grid_block)
+
 
 class TestKdeColours(SessionTestCase):
     def test_kvantum_color_converts_rrggbbaa_to_qt_order(self):
