@@ -1379,6 +1379,8 @@ class TestMojaveTheme(SessionTestCase):
             self.assertEqual(ov["hover_label"]["background"]["radius"], 5)
             self.assertEqual(cfg["notifications"]["banner"]["heights"], [52, 58, 70])
             self.assertEqual(cfg["panel"]["height"], 24)
+            self.assertEqual(len(cfg["panel"]["separator"]), 1)
+            self.assertNotEqual(cfg["window"]["frame"]["rim"][0][1:7], "ffffff")
             self.assertEqual(cfg["dock"]["end_padding"], [0.0, 3])
             self.assertEqual(cfg["dock"]["base"], [0.0, 5])
             self.assertEqual(cfg["dock"]["shelf"]["height_above_base"], [1.0, 1])

@@ -82,8 +82,9 @@ VARIANT_DEFAULTS = {
         "toolbar_inactive_bottom": "#ebebeb",
         "toolbar_line": "#b4b4b4",
         "toolbar_line_inactive": "#d4d4d4",
-        "panel_fill": "#f4f4f6b8",
-        "panel_separator": "#0000001c",
+        "panel_fill": "#f4f4f6",
+        "panel_separator": "#b4b4b8",
+        "window_rim_top": "#00000026",
         "panel_highlight": "#ffffff59",
         "panel_text": "#000000",
         "menu_bg": "#f4f4f6cc",
@@ -142,7 +143,7 @@ VARIANT_DEFAULTS = {
         "titlebar_inactive_bottom": "#27282a",
         "titlebar_separator": "#18191a",
         "titlebar_separator_inactive": "#1c1d1e",
-        "titlebar_highlight": "#ffffff22",
+        "titlebar_highlight": "#ffffff14",
         "titlebar_highlight_inactive": "#ffffff12",
         "title_color": "#ffffffe0",
         "title_color_inactive": "#ffffff66",
@@ -158,8 +159,9 @@ VARIANT_DEFAULTS = {
         "toolbar_inactive_bottom": "#252627",
         "toolbar_line": "#1a1b1c",
         "toolbar_line_inactive": "#1e1f20",
-        "panel_fill": "#1c1c1eb8",
-        "panel_separator": "#ffffff14",
+        "panel_fill": "#1c1c1e",
+        "panel_separator": "#0a0a0b",
+        "window_rim_top": "#00000059",
         "panel_highlight": "#ffffff18",
         "panel_text": "#ffffff",
         "menu_bg": "#28282acc",
@@ -1176,7 +1178,7 @@ resize_grip_in_title_bar = 3
 resize_corner = 15
 corner_radius = 6
 bottom_corner_radius = 5
-rim          = ["{palette["dock_border"]}", "#00000042", "#00000054"]
+rim          = ["{palette["window_rim_top"]}", "#00000042", "#00000054"]
 rim_inactive = ["#ffffff14", "#00000028", "#00000028"]
 
 [window.snap_preview]

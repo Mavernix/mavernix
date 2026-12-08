@@ -687,4 +687,42 @@ key = "bottom"
 was = 6
 now = 5
 
+# An opaque menu bar base (translucency comes from the setting), a solid line
+# under it, and a dark hairline above windows instead of a pale one.
+[[update]]
+revision = 18
 
+[[update.corrections]]
+table = "panel"
+key = "separator"
+was = ["#0000001c"]
+now = ["#b4b4b8"]
+themes = ["mojave"]
+
+[[update.corrections]]
+table = "panel"
+key = "separator"
+was = ["#ffffff14"]
+now = ["#0a0a0b"]
+themes = ["mojave-dark"]
+
+[[update.corrections]]
+table = "window.frame"
+key = "rim"
+was = ["#ffffff66", "#00000042", "#00000054"]
+now = ["#00000026", "#00000042", "#00000054"]
+themes = ["mojave"]
+
+[[update.corrections]]
+table = "window.frame"
+key = "rim"
+was = ["#ffffff29", "#00000042", "#00000054"]
+now = ["#00000059", "#00000042", "#00000054"]
+themes = ["mojave-dark"]
+
+[[update.corrections]]
+table = "window.titlebar"
+key = "highlight"
+was = ["#ffffff22"]
+now = ["#ffffff14"]
+themes = ["mojave-dark"]
