@@ -634,8 +634,10 @@ def gtk_css(theme, theme_directory, version):
     if version == "gtk-4.0":
         adw_colors = []
         if "window_color" in controls:
+            tool_bar = controls.get("tool_bar")
+            header_bg = tool_bar["fill"][0] if tool_bar and tool_bar.get("fill") else controls["window_color"]
             adw_colors.append(f"@define-color window_bg_color {controls['window_color']};")
-            adw_colors.append(f"@define-color headerbar_bg_color {controls['window_color']};")
+            adw_colors.append(f"@define-color headerbar_bg_color {header_bg};")
             adw_colors.append(f"@define-color sidebar_bg_color {controls['window_color']};")
         if "text_color" in controls:
             adw_colors.append(f"@define-color window_fg_color {controls['text_color']};")
@@ -989,12 +991,17 @@ def write_kde_settings(theme, output_directory):
         lines += ["[Icons][$i]", f"Theme={icon_theme}", ""]
 
     text = controls.get("text_color")
+    tool_bar = controls.get("tool_bar")
+    header_bg = tool_bar["fill"][0] if tool_bar and tool_bar.get("fill") else controls.get("window_color")
+    header_inactive_bg = (
+        tool_bar["fill_inactive"][0] if tool_bar and tool_bar.get("fill_inactive") else header_bg
+    )
     # KDE colour set, background, foreground.
     sets = [
         ("Window", controls.get("window_color"), text),
         ("View", controls.get("base_color"), text),
         ("Button", controls.get("window_color"), text),
-        ("Header", controls.get("window_color"), text),
+        ("Header", header_bg, text),
         ("Tooltip", controls.get("window_color"), text),
         ("Selection", controls.get("highlight_color"), controls.get("highlight_text_color")),
     ]
@@ -1008,6 +1015,21 @@ def write_kde_settings(theme, output_directory):
             f"ForegroundNormal={kde_color(foreground)}",
             # Secondary text: halfway between text and background.
             f"ForegroundInactive={kde_color(mixed(foreground, background))}",
+            "",
+        ]
+    if header_bg is not None and text is not None:
+        lines += [
+            "[Colors:Header][Inactive]",
+            f"BackgroundNormal={kde_color(header_inactive_bg)}",
+            f"BackgroundAlternate={kde_color(header_inactive_bg)}",
+            f"ForegroundNormal={kde_color(mixed(text, header_inactive_bg))}",
+            f"ForegroundInactive={kde_color(mixed(text, header_inactive_bg))}",
+            "",
+            "[WM]",
+            f"activeBackground={kde_color(header_bg)}",
+            f"activeForeground={kde_color(text)}",
+            f"inactiveBackground={kde_color(header_inactive_bg)}",
+            f"inactiveForeground={kde_color(mixed(text, header_inactive_bg))}",
             "",
         ]
     if not lines:
