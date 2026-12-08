@@ -245,7 +245,9 @@ PanelWindow {
     }
 
     function endDrag() {
-        if (dragged === null) {
+        if (dragged === null || dragged.listedAs === null || dragged.listedAs === undefined
+                || dragged.listedAs === "__pending_drop__") {
+            giveUpDrag()
             return
         }
         const result = shownGroups
@@ -295,6 +297,9 @@ PanelWindow {
         for (const ids of shownGroups) {
             const group = []
             for (const id of ids) {
+                if (id === null || id === undefined) {
+                    continue
+                }
                 // A table instead of an ID is a custom tile of the config's making.
                 if (typeof id !== "string") {
                     group.push({ isSeparator: false, entry: null, window: null, isTrash: false,
@@ -625,7 +630,7 @@ PanelWindow {
                 return
             }
             if (dock.dragged === null) {
-                dock.dragged = { listedAs: null, iconSource: "", fromOutside: true,
+                dock.dragged = { listedAs: "__pending_drop__", iconSource: "", fromOutside: true,
                                  dropped: true }
             }
             if (dock.dragged.dropped ?? false) {
