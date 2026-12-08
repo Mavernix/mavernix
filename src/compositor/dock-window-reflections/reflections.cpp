@@ -81,8 +81,8 @@ void main() {
  vec4 pixel=vec4(0.0);
  float total=0.0;
  vec2 direction=vec2(1.0,0.0);
- for (int i=0;i<32;++i) {
-   float radiusSquared=(float(i)+0.5)/8.0;
+ for (int i=0;i<16;++i) {
+   float radiusSquared=(float(i)+0.5)/4.0;
    vec2 offset=direction*sqrt(radiusSquared)*texel;
    float weight=exp(-0.5*radiusSquared);
    pixel+=(sampleWindow(uv+offset)+sampleWindow(uv-offset))*weight;
@@ -191,7 +191,8 @@ class output_t : public wf::per_output_plugin_instance_t
         auto node = dock_node.lock();
         if (!node)
             return;
-        if (output->render->get_scheduled_damage().empty())
+        const auto& scheduled = output->render->get_scheduled_damage();
+        if (scheduled.empty())
         {
             auto candidates = output->wset()->get_views(
                 wf::WSET_MAPPED_ONLY | wf::WSET_EXCLUDE_MINIMIZED | wf::WSET_CURRENT_WORKSPACE);
@@ -204,6 +205,7 @@ class output_t : public wf::per_output_plugin_instance_t
         // their textures/framebuffers at the output refresh rate is expensive.
         auto previous_pictures = std::move(state->pictures);
         state->pictures.clear();
+        bool changed = false;
         if (state->active && state->shelf.width > 0)
         {
             auto begin = std::chrono::steady_clock::now();
@@ -240,12 +242,22 @@ class output_t : public wf::per_output_plugin_instance_t
                        bottom = std::min(box.y + box.height, std::ceil(b.y + padding_y));
                 if (right <= left || bottom <= top)
                     continue;
+                wf::geometry_t strip{left, top, right - left, bottom - top};
                 auto previous = std::find_if(previous_pictures.begin(), previous_pictures.end(),
                     [&](const auto& p) { return p && p->id == view->get_id(); });
-                auto picture =
-                    previous == previous_pictures.end() ? std::make_unique<picture_t>() : std::move(*previous);
+                bool reuse = previous != previous_pictures.end() && (*previous)->box == strip &&
+                             root->is_enabled() && (scheduled & strip).empty();
+                auto picture = reuse || previous == previous_pictures.end()
+                                   ? (reuse ? std::move(*previous) : std::make_unique<picture_t>())
+                                   : std::move(*previous);
+                if (reuse)
+                {
+                    state->pictures.push_back(std::move(picture));
+                    continue;
+                }
+                changed = true;
                 picture->id = view->get_id();
-                picture->box = {left, top, right - left, bottom - top};
+                picture->box = strip;
                 float scale = output->handle->scale;
                 picture->buffer.allocate(wf::dimensions(picture->box), scale);
                 wf::render_target_t target{picture->buffer};
@@ -311,7 +323,8 @@ class output_t : public wf::per_output_plugin_instance_t
                 std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - begin).count();
             state->frames++;
         }
-        if (had || !state->pictures.empty())
+        if ((changed || (had && state->pictures.empty()) || !(scheduled & state->shelf).empty()) &&
+            (had || !state->pictures.empty()))
         {
             // Refresh this frame without scheduling another one: idle must stay idle.
             for (auto parent = node->parent(); parent; parent = parent->parent())

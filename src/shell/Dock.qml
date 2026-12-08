@@ -946,7 +946,7 @@ PanelWindow {
         ? looks.label.gap + looks.label.pointer_height + looks.label.height : 0
     // The base line rises a little with tile size; the largest tile's is taken.
     readonly property real roomBase: DockLayout.sized(looks.base, tallestTile)
-    implicitHeight: roomBase + tallestTile + Math.max(bounceRoom, labelRoom) + looks.headroom
+    implicitHeight: roomBase + tallestTile + bounceRoom + labelRoom + looks.headroom
 
     // Windows keep clear of the resting dock only, and during a resize by
     // hand they keep the height from its start.
@@ -1119,7 +1119,7 @@ PanelWindow {
         id: glassWindow
         screen: dock.screen
         anchors { left: true; right: true; bottom: true }
-        implicitHeight: dock.height
+        implicitHeight: dock.looks.icon_shadow !== undefined ? dock.height : dock.shelfHeight
         exclusionMode: ExclusionMode.Ignore
         WlrLayershell.namespace: "mavernix-dock-shelf"
         WlrLayershell.layer: WlrLayer.Overlay
