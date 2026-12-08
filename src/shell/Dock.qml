@@ -13,6 +13,7 @@ import Shell.Native
 import "ApplicationEntry.js" as ApplicationEntry
 import "DockLayout.js" as DockLayout
 import "DroppedFiles.js" as DroppedFiles
+import "StartProgram.js" as StartProgram
 import "ThemeValues.js" as ThemeValues
 
 PanelWindow {
@@ -326,6 +327,14 @@ PanelWindow {
                 groups[0].push({ isSeparator: false, entry: null, window: null, isTrash: false,
                                  kept: false, appId: window.appId })
                 listedAppIds.push(window.appId)
+            }
+        }
+        for (const id of Object.keys(launchingEntries)) {
+            const entry = installed.find(candidate => candidate.id === id)
+            if (entry !== undefined && !listed.includes(entry)) {
+                groups[0].push({ isSeparator: false, entry: entry, window: null, isTrash: false,
+                                 kept: false, listedAs: entry.id })
+                listed.push(entry)
             }
         }
 
@@ -1420,6 +1429,7 @@ PanelWindow {
             // window, which shows that window, not the program.
             wantsAttention: minimizedWindow === null && !windows.some(window => window.activated)
                             && windows.some(window => attention.asks(window.appId, attention.revision))
+            externallyLaunching: place.entry !== null && dock.launchingEntries[place.entry.id] !== undefined
             onMenuDragged: (windowX, windowY) => placeMenu.markAt(windowX, dock.toScreenY(windowY))
             onMenuReleased: (windowX, windowY) => placeMenu.chooseAt(windowX, dock.toScreenY(windowY))
             onMenuGivenUp: dock.closeMenu()
@@ -1466,6 +1476,58 @@ PanelWindow {
         }
     }
 
+    // Programs launched anywhere in the shell (Launchpad, Spotlight, folders,
+    // menu bar) bounce on the dock until their first window opens.
+    property var launchingEntries: ({})
+    function markLaunching(entry) {
+        if (!entry || !entry.id) {
+            return
+        }
+        for (const window of ToplevelManager.toplevels.values) {
+            if (ApplicationEntry.of(DesktopEntries, window.appId) === entry) {
+                return
+            }
+        }
+        const next = Object.assign({}, launchingEntries)
+        next[entry.id] = Date.now() + (looks.launch_bounce?.longest_ms ?? 10000)
+        launchingEntries = next
+    }
+    function pruneLaunching() {
+        const ids = Object.keys(launchingEntries)
+        if (ids.length === 0) {
+            return
+        }
+        const now = Date.now()
+        const runningIds = {}
+        for (const window of ToplevelManager.toplevels.values) {
+            const entry = ApplicationEntry.of(DesktopEntries, window.appId)
+            if (entry !== null) {
+                runningIds[entry.id] = true
+            }
+        }
+        let changed = false
+        const next = {}
+        for (const id of ids) {
+            if (runningIds[id] || launchingEntries[id] <= now) {
+                changed = true
+            } else {
+                next[id] = launchingEntries[id]
+            }
+        }
+        if (changed) {
+            launchingEntries = next
+        }
+    }
+    Timer {
+        interval: 500
+        repeat: true
+        running: Object.keys(dock.launchingEntries).length > 0
+        onTriggered: dock.pruneLaunching()
+    }
+    readonly property var launchListener: function (entry) { dock.markLaunching(entry) }
+    Component.onCompleted: StartProgram.onStarted(launchListener)
+    Component.onDestruction: StartProgram.offStarted(launchListener)
+
     // Programs whose windows ask for the user's attention bounce (DockTile),
     // until the user turns to them.
     WindowAttention {
@@ -1478,6 +1540,12 @@ PanelWindow {
             if (appId !== "") {
                 attention.answered(appId)
             }
+        }
+    }
+    Connections {
+        target: ToplevelManager.toplevels
+        function onValuesChanged() {
+            dock.pruneLaunching()
         }
     }
 

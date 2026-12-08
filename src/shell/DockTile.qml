@@ -125,6 +125,18 @@ Item {
 
     // Until the first window appears or bounce.longest_ms has passed.
     property bool launching: false
+    property bool externallyLaunching: false
+    readonly property bool isLaunching: launching || externallyLaunching
+    onIsLaunchingChanged: {
+        if (isLaunching && !running) {
+            bounceAnimation.start()
+        }
+    }
+    Component.onCompleted: {
+        if (isLaunching && !running) {
+            bounceAnimation.start()
+        }
+    }
     // Set by the dock while a window of this program asks for attention:
     // the icon bounces as for a launch, as a Mac's Dock does, until the
     // program no longer asks or bounce.longest_ms has passed (X11 programs
@@ -178,7 +190,7 @@ Item {
             easing.type: Easing.InQuad
         }
         onFinished: {
-            if (tile.launching || tile.bouncesForAttention) {
+            if (tile.isLaunching || tile.bouncesForAttention) {
                 bounceAnimation.start()
             }
         }

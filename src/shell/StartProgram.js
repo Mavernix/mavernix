@@ -5,6 +5,21 @@
 
 .pragma library
 
+const _listeners = []
+
+function onStarted(callback) {
+    if (!_listeners.includes(callback)) {
+        _listeners.push(callback)
+    }
+}
+
+function offStarted(callback) {
+    const index = _listeners.indexOf(callback)
+    if (index >= 0) {
+        _listeners.splice(index, 1)
+    }
+}
+
 // `quickshell` is the Quickshell global, which a library can't name itself.
 // `action` is null for the program itself.
 function start(quickshell, entry, action) {
@@ -14,6 +29,9 @@ function start(quickshell, entry, action) {
     const command = (action ?? entry).command ?? []
     if (command.length === 0) {
         return
+    }
+    for (const listener of _listeners.slice()) {
+        listener(entry)
     }
     // execDetached takes no object from a library, so the entry's folder
     // (its Path key) goes along as --in.
