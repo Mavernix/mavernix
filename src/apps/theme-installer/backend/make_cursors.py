@@ -190,8 +190,10 @@ def core_graphics_cursor(binary, symbol_name):
                 width, height, hot_x, hot_y, frames, interval_s, _pad, count = struct.unpack(
                     "<4dQfIQ", binary.bytes_at(ptr, 56))
                 pointers = struct.unpack(f"<{count}Q", binary.bytes_at(ptr + 56, 8 * count))
+                # CursorAsset bitmaps start with a 32-byte header:
+                # uint64 width, uint64 height, double hot_x, double hot_y (in bitmap pixels).
                 return _cursor_from_pointers(binary, width, height, hot_x, hot_y, frames, interval_s,
-                                             pointers, "<QQ", f"CursorAsset[{symbol_name}]")
+                                             pointers, "<QQ16x", f"CursorAsset[{symbol_name}]")
             offset += 16
 
     fail(f"{binary.path.name} has no _kCGX{symbol_name}Cursor; is this macOS?")

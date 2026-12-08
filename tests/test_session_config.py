@@ -1396,6 +1396,64 @@ class TestMojaveTheme(SessionTestCase):
         img = carfile.to_picture(bytes([41, 41]), 1, 1, b" 8AG")
         self.assertEqual(img.getpixel((0, 0)), (255, 255, 255, 41))
 
+    def test_cursor_asset_skips_32_byte_bitmap_header_without_breaking_kcgx(self):
+        import struct
+        from types import SimpleNamespace
+        sys.path.insert(0, str(LOOKS_DIR.parent))
+        import make_cursors
+
+        class FakeBinary:
+            def __init__(self, symbols, buf):
+                self.path = Path("CursorAsset")
+                self.symbols = symbols
+                self._buf = buf
+
+            def bytes_at(self, address, count):
+                return bytes(self._buf[address:address + count])
+
+        buf = bytearray(4096)
+
+        # CursorAsset layout: _cursors -> (cid=1, entry_ptr) -> entry -> bmp_ptr -> 32-byte header + pixels
+        cursors_addr = 64
+        entry_ptr = 128
+        bmp_ptr = 256
+        struct.pack_into("<QQQQ", buf, cursors_addr, 1, entry_ptr, 0, 0)
+        struct.pack_into("<4dQfIQ", buf, entry_ptr, 9.0, 18.0, 4.0, 9.0, 1, 0.0, 0, 1)
+        struct.pack_into("<Q", buf, entry_ptr + 56, bmp_ptr)
+        struct.pack_into("<QQdd", buf, bmp_ptr, 9, 18, 4.0, 9.0)
+        pixels = bytearray(9 * 18 * 4)
+        pixels[0:4] = bytes([10, 20, 30, 255])       # (0, 0) BGRA -> RGBA (30, 20, 10, 255)
+        pixels[8 * 4:8 * 4 + 4] = bytes([40, 50, 60, 255])  # (8, 0) BGRA -> RGBA (60, 50, 40, 255)
+        buf[bmp_ptr + 32:bmp_ptr + 32 + len(pixels)] = pixels
+
+        ca_cursor = make_cursors.core_graphics_cursor(
+            FakeBinary([SimpleNamespace(name="_cursors", address=cursors_addr)], buf),
+            "IBeam",
+        )
+        ca_img = ca_cursor["bitmaps"][0][1][0]
+        self.assertEqual(ca_img.size, (9, 18))
+        self.assertEqual(ca_img.getpixel((0, 0)), (30, 20, 10, 255))
+        self.assertEqual(ca_img.getpixel((8, 0)), (60, 50, 40, 255))
+
+        # Sea Lion _kCGXIBeamCursor layout: 8-byte (<II) header + pixels
+        cg_ptr = 1280
+        cg_bmp_ptr = 1408
+        struct.pack_into("<4d", buf, cg_ptr, 9.0, 18.0, 4.0, 9.0)
+        struct.pack_into("<IfQ", buf, cg_ptr + 32, 1, 0.0, 1)
+        struct.pack_into("<Q", buf, cg_ptr + 48, cg_bmp_ptr)
+        struct.pack_into("<II", buf, cg_bmp_ptr, 9, 18)
+        cg_pixels = bytearray(9 * 18 * 4)
+        cg_pixels[0:4] = bytes([70, 80, 90, 255])
+        buf[cg_bmp_ptr + 8:cg_bmp_ptr + 8 + len(cg_pixels)] = cg_pixels
+
+        cg_cursor = make_cursors.core_graphics_cursor(
+            FakeBinary([SimpleNamespace(name="_kCGXIBeamCursor", address=cg_ptr)], buf),
+            "IBeam",
+        )
+        cg_img = cg_cursor["bitmaps"][0][1][0]
+        self.assertEqual(cg_img.size, (9, 18))
+        self.assertEqual(cg_img.getpixel((0, 0)), (90, 80, 70, 255))
+
 
 if __name__ == "__main__":
     unittest.main()

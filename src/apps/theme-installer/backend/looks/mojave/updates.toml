@@ -529,4 +529,10 @@ key = "slice"
 was = [5, 8, 5, 12]
 now = [5, 18, 5, 6]
 
+[[update]]
+revision = 11
+import_brings = [
+    "Properly aligned Arrow, I-beam, and spinning wait cursors from SkyLight CursorAsset",
+]
+
 
