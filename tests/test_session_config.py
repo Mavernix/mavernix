@@ -1377,9 +1377,12 @@ class TestMojaveTheme(SessionTestCase):
         # Look desktop configs validate via mojave.toml + mojave-dark.toml
         look_mojave = tomllib.loads((LOOKS_DIR / "mojave" / "mojave.toml").read_text())
         look_dark = tomllib.loads((LOOKS_DIR / "mojave" / "mojave-dark.toml").read_text())
+        look_sealion = tomllib.loads((LOOKS_DIR / "sea-lion" / "sea-lion.toml").read_text())
         self.assertEqual(look_mojave["theme"], "mojave")
         self.assertEqual(look_dark["based_on"], "mojave")
         self.assertEqual(look_dark["theme"], "mojave-dark")
+        self.assertIs(look_mojave["window_overview"]["show_group_icons"], False)
+        self.assertIsNot(look_sealion["window_overview"].get("show_group_icons"), False)
 
         # Every control 1x/@2x slice leaves positive middle crop box for make_app_theme.cut_middles.
         for cfg, td in ((light_cfg, light_out), (dark_cfg, dark_out)):

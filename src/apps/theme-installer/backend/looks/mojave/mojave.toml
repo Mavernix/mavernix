@@ -97,6 +97,7 @@ swipe_up_4 = "window_overview"
 pinch_out_4 = "show_desktop"
 
 [window_overview]
+show_group_icons = false
 desktop_name = "Desktop"
 desktop_numbered_name = "Desktop %1"
 
@@ -199,6 +200,8 @@ desktops_title = "Mission Control"
 desktops_swipe_three = "Swipe left or right with three fingers"
 desktops_swipe_four = "Swipe left or right with four fingers"
 desktops_drag_to_edge = "A window held at the screen’s edge moves to the next desktop"
+desktops_show_group_icons = "Show application icons under windows"
+desktops_show_group_icons_note = "When turned off, window names appear when you point at a window."
 windows_snap = "Snap windows to the screen’s edges"
 windows_snap_note = "Dragging a window to an edge, a corner or the top resizes it, so it fills that half, quarter or the whole screen."
 windows_drag_key_super = "Super (Command)"

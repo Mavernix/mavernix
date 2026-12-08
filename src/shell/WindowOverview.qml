@@ -40,6 +40,7 @@ PanelWindow {
     readonly property var motion: (theme.animation ?? ({})).window_overview ?? ({})
     readonly property var words: settings.config.window_overview ?? ({})
     readonly property string themeDirectory: settings.theme_directory
+    readonly property bool showGroupIcons: userChoices.value("window_overview", "show_group_icons") ?? true
 
     // --- Opening and closing ----------------------------------------------------
 
@@ -624,7 +625,11 @@ PanelWindow {
             readonly property var place: overview.placement.places[modelData.id]
                 ?? ({ x: modelData.x, y: modelData.y, width: modelData.width, height: modelData.height })
 
-            readonly property bool dragged: overview.draggedId === modelData.id
+            readonly property bool dragged: overview.draggedId === windowItem.modelData.id
+            readonly property bool hovered: overview.hoveredId === windowItem.modelData.id
+            readonly property string windowTitle: modelData.title
+                || (ApplicationName.of(ApplicationEntry.of(DesktopEntries, modelData.appId), overview.userChoices)
+                    ?? modelData.appId)
             readonly property real startScale: place.width > 0 ? modelData.width / place.width : 1
             x: overview.between(modelData.x, place.x) + (dragged ? overview.dragOffset.x : 0)
             y: overview.between(modelData.y, place.y) + (dragged ? overview.dragOffset.y : 0)
@@ -632,7 +637,7 @@ PanelWindow {
             height: place.height
             transformOrigin: Item.TopLeft
             scale: overview.between(startScale, 1)
-            z: dragged ? 1 : 0
+            z: dragged ? 2 : (hovered ? 1 : 0)
 
             Fill {
                 readonly property real reach: overview.looks.selection_reach ?? 4
@@ -709,6 +714,32 @@ PanelWindow {
                     overview.hoveredId = -1
                 }
             }
+            Rectangle {
+                visible: !overview.showGroupIcons && windowItem.hovered && overview.open
+                    && !windowItem.dragged && overview.shown > 0.9 && windowItem.windowTitle !== ""
+                enabled: false
+                anchors.centerIn: parent
+                readonly property real sidePadding: 12
+                width: Math.min(Math.max(40, parent.width - 20), hoverTitle.implicitWidth + 2 * sidePadding)
+                height: hoverTitle.implicitHeight + 10
+                radius: height / 2
+                color: "#000000a6"
+                border.width: 1
+                border.color: "#ffffff2e"
+
+                Text {
+                    id: hoverTitle
+                    readonly property var face: overview.theme.fonts.window_overview_label ?? overview.theme.fonts.interface
+                    anchors.centerIn: parent
+                    width: Math.min(implicitWidth, parent.width - 2 * parent.sidePadding)
+                    elide: Text.ElideMiddle
+                    text: windowItem.windowTitle
+                    color: ThemeValues.color(overview.looks.label_color ?? "#ffffff")
+                    font.family: face.family
+                    font.pixelSize: face.size
+                    font.bold: face.bold ?? true
+                }
+            }
         }
     }
 
@@ -749,6 +780,7 @@ PanelWindow {
             readonly property var entry: ApplicationEntry.of(DesktopEntries, modelData.appId)
             readonly property real iconSize: overview.looks.group_icon_size ?? 32
 
+            visible: overview.showGroupIcons
             opacity: overview.shown
             x: modelData.x
             y: modelData.y

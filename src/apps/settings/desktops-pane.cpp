@@ -6,6 +6,7 @@
 #include <QSpinBox>
 
 #include "choices.hpp"
+#include "pane-parts.hpp"
 
 // How long a window is held at the screen's side before it goes to the
 // next desktop, when the config names no time.
@@ -65,6 +66,13 @@ DesktopsPane::DesktopsPane(Choices& choices, QWidget* parent) : QWidget(parent),
         this->choices.set(table, QStringLiteral("drag_to_edge_ms"), on ? wait_when_on : never);
     });
 
+    const QVariant show_icons = choices.value(QStringLiteral("window_overview"), QStringLiteral("show_group_icons"));
+    auto* group_icons = new QCheckBox(word("desktops_show_group_icons", "Show application icons under windows"));
+    group_icons->setChecked(!show_icons.isValid() || show_icons.toBool());
+    connect(group_icons, &QCheckBox::toggled, this, [this](bool on) {
+        this->choices.set(QStringLiteral("window_overview"), QStringLiteral("show_group_icons"), on);
+    });
+
     // Labels in one column, ending where the controls begin.
     auto* form = new QFormLayout(this);
     form->setLabelAlignment(Qt::AlignRight | Qt::AlignTop);
@@ -75,4 +83,7 @@ DesktopsPane::DesktopsPane(Choices& choices, QWidget* parent) : QWidget(parent),
     form->addRow(word("desktops_count", "Desktops:"), count);
     form->addRow(word("desktops_swipe", "Swipe between desktops:"), swipe);
     form->addRow(QString(), edge);
+    form->addRow(QString(),
+        with_note(group_icons,
+            word("desktops_show_group_icons_note", "When turned off, window names appear when you point at a window.")));
 }
