@@ -1367,6 +1367,12 @@ class TestMojaveTheme(SessionTestCase):
             self.assertRegex(cfg["settings"]["overview"]["stripe"], r"^#[0-9a-f]{6}$")
             for line_c in cfg["settings"]["overview"]["line_colors"]:
                 self.assertRegex(line_c, r"^#[0-9a-f]{6}$")
+            ov = cfg["window_overview"]
+            self.assertEqual(ov["stage_scale"], 1.0)
+            self.assertEqual(ov["stage_top_share"], 0.0)
+            self.assertGreater(ov["stage_blur"], 0)
+            self.assertIn("stage_veil", ov)
+            self.assertIn("background", ov["strip"])
 
         # Look desktop configs validate via mojave.toml + mojave-dark.toml
         look_mojave = tomllib.loads((LOOKS_DIR / "mojave" / "mojave.toml").read_text())

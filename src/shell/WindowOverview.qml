@@ -310,7 +310,7 @@ PanelWindow {
         scale: overview.width > 0 ? overview.between(1, overview.stageScale) : 1
 
         RectangularShadow {
-            visible: overview.looks.stage_shadow !== undefined
+            visible: overview.stageScale < 1 && overview.looks.stage_shadow !== undefined
             anchors.fill: parent
             color: ThemeValues.color(overview.looks.stage_shadow?.color ?? "#00000000")
             blur: (overview.looks.stage_shadow?.blur ?? 0) / overview.stageScale
@@ -321,6 +321,50 @@ PanelWindow {
             anchors.fill: parent
             fill: overview.desktopFill
             themeDirectory: overview.themeDirectory
+        }
+        ShaderEffectSource {
+            id: blurredStageSource
+            visible: false
+            sourceItem: desktopFill
+            textureSize: Qt.size(Math.max(1, Math.round(overview.width / 2)),
+                                 Math.max(1, Math.round(overview.height / 2)))
+            smooth: true
+            live: false
+            function refresh() {
+                if ((overview.looks.stage_blur ?? 0) > 0 && overview.width > 0 && overview.height > 0) {
+                    scheduleUpdate()
+                }
+            }
+            Component.onCompleted: refresh()
+            Connections {
+                target: desktopFill
+                function onFillChanged() { blurredStageSource.refresh() }
+                function onReadyChanged() { if (desktopFill.ready) blurredStageSource.refresh() }
+                function onWidthChanged() { blurredStageSource.refresh() }
+                function onHeightChanged() { blurredStageSource.refresh() }
+            }
+            Connections {
+                target: overview
+                function onOpenChanged() { if (overview.open) blurredStageSource.refresh() }
+            }
+        }
+        MultiEffect {
+            visible: (overview.looks.stage_blur ?? 0) > 0
+            anchors.fill: parent
+            source: blurredStageSource
+            blurEnabled: visible
+            blur: 1.0
+            blurMax: Math.min(64, Math.round(3 * (overview.looks.stage_blur ?? 0)))
+            layer.enabled: visible
+            layer.textureSize: Qt.size(Math.max(1, Math.round(overview.width / 2)),
+                                       Math.max(1, Math.round(overview.height / 2)))
+            opacity: overview.shown
+        }
+        Rectangle {
+            visible: overview.looks.stage_veil !== undefined
+            anchors.fill: parent
+            color: ThemeValues.color(overview.looks.stage_veil ?? "#00000000")
+            opacity: overview.shown
         }
     }
 
@@ -360,6 +404,21 @@ PanelWindow {
         width: parent.width
         height: (overview.stripLooks.top ?? 22) + overview.stripPictureHeight
         y: (overview.shown - 1) * (overview.stripLooks.slide ?? 30)
+
+        Fill {
+            visible: overview.stripLooks.background !== undefined
+            width: parent.width
+            height: parent.height + (overview.stripLooks.bottom_padding ?? 38)
+            fill: overview.stripLooks.background ?? ({ color: "#00000000" })
+            themeDirectory: overview.themeDirectory
+        }
+        Rectangle {
+            visible: overview.stripLooks.separator !== undefined
+            y: parent.height + (overview.stripLooks.bottom_padding ?? 38) - 1
+            width: parent.width
+            height: 1
+            color: ThemeValues.color(overview.stripLooks.separator ?? "#00000000")
+        }
 
         Repeater {
             model: overview.desktopCount
@@ -700,7 +759,7 @@ PanelWindow {
             // the icon.
             Image {
                 readonly property var shadow: overview.looks.group_icon_shadow ?? ({})
-                visible: overview.looks.group_icon_shadow !== undefined
+                visible: overview.looks.group_icon_shadow?.image !== undefined
                 source: visible ? "file://" + overview.themeDirectory + "/" + shadow.image : ""
                 width: shadow.size ?? 0
                 height: shadow.size ?? 0

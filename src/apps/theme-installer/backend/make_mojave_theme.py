@@ -122,6 +122,9 @@ VARIANT_DEFAULTS = {
         "btn_maximize": "#28c940",
         "btn_inactive": "#dcdcdc",
         "btn_inactive_rim": "#b6b6b6",
+        "overview_veil": "#0000002e",
+        "overview_strip_bg": "#f5f5f738",
+        "overview_strip_sep": "#ffffff33",
     },
     "dark": {
         "theme_name": "Mojave Dark",
@@ -195,6 +198,9 @@ VARIANT_DEFAULTS = {
         "btn_maximize": "#28c940",
         "btn_inactive": "#525254",
         "btn_inactive_rim": "#3a3a3c",
+        "overview_veil": "#0000004d",
+        "overview_strip_bg": "#1c1c1e66",
+        "overview_strip_sep": "#ffffff1f",
     },
 }
 
@@ -1530,12 +1536,13 @@ other_color = "#ffffff38"
 [window_overview]
 drawn_by = "shell"
 backdrop = {{ gradient = ["#3d3f44", "#2b2d31"] }}
-stage_scale = 0.697
-stage_top_share = 0.1775
-stage_shadow = {{ color = "#00000080", blur = 14 }}
-windows_top_share = 0.206
-windows_bottom_share = 0.769
-windows_side_margin = 28
+stage_scale = 1.0
+stage_top_share = 0.0
+stage_blur = 14
+stage_veil = "{palette["overview_veil"]}"
+windows_top_share = 0.19
+windows_bottom_share = 0.85
+windows_side_margin = 36
 most_window_scale = 0.85
 group_gap = 50
 group_icon_size = 48
@@ -1556,6 +1563,9 @@ name_gap = 14
 slide = 30
 picture_gap = 80
 close_delay_ms = 800
+background = {{ color = "{palette["overview_strip_bg"]}" }}
+separator = "{palette["overview_strip_sep"]}"
+bottom_padding = 38
 
 [menu]
 background = "{palette["menu_bg"]}"

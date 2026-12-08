@@ -250,9 +250,11 @@ With `drawn_by = "shell"`, the desktop steps back onto a stage on a backdrop, an
 [window_overview]
 drawn_by = "shell"
 backdrop = { color = "#2c333a" }      # any fill
-stage_scale = 0.8                     # the desktop's picture, shrunk to this share of the screen
+stage_scale = 0.8                     # the desktop's picture, shrunk to this share of the screen (1.0 keeps it in place)
 stage_top_share = 0.1                 # optional: where the stage's top is, as a share of the screen's height; without it the stage is centred
-stage_shadow = { color = "#00000080", blur = 14 }   # optional
+stage_shadow = { color = "#00000080", blur = 14 }   # optional (drawn when stage_scale < 1)
+stage_blur = 14                       # optional: cached Gaussian blur radius over the stage wallpaper
+stage_veil = "#0000002e"              # optional: colour veil over the stage wallpaper
 windows_top_share = 0.12              # the area the windows lie in: its top and bottom as shares of the
 windows_bottom_share = 0.84           # screen's height, and its distance from the screen's sides
 windows_side_margin = 40
@@ -277,6 +279,9 @@ mark_color = "#c8c8c8"
 name_gap = 14
 slide = 30                            # how far the strip slides in from above
 picture_gap = 80                      # between two desktops' pictures; the row stands in the screen's middle
+background = { color = "#1c1c1e66" }  # optional: fill behind the strip along the top edge
+separator = "#ffffff1f"               # optional: one-pixel rule along the strip backdrop's bottom
+bottom_padding = 38                   # optional: space below the thumbnails included in the strip backdrop
 # Optional: the button that removes a desktop. Once the pointer has rested
 # on a picture, the button sits with its middle on the picture's top left corner.
 close_button = { image = "images/close.png", pressed = "images/close-pressed.png", size = 30 }

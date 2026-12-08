@@ -535,4 +535,67 @@ import_brings = [
     "Properly aligned Arrow, I-beam, and spinning wait cursors from SkyLight CursorAsset",
 ]
 
+# Yosemite-Mojave Mission Control: full-screen wallpaper in place with cached
+# blur/veil and translucent Spaces strip.
+[[update]]
+revision = 12
+
+[update.settings."window_overview"]
+stage_blur = 14
+
+[update.settings."window_overview.strip"]
+bottom_padding = 38
+
+[[update.corrections]]
+table = "window_overview"
+key = "stage_scale"
+was = 0.697
+now = 1.0
+
+[[update.corrections]]
+table = "window_overview"
+key = "stage_top_share"
+was = 0.1775
+now = 0.0
+
+[[update.corrections]]
+table = "window_overview"
+key = "windows_top_share"
+was = 0.206
+now = 0.19
+
+[[update.corrections]]
+table = "window_overview"
+key = "windows_bottom_share"
+was = 0.769
+now = 0.85
+
+[[update.corrections]]
+table = "window_overview"
+key = "windows_side_margin"
+was = 28
+now = 36
+
+[[update]]
+revision = 13
+themes = ["mojave"]
+
+[update.settings."window_overview"]
+stage_veil = "#0000002e"
+
+[update.settings."window_overview.strip"]
+background = { color = "#f5f5f738" }
+separator = "#ffffff33"
+
+[[update]]
+revision = 14
+themes = ["mojave-dark"]
+
+[update.settings."window_overview"]
+stage_veil = "#0000004d"
+
+[update.settings."window_overview.strip"]
+background = { color = "#1c1c1e66" }
+separator = "#ffffff1f"
+
 
