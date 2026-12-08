@@ -12,8 +12,11 @@
 #include <unordered_map>
 
 #include <wayland-server-core.h>
+extern "C"
+{
 #include <wlr/types/wlr_compositor.h>
 #include <wlr/types/wlr_seat.h>
+}
 
 #include <wayfire/core.hpp>
 #include <wayfire/option-wrapper.hpp>

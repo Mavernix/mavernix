@@ -510,4 +510,23 @@ key = "pane_slice"
 was = [6, 6, 6, 6]
 now = [3, 3, 3, 3]
 
+# Exact 2:1 control pairs, trimmed transparent bezels, and proper popup right cap slice.
+[[update]]
+revision = 10
+import_brings = [
+    "Trimmed 2:1 button, dropdown, and slider control images for crisp Qt/GTK rendering",
+]
+
+[[update.corrections]]
+table = "controls.button"
+key = "slice"
+was = [5, 8, 5, 8]
+now = [5, 5, 5, 5]
+
+[[update.corrections]]
+table = "controls.popup_button"
+key = "slice"
+was = [5, 8, 5, 12]
+now = [5, 18, 5, 6]
+
 

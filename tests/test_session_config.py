@@ -1379,6 +1379,8 @@ class TestMojaveTheme(SessionTestCase):
                         w, h = im.size
                     self.assertGreater(w - right * d, left * d)
                     self.assertGreater(h - bottom * d, top * d)
+                with Image.open(p1) as im1, Image.open(p2) as im2:
+                    self.assertEqual(im2.size, (im1.width * 2, im1.height * 2))
 
             app_out = Path(self.folder.name) / f"app-theme-{td.name}"
             self.run_script("make_app_theme.py", td, app_out)

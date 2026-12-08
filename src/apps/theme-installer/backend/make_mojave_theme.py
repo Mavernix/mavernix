@@ -335,11 +335,20 @@ class CarCatalog:
 
 
 def save_pair(img1, img2, target_base):
-    """Saves a 1x and @2x PNG pair to target_base (without suffix)."""
+    """Saves a 1x and @2x PNG pair with an exact 2:1 pixel ratio."""
     target_base = Path(target_base)
     target_base.parent.mkdir(parents=True, exist_ok=True)
-    img1.convert("RGBA").save(target_base.with_suffix(".png"))
-    img2.convert("RGBA").save(target_base.parent / f"{target_base.stem}@2x.png")
+    im2 = img2.convert("RGBA")
+    if im2.width > 1 and im2.height > 1 and (im2.width % 2 or im2.height % 2):
+        w2 = max(2, im2.width - (im2.width % 2))
+        h2 = max(2, im2.height - (im2.height % 2))
+        im2 = im2.resize((w2, h2), Image.LANCZOS)
+    im1 = img1.convert("RGBA")
+    expected_1x = (max(1, im2.width // 2), max(1, im2.height // 2))
+    if im1.size != expected_1x:
+        im1 = im2.resize(expected_1x, Image.LANCZOS)
+    im1.save(target_base.with_suffix(".png"))
+    im2.save(target_base.parent / f"{target_base.stem}@2x.png")
 
 
 def tint_mask(image, hex_color):
@@ -909,6 +918,43 @@ def extract_controls(catalogs, palette, images_dir):
     write_control("slider-thumb-pressed", knob_pat, state=2, fallback_size=(16, 16), radius=8, fill_hex=palette["button_pressed"])
     write_control("slider-thumb-disabled", knob_pat, state=4, fallback_size=(16, 16), radius=8, fill_hex=palette["control_fill"])
 
+    trim_control_group(
+        controls_dir, "button",
+        ["button", "button-pressed", "button-default", "button-default-pressed",
+         "button-box", "button-pressed-box", "button-disabled-box",
+         "button-default-box", "button-default-pressed-box"],
+    )
+    trim_control_group(controls_dir, "button-small", ["button-small", "button-small-pressed", "button-small-disabled"])
+    trim_control_group(controls_dir, "popup", ["popup", "popup-pressed", "popup-disabled"])
+
+
+def trim_control_group(controls_dir, normal_name, all_names):
+    """Trims transparent bezel padding from a group of @2x controls and rebuilds 1x."""
+    ref_2x = controls_dir / f"{normal_name}@2x.png"
+    if not ref_2x.is_file():
+        return
+    with Image.open(ref_2x) as ref_im:
+        bbox = ref_im.convert("RGBA").getchannel("A").getbbox()
+        w, h = ref_im.size
+    if not bbox:
+        return
+    x0, y0, x1, y1 = bbox
+    box = (x0 & ~1, y0 & ~1, min(w, (x1 + 1) & ~1), min(h, (y1 + 1) & ~1))
+    cw, ch = box[2] - box[0], box[3] - box[1]
+    if box == (0, 0, w, h) or cw < 16 or ch < 16:
+        return
+    for name in all_names:
+        p2 = controls_dir / f"{name}@2x.png"
+        p1 = controls_dir / f"{name}.png"
+        if not p2.is_file():
+            continue
+        with Image.open(p2) as im2:
+            if im2.size != (w, h):
+                continue
+            cropped = im2.convert("RGBA").crop(box)
+        cropped.save(p2)
+        cropped.resize((cw // 2, ch // 2), Image.LANCZOS).save(p1)
+
 
 def extract_wallpapers(root, output_dir):
     """Extracts Mojave Light & Dark wallpapers from Desktop Pictures (or Mojave.heic)."""
@@ -1185,10 +1231,10 @@ button_inset = [14, 14]
 button_padding = 18
 button_min_width = 88
 button_height = 26
-button = {{ image = "images/controls/button.png", slice = [5, 8, 5, 8] }}
-button_pressed = {{ image = "images/controls/button-pressed.png", slice = [5, 8, 5, 8] }}
-button_default = {{ image = "images/controls/button-default.png", slice = [5, 8, 5, 8] }}
-button_default_pressed = {{ image = "images/controls/button-default-pressed.png", slice = [5, 8, 5, 8] }}
+button = {{ image = "images/controls/button.png", slice = [5, 5, 5, 5] }}
+button_pressed = {{ image = "images/controls/button-pressed.png", slice = [5, 5, 5, 5] }}
+button_default = {{ image = "images/controls/button-default.png", slice = [5, 5, 5, 5] }}
+button_default_pressed = {{ image = "images/controls/button-default-pressed.png", slice = [5, 5, 5, 5] }}
 button_default_text_color = "{palette["accent_text"]}"
 button_text_baseline_row = 17
 top_share = 0.22
@@ -1218,9 +1264,9 @@ button_height = 24
 button_width = 128
 button_padding = 16
 button_text_baseline_row = 16
-button = {{ image = "images/controls/button-small.png", slice = [5, 8, 5, 8] }}
-button_pressed = {{ image = "images/controls/button-small-pressed.png", slice = [5, 8, 5, 8] }}
-button_disabled = {{ image = "images/controls/button-small-disabled.png", slice = [5, 8, 5, 8] }}
+button = {{ image = "images/controls/button-small.png", slice = [5, 5, 5, 5] }}
+button_pressed = {{ image = "images/controls/button-small-pressed.png", slice = [5, 5, 5, 5] }}
+button_disabled = {{ image = "images/controls/button-small-disabled.png", slice = [5, 5, 5, 5] }}
 button_disabled_text_color = "{palette["disabled_text"]}"
 
 [app_store]
@@ -1762,7 +1808,7 @@ bottom_line = "{accent}"
 text_color = "{palette["accent_text"]}"
 
 [controls.button]
-slice = [5, 8, 5, 8]
+slice = [5, 5, 5, 5]
 normal = "images/controls/button-box.png"
 pressed = "images/controls/button-pressed-box.png"
 disabled = "images/controls/button-disabled-box.png"
@@ -1806,7 +1852,7 @@ pane = "images/controls/tab-pane.png"
 pane_slice = [3, 3, 3, 3]
 
 [controls.popup_button]
-slice = [5, 8, 5, 12]
+slice = [5, 18, 5, 6]
 normal = "images/controls/popup.png"
 pressed = "images/controls/popup-pressed.png"
 disabled = "images/controls/popup-disabled.png"
