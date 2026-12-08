@@ -1313,12 +1313,6 @@ def main():
             fail("dock.window_reflection_blur must be between 0 and 12")
         plugins.append("dock-window-reflections")
         sections.append(["[dock-window-reflections]", f"blur = {spread}"])
-    if theme.get("controls", {}).get("sidebar_color") and config.get("blur", {}).get("sidebar_vibrancy", True):
-        excludes = config.get("blur", {}).get("vibrancy_exclude", [])
-        if not isinstance(excludes, list) or not all(isinstance(item, str) for item in excludes):
-            fail("blur.vibrancy_exclude must be a list of app_id strings")
-        plugins.append("wallpaper-vibrancy")
-        sections.append(["[wallpaper-vibrancy]", f"exclude = {', '.join(excludes)}"])
     # [session] note_closed_programs: a line in the journal when a program
     # with a window loses its connection (the closed-programs plugin).
     if config.get("session", {}).get("note_closed_programs", True):

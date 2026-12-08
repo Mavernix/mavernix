@@ -194,14 +194,6 @@ def kvantum_color(text):
     return f"#{alpha:02x}{red:02x}{green:02x}{blue:02x}"
 
 
-def css_color(text):
-    """A theme colour ("#rrggbb" or "#rrggbbaa") as GTK CSS reads it."""
-    red, green, blue, alpha = color_tuple(text)
-    if alpha == 255:
-        return f"#{red:02x}{green:02x}{blue:02x}"
-    return f"rgba({red}, {green}, {blue}, {alpha / 255:.3f})"
-
-
 BAR_PICTURE_WIDTH = 4
 BAR_PICTURE_HEIGHT = 32
 
@@ -277,9 +269,8 @@ def write_kvantum_theme(theme, theme_directory, output_directory):
     settings = read_kvantum_settings(base_directory / f"{base_name}.kvconfig")
 
     # Translucent, blurred windows are not inherited from the stock theme.
-    sidebar_color = controls.get("sidebar_color")
     general = settings["%General"]
-    general["translucent_windows"] = "true" if sidebar_color else "false"
+    general["translucent_windows"] = "false"
     general["blurring"] = "false"
     general["popup_blurring"] = "false"
 
@@ -287,9 +278,8 @@ def write_kvantum_theme(theme, theme_directory, output_directory):
     if "window_color" in controls:
         settings["Window"]["interior"] = "false"
         window_color = kvantum_color(controls["window_color"])
-        sidebar_kv = kvantum_color(sidebar_color) if sidebar_color else window_color
-        colors["window.color"] = sidebar_kv
-        colors["inactive.window.color"] = sidebar_kv
+        colors["window.color"] = window_color
+        colors["inactive.window.color"] = window_color
         colors["button.color"] = window_color
     if "text_color" in controls:
         # Inactive colours too: left out, Kvantum defaults them to dark.
@@ -302,9 +292,9 @@ def write_kvantum_theme(theme, theme_directory, output_directory):
         colors["base.color"] = base_color
         colors["inactive.base.color"] = base_color
         # Stock themes may make file managers' views see-through.
-        for hack in ("transparent_dolphin_view", "transparent_pcmanfm_view"):
+        for hack in ("transparent_dolphin_view", "transparent_pcmanfm_view",
+                     "transparent_pcmanfm_sidepane"):
             settings["Hacks"][hack] = "false"
-        settings["Hacks"]["transparent_pcmanfm_sidepane"] = "true" if sidebar_color else "false"
     if "highlight_color" in controls:
         highlight_color = kvantum_color(controls["highlight_color"])
         colors["highlight.color"] = highlight_color
@@ -625,28 +615,12 @@ def gtk_css(theme, theme_directory, version):
         "",
     ]
 
-    sidebar_color = controls.get("sidebar_color")
     if "window_color" in controls:
         text_rule = f" color: {controls['text_color']};" if "text_color" in controls else ""
-        if sidebar_color:
-            sb_css = css_color(sidebar_color)
-            win_css = css_color(controls["window_color"])
-            base_css = css_color(controls.get("base_color", controls["window_color"]))
-            lines += [
-                f"window, .background {{ background-color: {sb_css};{text_rule} }}",
-                f"dialog, messagedialog, popover, .content-pane, notebook > stack {{ background-color: {win_css}; }}",
-                f".view, treeview.view, textview, textview text, iconview, flowbox {{ background-color: {base_css}; }}",
-                f"placessidebar, stacksidebar, .navigation-sidebar, .sidebar-pane {{ background-color: {sb_css}; }}",
-                "placessidebar list, placessidebar scrolledwindow, placessidebar viewport,",
-                "stacksidebar list, stacksidebar scrolledwindow, stacksidebar viewport,",
-                ".navigation-sidebar, .sidebar-pane scrolledwindow { background-color: transparent; }",
-                "",
-            ]
-        else:
-            lines += [
-                f"window, dialog, .background {{ background-color: {controls['window_color']};{text_rule} }}",
-                "",
-            ]
+        lines += [
+            f"window, dialog, .background {{ background-color: {controls['window_color']};{text_rule} }}",
+            "",
+        ]
 
     if "highlight_color" in controls:
         selected_text = controls.get("highlight_text_color", "#ffffff")
@@ -660,12 +634,9 @@ def gtk_css(theme, theme_directory, version):
     if version == "gtk-4.0":
         adw_colors = []
         if "window_color" in controls:
-            sb_css = css_color(sidebar_color) if sidebar_color else controls["window_color"]
             adw_colors.append(f"@define-color window_bg_color {controls['window_color']};")
             adw_colors.append(f"@define-color headerbar_bg_color {controls['window_color']};")
-            adw_colors.append(f"@define-color sidebar_bg_color {sb_css};")
-            adw_colors.append(f"@define-color sidebar_backdrop_color {sb_css};")
-            adw_colors.append(f"@define-color secondary_sidebar_bg_color {sb_css};")
+            adw_colors.append(f"@define-color sidebar_bg_color {controls['window_color']};")
         if "text_color" in controls:
             adw_colors.append(f"@define-color window_fg_color {controls['text_color']};")
             adw_colors.append(f"@define-color view_fg_color {controls['text_color']};")

@@ -112,7 +112,6 @@ VARIANT_DEFAULTS = {
         "notif_banner_sub": "#4d4d52",
         "installer_bg": "#ececec",
         "installer_sidebar": "#e2e4e8",
-        "sidebar_vibrancy": "#e4e5e8c0",
         "installer_pane": "#ffffff",
         "lock_box_start": "#f2f3f5",
         "lock_box_end": "#e5e6e8",
@@ -192,7 +191,6 @@ VARIANT_DEFAULTS = {
         "notif_banner_sub": "#c7c7cc",
         "installer_bg": "#2b2b2e",
         "installer_sidebar": "#232326",
-        "sidebar_vibrancy": "#28282bc2",
         "installer_pane": "#1e1e20",
         "lock_box_start": "#2c2c2e",
         "lock_box_end": "#232325",
@@ -1826,7 +1824,6 @@ size = 24
 [controls]
 kvantum_base = "{palette["kvantum_base"]}"
 {dark_kvantum_line}window_color = "{palette["window_bg"]}"
-sidebar_color = "{palette["sidebar_vibrancy"]}"
 text_color = "{palette["control_text"]}"
 base_color = "{palette["base_bg"]}"
 highlight_color = "{accent}"
