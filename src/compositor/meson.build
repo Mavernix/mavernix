@@ -29,3 +29,4 @@ subdir('x11-settings')
 subdir('x11-windows')
 
 subdir('dock-window-reflections')
+subdir('wallpaper-vibrancy')

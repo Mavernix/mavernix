@@ -35,6 +35,7 @@ kvantum_base = "KvFlatLight"   # the stock Kvantum theme that covers everything 
 dark = false                   # optional: true for a dark theme, so GTK starts from its dark variant
                                #   and programs that ask "is the desktop dark?" are told yes
 window_color = "#efefef"       # the body of windows and dialogs
+sidebar_color = "#e4e5e8c2"    # optional: translucent sidebar colour for wallpaper vibrancy
 text_color = "#202020"
 base_color = "#ffffff"         # optional: the background of lists and text areas
 highlight_color = "#3a6ea5"    # optional: what marks a selected item...

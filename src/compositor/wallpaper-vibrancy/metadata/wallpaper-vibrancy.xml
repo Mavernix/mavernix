@@ -1,0 +1,13 @@
+<?xml version='1.0' encoding='utf-8'?>
+<wayfire>
+  <plugin name="wallpaper-vibrancy">
+    <_short>Wallpaper vibrancy</_short>
+    <_long>Composites a pre-blurred wallpaper backdrop behind translucent window sidebars without per-frame Kawase passes.</_long>
+    <category>Effects</category>
+    <option name="exclude" type="string">
+      <_short>Excluded app IDs</_short>
+      <_long>Comma-separated list of app_id values to opt out of wallpaper vibrancy.</_long>
+      <default></default>
+    </option>
+  </plugin>
+</wayfire>
