@@ -100,6 +100,8 @@ VARIANT_DEFAULTS = {
         "dock_grid_label": "#1d1d1f",
         "dock_grid_title": "#1d1d1f99",
         "dock_grid_selection": "#0000001a",
+        "volume_seg_fill": "#3c3c40cc",
+        "volume_seg_track": "#00000028",
         "notif_list_bg": "#efeff2cc",
         "notif_list_section": "#e2e2e6c0",
         "notif_list_text": "#1d1d1f",
@@ -177,6 +179,8 @@ VARIANT_DEFAULTS = {
         "dock_grid_label": "#ffffff",
         "dock_grid_title": "#ffffff99",
         "dock_grid_selection": "#ffffff24",
+        "volume_seg_fill": "#ffffffa6",
+        "volume_seg_track": "#00000080",
         "notif_list_bg": "#242426cc",
         "notif_list_section": "#323236c8",
         "notif_list_text": "#ffffffeb",
@@ -1743,13 +1747,16 @@ icon_size = 64
 {volume_pictures_block}
 [volume_display.segments]
 count = 16
-width = 7
-height = 9
-pitch = 9
-left = 29
-top = 164
-color = "{palette["text"]}"
-empty_color = "{palette["menu_sep"]}"
+width = 9
+height = 6
+pitch = 10
+left = 20
+top = 168
+color = "{palette["volume_seg_fill"]}"
+empty_color = "#00000000"
+track_color = "{palette["volume_seg_track"]}"
+track_padding = 1
+track_radius = 2
 
 [animation.volume_display]
 stay_ms = 1100

@@ -106,6 +106,20 @@ PanelWindow {
 
         readonly property int segmentCount: display.segmentLooks.count ?? 16
         readonly property int filled: muted ? 0 : Math.round(display.outputVolume.loudness * segmentCount)
+        Rectangle {
+            readonly property real pad: display.segmentLooks.track_padding ?? 1
+            readonly property real segLeft: display.segmentLooks.left ?? 20
+            readonly property real segWidth: display.segmentLooks.width ?? 8
+            readonly property real segHeight: display.segmentLooks.height ?? 8
+            readonly property real segPitch: display.segmentLooks.pitch ?? 10
+            visible: display.segmentLooks.track_color !== undefined
+            x: segLeft - pad
+            y: (display.segmentLooks.top ?? 160) - pad
+            width: (parent.segmentCount - 1) * segPitch + segWidth + 2 * pad
+            height: segHeight + 2 * pad
+            radius: display.segmentLooks.track_radius ?? 2
+            color: ThemeValues.color(display.segmentLooks.track_color ?? "#00000000")
+        }
         Repeater {
             model: parent.segmentCount
             Rectangle {

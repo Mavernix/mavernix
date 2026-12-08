@@ -736,3 +736,79 @@ table = "dock"
 key = "headroom"
 was = 6
 now = 1
+
+# Post-Yosemite recessed segment track for the Mojave volume HUD.
+[[update]]
+revision = 20
+
+[update.settings."volume_display.segments"]
+track_padding = 1
+track_radius = 2
+
+[[update.corrections]]
+table = "volume_display.segments"
+key = "width"
+was = 7
+now = 9
+
+[[update.corrections]]
+table = "volume_display.segments"
+key = "height"
+was = 9
+now = 6
+
+[[update.corrections]]
+table = "volume_display.segments"
+key = "pitch"
+was = 9
+now = 10
+
+[[update.corrections]]
+table = "volume_display.segments"
+key = "left"
+was = 29
+now = 20
+
+[[update.corrections]]
+table = "volume_display.segments"
+key = "top"
+was = 164
+now = 168
+
+[[update]]
+revision = 21
+themes = ["mojave"]
+
+[update.settings."volume_display.segments"]
+track_color = "#00000028"
+
+[[update.corrections]]
+table = "volume_display.segments"
+key = "color"
+was = "#1d1d1f"
+now = "#3c3c40cc"
+
+[[update.corrections]]
+table = "volume_display.segments"
+key = "empty_color"
+was = "#00000018"
+now = "#00000000"
+
+[[update]]
+revision = 22
+themes = ["mojave-dark"]
+
+[update.settings."volume_display.segments"]
+track_color = "#00000080"
+
+[[update.corrections]]
+table = "volume_display.segments"
+key = "color"
+was = "#ffffffeb"
+now = "#ffffffa6"
+
+[[update.corrections]]
+table = "volume_display.segments"
+key = "empty_color"
+was = "#ffffff1c"
+now = "#00000000"

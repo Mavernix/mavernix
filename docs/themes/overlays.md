@@ -125,6 +125,9 @@ left = 21                      # the first one's, from the display's left edge
 top = 90
 color = "#ffffff"
 empty_color = "#ffffff40"
+track_color = "#00000080"      # optional: recessed track behind all segments
+track_padding = 1              # optional: pixels the track extends around the segments
+track_radius = 2               # optional: corner radius of the track
 ```
 
 ## Lock screen
