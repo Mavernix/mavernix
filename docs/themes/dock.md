@@ -100,6 +100,7 @@ full_icon = "user-trash-full"
 background = "#1e1e1e99"  # a bubble with fully round ends
 text_color = "#ffffff"
 height = 20
+corner_radius = 5         # optional; height / 2 (round ends) if left out
 padding = 11              # space beside the text
 pointer_width = 12        # a triangle under the bubble's middle; 0 for none
 pointer_height = 6

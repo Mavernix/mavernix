@@ -177,6 +177,25 @@ PanelWindow {
     readonly property int columns: looks.columns ?? 6
     readonly property int rows: looks.rows ?? 4
     readonly property int perPage: columns * rows
+    // Scale the grid proportionally to each screen while keeping it inside
+    // the search field above and the page dots below.
+    readonly property real baseColumnPitch: looks.column_pitch ?? 160
+    readonly property real baseRowPitch: looks.row_pitch ?? 120
+    readonly property real searchBottom: (searchLooks.top ?? 24) + (searchLooks.height ?? 28) + 20
+    readonly property real dotsReserve: (dotLooks.center_above_bottom ?? 40) + 28
+    readonly property real gridScale: {
+        if (width <= 0 || height <= 0) {
+            return 1
+        }
+        const fitW = (width * 0.86) / (columns * baseColumnPitch)
+        const fitH = Math.max(200, height - searchBottom - dotsReserve) / (rows * baseRowPitch)
+        return Math.max(0.6, Math.min(1.55, Math.min(fitW, fitH)))
+    }
+    readonly property real scaledColumnPitch: Math.round(baseColumnPitch * gridScale)
+    readonly property real scaledRowPitch: Math.round(baseRowPitch * gridScale)
+    readonly property real scaledIconSize: Math.round((looks.icon_size ?? 64) * gridScale)
+    readonly property real scaledGridTop: Math.round(
+        searchBottom + Math.max(0, (height - searchBottom - dotsReserve - rows * scaledRowPitch) / 2))
     readonly property int pageCount: Math.max(1, Math.ceil(applications.length / perPage))
     onPageCountChanged: jumpToPage(Math.min(page, pageCount - 1))
 
@@ -421,14 +440,16 @@ PanelWindow {
 
                                     readonly property int column: index % grid.columns
                                     readonly property int row: Math.floor(index / grid.columns)
-                                    readonly property real iconSize: grid.looks.icon_size ?? 64
+                                    readonly property real iconSize: grid.scaledIconSize
+                                    readonly property real labelBaseline: Math.round(
+                                        (grid.looks.label_baseline ?? ((grid.looks.icon_size ?? 64) + 18)) * grid.gridScale)
 
                                     // Columns are spread evenly about the page's middle.
-                                    width: grid.looks.column_pitch ?? 160
-                                    height: grid.looks.row_pitch ?? 120
+                                    width: grid.scaledColumnPitch
+                                    height: grid.scaledRowPitch
                                     x: Math.round(content.width / 2 + (column - grid.columns / 2) * width)
-                                       + (grid.looks.columns_shift ?? 0)
-                                    y: (grid.looks.first_row_top ?? 80) + row * height
+                                       + Math.round((grid.looks.columns_shift ?? 0) * grid.gridScale)
+                                    y: grid.scaledGridTop + row * height
 
                                     Image {
                                         id: icon
@@ -463,11 +484,13 @@ PanelWindow {
                                         horizontalAlignment: Text.AlignHCenter
                                         elide: Text.ElideRight
                                         // Placed by its baseline.
-                                        y: (grid.looks.label_baseline ?? (cell.iconSize + 18)) - baselineOffset
+                                        y: cell.labelBaseline - baselineOffset
                                         text: ApplicationName.of(cell.modelData, grid.choices)
                                         color: ThemeValues.color(grid.looks.label_color ?? "#ffffff")
                                         font.family: grid.theme.fonts.app_grid_label.family
-                                        font.pixelSize: grid.theme.fonts.app_grid_label.size
+                                        font.pixelSize: Math.round(
+                                            grid.theme.fonts.app_grid_label.size
+                                            * Math.max(0.85, Math.min(1.25, grid.gridScale)))
                                         font.bold: grid.theme.fonts.app_grid_label.bold ?? false
                                         style: grid.looks.label_shadow_color !== undefined ? Text.Raised : Text.Normal
                                         styleColor: ThemeValues.color(grid.looks.label_shadow_color ?? "#00000000")
@@ -480,7 +503,7 @@ PanelWindow {
                                         acceptedButtons: Qt.LeftButton | Qt.RightButton
                                         anchors.horizontalCenter: parent.horizontalCenter
                                         width: cell.iconSize + 24
-                                        height: (grid.looks.label_baseline ?? (cell.iconSize + 18)) + 6
+                                        height: cell.labelBaseline + 6
 
                                         readonly property real dragStartDistance: 8
                                         property real pressedX: 0

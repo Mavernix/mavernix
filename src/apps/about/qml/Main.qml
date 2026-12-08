@@ -8,6 +8,7 @@
 // window's frame and title bar are the compositor's, like any window's.
 
 import QtQuick
+import QtQuick.Effects
 import QtQuick.Window
 // The shell's components for theme values: Fill draws any "fill" of a
 // theme, PushButton a button from a theme's table, ThemeValues reads its
@@ -118,8 +119,20 @@ Window {
     // (The smallest and largest sizes are tied to what is wanted, not to
     // `width` and `height`: those are also set by the compositor, and a
     // size it sets once would then stay for good.)
-    readonly property real wantedWidth: looks.width ?? 320
-    readonly property real wantedHeight: footer.y + footerLines.length * footerPitch + (looks.bottom_gap ?? 16)
+    readonly property bool tabbed: looks.layout === "tabs"
+    readonly property real wantedWidth: looks.width ?? (tabbed ? 586 : 320)
+    readonly property real wantedHeight: tabbed
+        ? (looks.height ?? 354)
+        : (footer.y + footerLines.length * footerPitch + (looks.bottom_gap ?? 16))
+    property int activeTab: 0
+    readonly property var tabNames: [
+        words.tab_overview ?? "Overview",
+        words.tab_displays ?? "Displays",
+        words.tab_storage ?? "Storage",
+        words.tab_support ?? "Support",
+        words.tab_service ?? "Service"
+    ]
+    readonly property var storageInfo: machine.storageStats()
     width: wantedWidth
     height: wantedHeight
     minimumWidth: wantedWidth
@@ -127,6 +140,470 @@ Window {
     minimumHeight: wantedHeight
     maximumHeight: wantedHeight
     visible: true
+
+    // --- Yosemite-Catalina tabbed layout -----------------------------------------
+    Item {
+        visible: window.tabbed
+        anchors.fill: parent
+
+        // Top toolbar strip with centered segmented tab bar.
+        Rectangle {
+            id: tabToolbar
+            width: parent.width
+            height: 44
+            color: ThemeValues.color(looks.toolbar_bg ?? looks.background ?? "#ececec")
+
+            Rectangle {
+                anchors.bottom: parent.bottom
+                width: parent.width
+                height: 1
+                color: ThemeValues.color(looks.separator_color ?? "#c8c8c8")
+            }
+
+            Rectangle {
+                id: segmentedControl
+                anchors.centerIn: parent
+                width: tabRow.width + 2
+                height: 24
+                radius: 5
+                color: ThemeValues.color(looks.tab_bg ?? "#e0e0e0")
+                border.width: 1
+                border.color: ThemeValues.color(looks.tab_border ?? "#bdbdbd")
+
+                Row {
+                    id: tabRow
+                    x: 1
+                    y: 1
+                    height: 22
+
+                    Repeater {
+                        model: window.tabNames
+
+                        Rectangle {
+                            required property string modelData
+                            required property int index
+                            readonly property bool selected: window.activeTab === index
+                            width: Math.max(66, tabLabel.implicitWidth + 20)
+                            height: 22
+                            radius: 4
+                            color: selected
+                                ? ThemeValues.color(looks.tab_active_bg ?? "#ffffff")
+                                : "transparent"
+
+                            Text {
+                                id: tabLabel
+                                anchors.centerIn: parent
+                                text: modelData
+                                color: ThemeValues.color(selected
+                                    ? (looks.tab_active_text_color ?? looks.text_color ?? "#000000")
+                                    : (looks.tab_text_color ?? looks.text_color ?? "#000000"))
+                                font.family: window.typeFor("about_button").family
+                                font.pixelSize: window.typeFor("about_button").size
+                                font.bold: selected
+                            }
+
+                            MouseArea {
+                                anchors.fill: parent
+                                onClicked: window.activeTab = index
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // Tab 0: Overview (circle OS badge on left, OS name + hardware + buttons on right).
+        Item {
+            visible: window.activeTab === 0
+            anchors.top: tabToolbar.bottom
+            anchors.left: parent.left
+            anchors.right: parent.right
+            anchors.bottom: tabbedFooter.top
+
+            Item {
+                id: osBadge
+                x: 42
+                anchors.verticalCenter: parent.verticalCenter
+                anchors.verticalCenterOffset: -4
+                width: 152
+                height: 152
+
+                Rectangle {
+                    id: circleMask
+                    anchors.fill: parent
+                    anchors.margins: 4
+                    radius: width / 2
+                    visible: false
+                    layer.enabled: true
+                }
+                Shell.Fill {
+                    id: badgeWallpaper
+                    anchors.fill: circleMask
+                    visible: false
+                    themeDirectory: window.themeDirectory
+                    fill: window.theme.desktop?.background ?? ({ color: "#3d6b99" })
+                }
+                MultiEffect {
+                    anchors.fill: circleMask
+                    source: badgeWallpaper
+                    maskEnabled: true
+                    maskSource: circleMask
+                }
+                Rectangle {
+                    anchors.fill: parent
+                    radius: width / 2
+                    color: "transparent"
+                    border.width: 4
+                    border.color: ThemeValues.color(looks.circle_border ?? "#ffffff")
+                }
+            }
+
+            Column {
+                id: overviewColumn
+                x: 226
+                y: 26
+                width: window.wantedWidth - x - 26
+                spacing: 2
+
+                Text {
+                    width: parent.width
+                    elide: Text.ElideRight
+                    text: window.filled(wishes.heading ?? "{os_name}")
+                    color: ThemeValues.color(looks.text_color ?? "#000000")
+                    font.family: window.typeFor("about_heading").family
+                    font.pixelSize: 25
+                    font.bold: true
+                }
+
+                Text {
+                    id: tabbedVersion
+                    width: parent.width
+                    elide: Text.ElideRight
+                    text: window.versionLines.length > 0
+                        ? window.versionLines[window.versionIndex % window.versionLines.length] : ""
+                    color: ThemeValues.color(looks.version_color ?? looks.text_color ?? "#666666")
+                    font.family: window.typeFor("about_version").family
+                    font.pixelSize: window.typeFor("about_version").size
+
+                    MouseArea {
+                        anchors.fill: parent
+                        onClicked: window.versionIndex += 1
+                    }
+                }
+
+                Item { width: 1; height: 10 }
+
+                Text {
+                    visible: window.factFor("computer") !== ""
+                    width: parent.width
+                    elide: Text.ElideRight
+                    text: window.factFor("computer")
+                    color: ThemeValues.color(looks.text_color ?? "#000000")
+                    font.family: window.typeFor("about_label").family
+                    font.pixelSize: 12
+                    font.bold: true
+                }
+
+                Item { width: 1; height: 4 }
+
+                Repeater {
+                    model: window.rows
+
+                    Row {
+                        required property var modelData
+                        width: overviewColumn.width
+                        height: 20
+                        spacing: 6
+
+                        Text {
+                            text: modelData.label
+                            color: ThemeValues.color(looks.text_color ?? "#000000")
+                            font.family: window.typeFor("about_label").family
+                            font.pixelSize: window.typeFor("about_label").size
+                            font.bold: true
+                        }
+                        Text {
+                            width: overviewColumn.width - x
+                            elide: Text.ElideRight
+                            text: modelData.value
+                            color: ThemeValues.color(looks.text_color ?? "#000000")
+                            font.family: window.typeFor("about_value").family
+                            font.pixelSize: window.typeFor("about_value").size
+                        }
+                    }
+                }
+
+                Item { width: 1; height: 12 }
+
+                Row {
+                    spacing: 10
+
+                    Shell.PushButton {
+                        looks: window.looks
+                        fonts: window.fonts
+                        labelFont: window.typeFor("about_button")
+                        themeDirectory: window.themeDirectory
+                        text: words.more ?? "System Report…"
+                        width: Math.max(wantedWidth, looks.button_width ?? 128)
+                        enabled: window.moreStartsProgram || window.moreHasRows
+                        visible: enabled || window.keepsIdleButtons || window.showsMore
+                        onClicked: {
+                            if (window.moreStartsProgram) {
+                                launcher.run(wishes.more_command)
+                            } else {
+                                window.showsMore = true
+                            }
+                        }
+                    }
+
+                    Shell.PushButton {
+                        looks: window.looks
+                        fonts: window.fonts
+                        labelFont: window.typeFor("about_button")
+                        themeDirectory: window.themeDirectory
+                        text: words.update ?? "Software Update…"
+                        width: Math.max(wantedWidth, looks.button_width ?? 128)
+                        enabled: (wishes.update_command ?? []).length > 0
+                        visible: enabled || window.keepsIdleButtons
+                        onClicked: launcher.run(wishes.update_command)
+                    }
+                }
+            }
+        }
+
+        // Tab 1: Displays
+        Item {
+            visible: window.activeTab === 1
+            anchors.top: tabToolbar.bottom
+            anchors.left: parent.left
+            anchors.right: parent.right
+            anchors.bottom: tabbedFooter.top
+
+            Column {
+                anchors.centerIn: parent
+                width: window.wantedWidth - 80
+                spacing: 14
+
+                Repeater {
+                    model: Qt.application.screens
+
+                    Rectangle {
+                        required property var modelData
+                        width: parent.width
+                        height: 68
+                        radius: 8
+                        color: ThemeValues.color(looks.card_bg ?? "#14000000")
+                        border.width: 1
+                        border.color: ThemeValues.color(looks.separator_color ?? "#20000000")
+
+                        Row {
+                            anchors.fill: parent
+                            anchors.margins: 14
+                            spacing: 16
+
+                            Rectangle {
+                                width: 58
+                                height: 38
+                                anchors.verticalCenter: parent.verticalCenter
+                                radius: 4
+                                color: ThemeValues.color(looks.accent_color ?? "#2478d8")
+                                border.width: 2
+                                border.color: ThemeValues.color(looks.circle_border ?? "#ffffff")
+                            }
+
+                            Column {
+                                anchors.verticalCenter: parent.verticalCenter
+                                spacing: 3
+
+                                Text {
+                                    text: modelData.name + (modelData.devicePixelRatio > 1 ? "  (Retina)" : "")
+                                    color: ThemeValues.color(looks.text_color ?? "#000000")
+                                    font.family: window.typeFor("about_label").family
+                                    font.pixelSize: 13
+                                    font.bold: true
+                                }
+                                Text {
+                                    readonly property int pxW: Math.round(modelData.width * modelData.devicePixelRatio)
+                                    readonly property int pxH: Math.round(modelData.height * modelData.devicePixelRatio)
+                                    text: pxW + " × " + pxH
+                                          + " (" + modelData.width + " × " + modelData.height + " logical @ "
+                                          + Math.round(modelData.refreshRate) + " Hz)"
+                                    color: ThemeValues.color(looks.version_color ?? looks.text_color ?? "#666666")
+                                    font.family: window.typeFor("about_value").family
+                                    font.pixelSize: 11
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // Tab 2: Storage
+        Item {
+            visible: window.activeTab === 2
+            anchors.top: tabToolbar.bottom
+            anchors.left: parent.left
+            anchors.right: parent.right
+            anchors.bottom: tabbedFooter.top
+
+            Rectangle {
+                anchors.centerIn: parent
+                width: window.wantedWidth - 80
+                height: 112
+                radius: 8
+                color: ThemeValues.color(looks.card_bg ?? "#14000000")
+                border.width: 1
+                border.color: ThemeValues.color(looks.separator_color ?? "#20000000")
+
+                Column {
+                    anchors.fill: parent
+                    anchors.margins: 18
+                    spacing: 10
+
+                    Row {
+                        width: parent.width
+
+                        Text {
+                            width: parent.width * 0.55
+                            elide: Text.ElideRight
+                            text: window.storageInfo.name || "Startup Disk"
+                            color: ThemeValues.color(looks.text_color ?? "#000000")
+                            font.family: window.typeFor("about_label").family
+                            font.pixelSize: 14
+                            font.bold: true
+                        }
+                        Text {
+                            width: parent.width * 0.45
+                            horizontalAlignment: Text.AlignRight
+                            text: (window.storageInfo.available_gb ?? 0).toFixed(1) + " GB available of "
+                                  + (window.storageInfo.total_gb ?? 0).toFixed(1) + " GB"
+                            color: ThemeValues.color(looks.version_color ?? looks.text_color ?? "#666666")
+                            font.family: window.typeFor("about_value").family
+                            font.pixelSize: 11
+                        }
+                    }
+
+                    Rectangle {
+                        width: parent.width
+                        height: 22
+                        radius: 4
+                        color: ThemeValues.color(looks.tab_bg ?? "#dcdcdc")
+                        border.width: 1
+                        border.color: ThemeValues.color(looks.tab_border ?? "#bdbdbd")
+
+                        Rectangle {
+                            x: 1
+                            y: 1
+                            height: parent.height - 2
+                            width: Math.max(4, (parent.width - 2) * Math.min(1, Math.max(0, window.storageInfo.used_fraction ?? 0)))
+                            radius: 3
+                            color: ThemeValues.color(looks.accent_color ?? "#2478d8")
+                        }
+                    }
+
+                    Text {
+                        text: (window.storageInfo.used_gb ?? 0).toFixed(1) + " GB used on /"
+                        color: ThemeValues.color(looks.version_color ?? looks.text_color ?? "#666666")
+                        font.family: window.typeFor("about_value").family
+                        font.pixelSize: 11
+                    }
+                }
+            }
+        }
+
+        // Tab 3: Support & Tab 4: Service
+        Item {
+            visible: window.activeTab === 3 || window.activeTab === 4
+            anchors.top: tabToolbar.bottom
+            anchors.left: parent.left
+            anchors.right: parent.right
+            anchors.bottom: tabbedFooter.top
+
+            Rectangle {
+                anchors.centerIn: parent
+                width: window.wantedWidth - 80
+                height: 180
+                radius: 8
+                color: ThemeValues.color(looks.card_bg ?? "#14000000")
+                border.width: 1
+                border.color: ThemeValues.color(looks.separator_color ?? "#20000000")
+
+                Column {
+                    anchors.fill: parent
+                    anchors.margins: 18
+                    spacing: 8
+
+                    Text {
+                        text: window.activeTab === 3
+                            ? (words.support_heading ?? "System & Software Support")
+                            : (words.service_heading ?? "Hardware & System Service")
+                        color: ThemeValues.color(looks.text_color ?? "#000000")
+                        font.family: window.typeFor("about_label").family
+                        font.pixelSize: 14
+                        font.bold: true
+                    }
+
+                    Repeater {
+                        model: window.activeTab === 3
+                            ? [
+                                { label: "Operating System:", value: window.factFor("os_name") + (window.factFor("os_version") !== "" ? " " + window.factFor("os_version") : "") },
+                                { label: "Kernel:", value: window.factFor("kernel") },
+                                { label: "Host Name:", value: window.factFor("host_name") },
+                                { label: "Desktop:", value: "Mavernix" }
+                              ]
+                            : [
+                                { label: "Model:", value: window.factFor("computer") },
+                                { label: "Processor:", value: window.factFor("processor") },
+                                { label: "Memory:", value: window.factFor("memory") },
+                                { label: "Graphics:", value: window.factFor("graphics") }
+                              ]
+
+                        Row {
+                            required property var modelData
+                            visible: modelData.value !== ""
+                            width: parent.width
+                            spacing: 8
+
+                            Text {
+                                width: 130
+                                text: modelData.label
+                                color: ThemeValues.color(looks.version_color ?? looks.text_color ?? "#666666")
+                                font.family: window.typeFor("about_label").family
+                                font.pixelSize: 11
+                                font.bold: true
+                            }
+                            Text {
+                                width: parent.width - 138
+                                elide: Text.ElideRight
+                                text: modelData.value
+                                color: ThemeValues.color(looks.text_color ?? "#000000")
+                                font.family: window.typeFor("about_value").family
+                                font.pixelSize: 11
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        Text {
+            id: tabbedFooter
+            anchors.bottom: parent.bottom
+            anchors.bottomMargin: 10
+            width: parent.width
+            horizontalAlignment: Text.AlignHCenter
+            text: window.footerLines.join("  ·  ")
+            color: ThemeValues.color(looks.footer_color ?? looks.text_color ?? "#666666")
+            font.family: window.typeFor("about_footer").family
+            font.pixelSize: window.typeFor("about_footer").size
+        }
+    }
+
+    // --- Classic vertical layout (Mavericks / Sea Lion) -------------------------
+    Item {
+        visible: !window.tabbed
+        anchors.fill: parent
 
     // The picture, where the theme has one.
     Shell.Fill {
@@ -295,5 +772,6 @@ Window {
                 font.pixelSize: window.typeFor("about_footer").size
             }
         }
+    }
     }
 }

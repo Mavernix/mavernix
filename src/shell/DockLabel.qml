@@ -30,7 +30,7 @@ Item {
         id: bubble
         width: name.implicitWidth + 2 * label.looks.padding
         height: label.looks.height
-        radius: height / 2
+        radius: label.looks.corner_radius ?? (height / 2)
         color: ThemeValues.color(label.looks.background)
 
         Text {

@@ -426,6 +426,22 @@ QString Machine::startupDisk() const
     return device;
 }
 
+QVariantMap Machine::storageStats() const
+{
+    const QStorageInfo root = QStorageInfo::root();
+    const qint64 total = root.bytesTotal();
+    const qint64 available = root.bytesAvailable();
+    const qint64 used = qMax<qint64>(0, total - available);
+    const double toGb = 1000.0 * 1000.0 * 1000.0;
+    QVariantMap stats;
+    stats.insert(QStringLiteral("name"), startupDisk());
+    stats.insert(QStringLiteral("total_gb"), total > 0 ? total / toGb : 0.0);
+    stats.insert(QStringLiteral("available_gb"), available > 0 ? available / toGb : 0.0);
+    stats.insert(QStringLiteral("used_gb"), used > 0 ? used / toGb : 0.0);
+    stats.insert(QStringLiteral("used_fraction"), total > 0 ? static_cast<double>(used) / total : 0.0);
+    return stats;
+}
+
 // --- The system ----------------------------------------------------------------------
 
 // The file in which a Linux system says what it is.

@@ -11,6 +11,7 @@
 
 #include <QObject>
 #include <QString>
+#include <QVariantMap>
 
 class Machine : public QObject
 {
@@ -21,6 +22,7 @@ class Machine : public QObject
     // "startup_disk", "os_name", "os_version", "kernel", "host_name".
     // Empty for a name that is not known or a fact that was not found.
     Q_INVOKABLE QString fact(const QString& name) const;
+    Q_INVOKABLE QVariantMap storageStats() const;
 
     QString processor() const;
     QString memory() const;

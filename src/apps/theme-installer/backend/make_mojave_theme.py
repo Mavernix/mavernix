@@ -1255,8 +1255,20 @@ top_share = 0.22
 {status_lines(dialog_icons)}
 
 [about]
-width = 310
+layout = "tabs"
+width = 586
+height = 354
 background = "{palette["window_bg"]}"
+toolbar_bg = "{palette["toolbar_top"]}"
+separator_color = "{palette["border"]}"
+tab_bg = "{palette["button_bg"]}"
+tab_active_bg = "{palette["button_pressed"]}"
+tab_border = "{palette["button_border"]}"
+tab_text_color = "{palette["secondary_text"]}"
+tab_active_text_color = "{palette["text"]}"
+circle_border = "#ffffff"
+card_bg = "{palette["base_bg"]}"
+accent_color = "{palette["accent"]}"
 text_color = "{palette["text"]}"
 version_color = "{palette["secondary_text"]}"
 footer_color = "{palette["secondary_text"]}"
@@ -1673,6 +1685,7 @@ frame_ms = 50
 background = "{palette["dock_bg"]}"
 text_color = "{palette["text"]}"
 height = 22
+corner_radius = 5
 padding = 10
 pointer_width = 12
 pointer_height = 6

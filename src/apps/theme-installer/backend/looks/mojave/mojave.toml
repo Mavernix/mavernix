@@ -401,9 +401,9 @@ search = ""
 
 [about]
 name = "About This Mac"
-version_lines = ["{os_name}", "Version {os_version}", "Kernel {kernel}", "{host_name}"]
-rows = ["processor", "memory", "startup_disk"]
-more_rows = ["graphics", "computer"]
+version_lines = ["Version {os_version}", "{os_name}", "Kernel {kernel}", "{host_name}"]
+rows = ["processor", "memory", "startup_disk", "graphics"]
+more_rows = ["kernel", "host_name"]
 keep_idle_buttons = true
 footer = ["Mavernix", "A desktop for Linux, after macOS 10.14 Mojave"]
 
@@ -413,8 +413,10 @@ memory = "Memory"
 startup_disk = "Startup Disk"
 graphics = "Graphics"
 computer = "Computer"
+kernel = "Kernel"
+host_name = "Host Name"
 update = "Software Update…"
-more = "More Info…"
+more = "System Report…"
 
 [blur]
 panel = true
