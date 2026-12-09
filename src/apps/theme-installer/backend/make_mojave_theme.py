@@ -1662,7 +1662,7 @@ tile_appear_scale = 0.1
 shape = "box"
 flat_bottom = true
 height_above_base = [1.0, 1]
-background = {{ color = "{palette["dock_bg"]}", radius = 5, border = {{ color = "{palette["dock_border"]}", width = 1 }} }}
+background = {{ color = "{palette["dock_bg"]}", radius = 5 }}
 
 [dock.indicator]
 fill = {{ color = "{palette["dock_indicator"]}", radius = 2 }}
