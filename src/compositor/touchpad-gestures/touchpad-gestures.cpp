@@ -4,6 +4,7 @@
 // enough. Two fingers are left to programs for scrolling and zooming.
 
 #include <algorithm>
+#include <chrono>
 #include <cmath>
 #include <cstdlib>
 #include <cstring>
@@ -40,7 +41,9 @@ class plugin_t : public wf::plugin_interface_t
     bool overview_scrub = false;
     bool overview_was_open = false;
     double overview_progress = 0.0;
-    double last_dy = 0.0;
+    double peak_progress = 0.0;
+    double min_progress = 1.0;
+    std::chrono::steady_clock::time_point gesture_start{};
     int overview_sock = -1;
     std::string overview_sock_path;
     std::string overview_open_path;
@@ -83,6 +86,12 @@ class plugin_t : public wf::plugin_interface_t
             reinterpret_cast<const sockaddr*>(&addr), sizeof(addr));
     }
 
+    void send_progress(double p) const
+    {
+        const int permille = int(std::lround(std::clamp(p, 0.0, 1.0) * 1000.0));
+        send_overview("U " + std::to_string(permille));
+    }
+
     void begin(uint32_t finger_count)
     {
         fingers = int(finger_count);
@@ -92,7 +101,9 @@ class plugin_t : public wf::plugin_interface_t
         overview_scrub = false;
         overview_was_open = is_overview_open();
         overview_progress = overview_was_open ? 1.0 : 0.0;
-        last_dy = 0.0;
+        peak_progress = overview_progress;
+        min_progress = overview_progress;
+        gesture_start = std::chrono::steady_clock::now();
     }
 
     bool listens() const { return !acted && (fingers >= FEWEST_FINGERS) && (fingers <= MOST_FINGERS); }
@@ -121,15 +132,13 @@ class plugin_t : public wf::plugin_interface_t
         {
             travelled_right += signal->event->dx;
             travelled_down += signal->event->dy;
-            if (std::abs(signal->event->dy) > 0.25)
-            {
-                last_dy = signal->event->dy;
-            }
-            const double scrub_range = std::max(110.0, double(swipe_distance) * 2.5);
+            const double scrub_range = std::max(100.0, double(swipe_distance) * 1.6);
             overview_progress = overview_was_open
                 ? std::clamp(1.0 - travelled_down / scrub_range, 0.0, 1.0)
                 : std::clamp(-travelled_down / scrub_range, 0.0, 1.0);
-            send_overview("U " + std::to_string(overview_progress));
+            peak_progress = std::max(peak_progress, overview_progress);
+            min_progress = std::min(min_progress, overview_progress);
+            send_progress(overview_progress);
             return;
         }
         if (!listens())
@@ -139,22 +148,21 @@ class plugin_t : public wf::plugin_interface_t
 
         travelled_right += signal->event->dx;
         travelled_down += signal->event->dy;
-        if (std::abs(signal->event->dy) > 0.25)
-        {
-            last_dy = signal->event->dy;
-        }
         if (std::abs(travelled_down) > 6.0 && std::abs(travelled_down) > std::abs(travelled_right) &&
             overview_scrub_available(fingers) &&
             ((!overview_was_open && travelled_down < -6.0) || (overview_was_open && travelled_down > 6.0)))
         {
             overview_scrub = true;
             acted = true;
-            send_overview("B");
-            const double scrub_range = std::max(110.0, double(swipe_distance) * 2.5);
+            gesture_start = std::chrono::steady_clock::now();
+            const double scrub_range = std::max(100.0, double(swipe_distance) * 1.6);
             overview_progress = overview_was_open
                 ? std::clamp(1.0 - travelled_down / scrub_range, 0.0, 1.0)
                 : std::clamp(-travelled_down / scrub_range, 0.0, 1.0);
-            send_overview("U " + std::to_string(overview_progress));
+            peak_progress = std::max(peak_progress, overview_progress);
+            min_progress = std::min(min_progress, overview_progress);
+            send_overview("B");
+            send_progress(overview_progress);
             return;
         }
         act_on(read_swipe(travelled_right, travelled_down, swipe_distance));
@@ -166,16 +174,24 @@ class plugin_t : public wf::plugin_interface_t
         {
             return;
         }
+        const double elapsed_ms =
+            std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - gesture_start).count();
         bool commit = overview_was_open;
         if (!signal->event->cancelled)
         {
             if (!overview_was_open)
             {
-                commit = (overview_progress >= 0.25) || (last_dy < -1.5 && travelled_down < -10.0);
+                const bool reversed_down = (peak_progress - overview_progress) > 0.08;
+                const bool quick_flick = (elapsed_ms < 260.0) && (peak_progress >= 0.11);
+                const bool dragged_enough = (overview_progress >= 0.22);
+                commit = !reversed_down && (quick_flick || dragged_enough);
             }
             else
             {
-                commit = !((overview_progress <= 0.75) || (last_dy > 1.5 && travelled_down > 10.0));
+                const bool reversed_up = (overview_progress - min_progress) > 0.08;
+                const bool quick_flick = (elapsed_ms < 260.0) && (min_progress <= 0.89);
+                const bool dragged_enough = (overview_progress <= 0.78);
+                commit = !(!reversed_up && (quick_flick || dragged_enough));
             }
         }
         send_overview(commit ? "E 1" : "E 0");

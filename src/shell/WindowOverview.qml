@@ -71,14 +71,25 @@ PanelWindow {
         settleAnim.to = targetValue
         settleAnim.start()
     }
+    function finishGesture(commit) {
+        if (open !== commit) {
+            open = commit
+        }
+        scrubbing = false
+        settleTo(commit ? 1 : 0)
+    }
     onOpenChanged: {
         overviewGesture.setOpen(open)
+        if (!open) {
+            pendingScrub = false
+            pendingScrubEnded = false
+        }
         if (!scrubbing) {
             settleTo(open ? 1 : 0)
         }
     }
     // While true, the dock is kept in front of it.
-    readonly property bool showing: open || scrubbing || pendingScrub || shown > 0
+    readonly property bool showing: open || scrubbing || shown > 0
     onShowingChanged: {
         if (!showing) {
             allWindows = []
@@ -89,6 +100,10 @@ PanelWindow {
         id: overviewGesture
         onGestureStarted: {
             settleAnim.stop()
+            if (overview.pendingScrub) {
+                overview.pendingScrubEnded = false
+                return
+            }
             if (!overview.open && overview.allWindows.length === 0) {
                 if (pictures.takeOverview === undefined) {
                     return
@@ -116,16 +131,17 @@ PanelWindow {
                 overview.pendingCommit = commit
                 return
             }
-            overview.scrubbing = false
-            if (overview.open === commit) {
-                overview.settleTo(commit ? 1 : 0)
-            } else {
-                overview.open = commit
-            }
+            overview.finishGesture(commit)
         }
     }
 
     function toggle() {
+        pendingScrub = false
+        pendingScrubEnded = false
+        if (scrubbing) {
+            finishGesture(!open)
+            return
+        }
         if (open) {
             open = false
         } else {
@@ -160,10 +176,12 @@ PanelWindow {
         return allWindows.filter(window => desktopOf(window) === desktop)
     }
 
+    readonly property real stageWidth: width > 0 ? width : (screen?.width ?? 0)
+    readonly property real stageHeight: height > 0 ? height : (screen?.height ?? 0)
     readonly property var windows: windowsOn(overview.currentDesktop)
     readonly property var placement: Layout.place(windows, windowsArea,
         looks.most_window_scale ?? 0.85, looks.group_gap ?? 50,
-        Qt.rect(0, 0, overview.width, overview.height))
+        Qt.rect(0, 0, overview.stageWidth, overview.stageHeight))
 
     // Pictures are taken at this screen's size (the window has no size yet
     // when they are requested), capped so high-DPI screens don't snapshot and
@@ -184,6 +202,11 @@ PanelWindow {
     Connections {
         target: pictures
         function onOverviewTaken(taken, shown) {
+            if (overview.pendingScrubEnded && !overview.pendingCommit && !overview.open) {
+                overview.pendingScrubEnded = false
+                overview.pendingScrub = false
+                return
+            }
             overview.currentDesktop = shown?.current ?? desktops.current
             overview.desktopCount = shown?.count ?? desktops.count
             overview.screenWidth = shown?.screenWidth ?? desktops.screenWidth
@@ -195,13 +218,8 @@ PanelWindow {
                 overview.shown = overview.scrubProgress
             } else if (overview.pendingScrubEnded) {
                 overview.pendingScrubEnded = false
-                overview.scrubbing = false
                 overview.shown = overview.scrubProgress
-                if (overview.open === overview.pendingCommit) {
-                    overview.settleTo(overview.pendingCommit ? 1 : 0)
-                } else {
-                    overview.open = overview.pendingCommit
-                }
+                overview.finishGesture(overview.pendingCommit)
             } else {
                 overview.open = true
             }
@@ -285,7 +303,7 @@ PanelWindow {
     property int dragTarget: -1
 
     function stripPictureX(index) {
-        return (width - stripPictureWidth) / 2 + (index - (overview.desktopCount - 1) / 2) * stripPitch
+        return (stageWidth - stripPictureWidth) / 2 + (index - (overview.desktopCount - 1) / 2) * stripPitch
     }
 
     // -1 for none.
@@ -350,16 +368,16 @@ PanelWindow {
     // The shrunk desktop, placed by shares of the screen size.
     readonly property real stageScale: looks.stage_scale ?? 0.7
     readonly property rect stage: Qt.rect(
-        (width - width * stageScale) / 2,
-        height * (looks.stage_top_share ?? ((1 - stageScale) / 2)),
-        width * stageScale, height * stageScale)
+        (stageWidth - stageWidth * stageScale) / 2,
+        stageHeight * (looks.stage_top_share ?? ((1 - stageScale) / 2)),
+        stageWidth * stageScale, stageHeight * stageScale)
 
     // Where the windows may lie: between the desktop strip and the dock.
     readonly property rect windowsArea: {
         const side = looks.windows_side_margin ?? 30
-        const top = height * (looks.windows_top_share ?? 0.2)
-        const bottom = height * (looks.windows_bottom_share ?? 0.78)
-        return Qt.rect(side, top, width - 2 * side, bottom - top)
+        const top = stageHeight * (looks.windows_top_share ?? 0.2)
+        const bottom = stageHeight * (looks.windows_bottom_share ?? 0.78)
+        return Qt.rect(side, top, stageWidth - 2 * side, bottom - top)
     }
 
     // Interpolates between the on-screen value and the overview value.
@@ -384,10 +402,10 @@ PanelWindow {
         id: stageItem
         x: overview.between(0, overview.stage.x)
         y: overview.between(0, overview.stage.y)
-        width: overview.width
-        height: overview.height
+        width: overview.stageWidth
+        height: overview.stageHeight
         transformOrigin: Item.TopLeft
-        scale: overview.width > 0 ? overview.between(1, overview.stageScale) : 1
+        scale: overview.stageWidth > 0 ? overview.between(1, overview.stageScale) : 1
 
         RectangularShadow {
             visible: overview.stageScale < 1 && overview.looks.stage_shadow !== undefined
@@ -406,12 +424,12 @@ PanelWindow {
             id: blurredStageSource
             visible: false
             sourceItem: desktopFill
-            textureSize: Qt.size(Math.max(1, Math.round(overview.width / 2)),
-                                 Math.max(1, Math.round(overview.height / 2)))
+            textureSize: Qt.size(Math.max(1, Math.round(overview.stageWidth / 2)),
+                                 Math.max(1, Math.round(overview.stageHeight / 2)))
             smooth: true
             live: false
             function refresh() {
-                if ((overview.looks.stage_blur ?? 0) > 0 && overview.width > 0 && overview.height > 0) {
+                if ((overview.looks.stage_blur ?? 0) > 0 && overview.stageWidth > 0 && overview.stageHeight > 0) {
                     scheduleUpdate()
                 }
             }
@@ -436,8 +454,8 @@ PanelWindow {
             blur: 1.0
             blurMax: Math.min(64, Math.round(3 * (overview.looks.stage_blur ?? 0)))
             layer.enabled: visible
-            layer.textureSize: Qt.size(Math.max(1, Math.round(overview.width / 2)),
-                                       Math.max(1, Math.round(overview.height / 2)))
+            layer.textureSize: Qt.size(Math.max(1, Math.round(overview.stageWidth / 2)),
+                                       Math.max(1, Math.round(overview.stageHeight / 2)))
             opacity: overview.shown
         }
         Rectangle {
@@ -451,8 +469,8 @@ PanelWindow {
     // --- The strip of desktops --------------------------------------------------
 
     readonly property var stripLooks: looks.strip ?? ({})
-    readonly property real stripPictureWidth: width * (stripLooks.picture_scale ?? 0.1)
-    readonly property real stripPictureHeight: height * (stripLooks.picture_scale ?? 0.1)
+    readonly property real stripPictureWidth: stageWidth * (stripLooks.picture_scale ?? 0.1)
+    readonly property real stripPictureHeight: stageHeight * (stripLooks.picture_scale ?? 0.1)
     readonly property real stripPitch: stripPictureWidth + (stripLooks.picture_gap ?? 40)
 
     // `mipmap`: shrunk to a tenth, it would otherwise shimmer.

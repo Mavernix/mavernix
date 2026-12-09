@@ -75,7 +75,7 @@ void OverviewGesture::setOpen(bool open)
     if (open)
     {
         QFile file(open_flag_path);
-        file.open(QIODevice::WriteOnly | QIODevice::Truncate);
+        (void)file.open(QIODevice::WriteOnly | QIODevice::Truncate);
     }
     else
     {
@@ -101,8 +101,17 @@ void OverviewGesture::onReadyRead()
         }
         else if (msg.startsWith(QLatin1String("U ")))
         {
+            const QString payload = msg.mid(2);
             bool ok = false;
-            const double value = msg.mid(2).toDouble(&ok);
+            double value = 0.0;
+            if (payload.contains(QLatin1Char('.')))
+            {
+                value = payload.toDouble(&ok);
+            }
+            else
+            {
+                value = payload.toInt(&ok) / 1000.0;
+            }
             if (ok)
             {
                 emit gestureUpdated(std::clamp(value, 0.0, 1.0));
