@@ -40,6 +40,7 @@ class plugin_t : public wf::plugin_interface_t
     bool overview_scrub = false;
     bool overview_was_open = false;
     double overview_progress = 0.0;
+    double last_dy = 0.0;
     int overview_sock = -1;
     std::string overview_sock_path;
     std::string overview_open_path;
@@ -91,6 +92,7 @@ class plugin_t : public wf::plugin_interface_t
         overview_scrub = false;
         overview_was_open = is_overview_open();
         overview_progress = overview_was_open ? 1.0 : 0.0;
+        last_dy = 0.0;
     }
 
     bool listens() const { return !acted && (fingers >= FEWEST_FINGERS) && (fingers <= MOST_FINGERS); }
@@ -119,7 +121,11 @@ class plugin_t : public wf::plugin_interface_t
         {
             travelled_right += signal->event->dx;
             travelled_down += signal->event->dy;
-            const double scrub_range = std::max(140.0, double(swipe_distance) * 3.0);
+            if (std::abs(signal->event->dy) > 0.25)
+            {
+                last_dy = signal->event->dy;
+            }
+            const double scrub_range = std::max(110.0, double(swipe_distance) * 2.5);
             overview_progress = overview_was_open
                 ? std::clamp(1.0 - travelled_down / scrub_range, 0.0, 1.0)
                 : std::clamp(-travelled_down / scrub_range, 0.0, 1.0);
@@ -133,6 +139,10 @@ class plugin_t : public wf::plugin_interface_t
 
         travelled_right += signal->event->dx;
         travelled_down += signal->event->dy;
+        if (std::abs(signal->event->dy) > 0.25)
+        {
+            last_dy = signal->event->dy;
+        }
         if (std::abs(travelled_down) > 6.0 && std::abs(travelled_down) > std::abs(travelled_right) &&
             overview_scrub_available(fingers) &&
             ((!overview_was_open && travelled_down < -6.0) || (overview_was_open && travelled_down > 6.0)))
@@ -140,7 +150,7 @@ class plugin_t : public wf::plugin_interface_t
             overview_scrub = true;
             acted = true;
             send_overview("B");
-            const double scrub_range = std::max(140.0, double(swipe_distance) * 3.0);
+            const double scrub_range = std::max(110.0, double(swipe_distance) * 2.5);
             overview_progress = overview_was_open
                 ? std::clamp(1.0 - travelled_down / scrub_range, 0.0, 1.0)
                 : std::clamp(-travelled_down / scrub_range, 0.0, 1.0);
@@ -156,9 +166,18 @@ class plugin_t : public wf::plugin_interface_t
         {
             return;
         }
-        const bool commit = signal->event->cancelled
-            ? overview_was_open
-            : (overview_was_open ? overview_progress > 0.70 : overview_progress >= 0.30);
+        bool commit = overview_was_open;
+        if (!signal->event->cancelled)
+        {
+            if (!overview_was_open)
+            {
+                commit = (overview_progress >= 0.25) || (last_dy < -1.5 && travelled_down < -10.0);
+            }
+            else
+            {
+                commit = !((overview_progress <= 0.75) || (last_dy > 1.5 && travelled_down > 10.0));
+            }
+        }
         send_overview(commit ? "E 1" : "E 0");
         overview_scrub = false;
     };

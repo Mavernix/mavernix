@@ -45,24 +45,40 @@ PanelWindow {
     // --- Opening and closing ----------------------------------------------------
 
     // Open, or on its way there; `shown` follows from 0 to 1 and back.
-    // During a 1:1 trackpad swipe, `scrubbing` drives `shown` directly.
+    // During a 1:1 trackpad swipe, `scrubbing` drives `shown` directly without
+    // animation; on release `settleAnim` smoothly finishes to 0 or 1.
     property bool open: false
     property bool scrubbing: false
     property real scrubProgress: 0
     property bool pendingScrub: false
     property bool pendingScrubEnded: false
     property bool pendingCommit: false
-    property real shown: scrubbing ? scrubProgress : (open ? 1 : 0)
-    Behavior on shown {
-        enabled: !overview.scrubbing
-        NumberAnimation {
-            duration: overview.motion.duration_ms ?? 250
-            easing.type: ThemeValues.easing(overview.motion.curve ?? "ease-in-out")
+    property real shown: 0
+    NumberAnimation {
+        id: settleAnim
+        target: overview
+        property: "shown"
+        duration: overview.motion.duration_ms ?? 250
+        easing.type: ThemeValues.easing(overview.motion.curve ?? "ease-in-out")
+    }
+    function settleTo(targetValue) {
+        settleAnim.stop()
+        if (Math.abs(shown - targetValue) < 0.001) {
+            shown = targetValue
+            return
+        }
+        settleAnim.from = shown
+        settleAnim.to = targetValue
+        settleAnim.start()
+    }
+    onOpenChanged: {
+        overviewGesture.setOpen(open)
+        if (!scrubbing) {
+            settleTo(open ? 1 : 0)
         }
     }
-    onOpenChanged: overviewGesture.setOpen(open)
     // While true, the dock is kept in front of it.
-    readonly property bool showing: open || shown > 0
+    readonly property bool showing: open || scrubbing || pendingScrub || shown > 0
     onShowingChanged: {
         if (!showing) {
             allWindows = []
@@ -72,7 +88,8 @@ PanelWindow {
     OverviewGesture {
         id: overviewGesture
         onGestureStarted: {
-            if (!overview.open && !overview.showing) {
+            settleAnim.stop()
+            if (!overview.open && overview.allWindows.length === 0) {
                 if (pictures.takeOverview === undefined) {
                     return
                 }
@@ -82,12 +99,15 @@ PanelWindow {
                 desktops.refresh()
                 pictures.takeOverview(overview.pictureSide)
             } else {
-                overview.scrubProgress = overview.shown
                 overview.scrubbing = true
+                overview.scrubProgress = overview.shown
             }
         }
         onGestureUpdated: progress => {
             overview.scrubProgress = progress
+            if (overview.scrubbing) {
+                overview.shown = progress
+            }
         }
         onGestureEnded: commit => {
             if (overview.pendingScrub) {
@@ -97,7 +117,11 @@ PanelWindow {
                 return
             }
             overview.scrubbing = false
-            overview.open = commit
+            if (overview.open === commit) {
+                overview.settleTo(commit ? 1 : 0)
+            } else {
+                overview.open = commit
+            }
         }
     }
 
@@ -168,10 +192,16 @@ PanelWindow {
             if (overview.pendingScrub) {
                 overview.pendingScrub = false
                 overview.scrubbing = true
+                overview.shown = overview.scrubProgress
             } else if (overview.pendingScrubEnded) {
                 overview.pendingScrubEnded = false
                 overview.scrubbing = false
-                overview.open = overview.pendingCommit
+                overview.shown = overview.scrubProgress
+                if (overview.open === overview.pendingCommit) {
+                    overview.settleTo(overview.pendingCommit ? 1 : 0)
+                } else {
+                    overview.open = overview.pendingCommit
+                }
             } else {
                 overview.open = true
             }
