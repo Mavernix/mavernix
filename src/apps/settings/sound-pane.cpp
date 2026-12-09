@@ -88,7 +88,7 @@ SoundPane::SoundPane(Choices& choices, QWidget* parent) : QWidget(parent)
     auto* try_it = new QPushButton(word("sound_try", "Play a sound"));
     try_it->setEnabled(enabled->isChecked());
     connect(try_it, &QPushButton::clicked, this,
-        []() { QProcess::startDetached(QStringLiteral("mavernix-sound"), {QStringLiteral("message")}); });
+        []() { QProcess::startDetached(QStringLiteral("mavernix-sound"), {QStringLiteral("bell")}); });
 
     // The alert sound, among those the pack in use brings (files named
     // "alert-NAME"); a pack without any offers no choice.

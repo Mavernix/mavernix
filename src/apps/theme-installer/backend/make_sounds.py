@@ -32,6 +32,10 @@ EVENT_SOUNDS = {
     "dock-item-remove": f"{SYSTEM_SOUNDS}/dock/poof item off dock.aif",
 }
 
+OPTIONAL_EVENT_SOUNDS = {
+    "message": "System/Library/PrivateFrameworks/ToneLibrary.framework/Versions/A/Resources/AlertTones/sms-received1.caf",
+}
+
 # The alert sounds a user can choose among, kept as "alert-NAME".
 ALERT_SOUNDS_DIRECTORY = "System/Library/Sounds"
 
@@ -84,6 +88,12 @@ def main():
             continue
         convert(source, sounds_directory / f"{event}.wav")
         event_count += 1
+
+    for event, source_path in OPTIONAL_EVENT_SOUNDS.items():
+        source = root / source_path
+        if source.is_file():
+            convert(source, sounds_directory / f"{event}.wav")
+            event_count += 1
 
     alerts = sorted((root / ALERT_SOUNDS_DIRECTORY).glob("*.aiff"))
     if not alerts and not arguments.allow_missing:

@@ -40,6 +40,7 @@ Core	*	System/Library/PrivateFrameworks/SkyLight.framework/Versions/A/Resources/
 Core	*	System/Library/Sounds/*.aiff
 Core	*	System/Library/Components/CoreAudio.component/Contents/SharedSupport/SystemSounds/*
 Core	*	System/Library/LoginPlugins/BezelServices.loginPlugin/Contents/Resources/volume.aiff
+Core	*	System/Library/PrivateFrameworks/ToneLibrary.framework/Versions/A/Resources/AlertTones/sms-received1.caf
 
 # Applications & Utilities (icon bundles for make_icons.py)
 Core	*	Applications/*.app/Contents/Info.plist
