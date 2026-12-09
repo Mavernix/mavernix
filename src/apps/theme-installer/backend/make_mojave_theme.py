@@ -1912,7 +1912,7 @@ disabled = "images/controls/tool-button-disabled.png"
 
 [controls.slider]
 track = "images/controls/slider-track.png"
-track_slice = [0, 2, 0, 2]
+track_slice = [1, 3, 1, 3]
 thumb = "images/controls/slider-thumb.png"
 thumb_pressed = "images/controls/slider-thumb-pressed.png"
 thumb_disabled = "images/controls/slider-thumb-disabled.png"
