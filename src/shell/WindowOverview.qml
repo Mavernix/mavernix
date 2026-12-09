@@ -104,7 +104,7 @@ PanelWindow {
             return
         }
         settleAnim.easing.type = fromGesture
-            ? Easing.OutCubic
+            ? Easing.OutQuad
             : ThemeValues.easing(overview.motion.curve ?? "ease-in-out")
         if (shown === 0 && targetValue > 0) {
             shown = 0.001
@@ -957,7 +957,7 @@ PanelWindow {
                 readonly property var labelLooks: overview.looks.hover_label ?? ({})
                 readonly property real sidePadding: labelLooks.padding ?? 10
                 visible: !overview.showGroupIcons && windowItem.hovered && overview.open
-                    && !windowItem.dragged && overview.shown > 0.9 && windowItem.windowTitle !== ""
+                    && !windowItem.dragged && overview.shown === 1 && windowItem.windowTitle !== ""
                 enabled: false
                 anchors.centerIn: parent
                 width: Math.min(Math.max(40, parent.width - 20), hoverTitle.implicitWidth + 2 * sidePadding)
