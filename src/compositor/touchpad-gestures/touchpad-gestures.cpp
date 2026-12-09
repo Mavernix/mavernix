@@ -132,7 +132,7 @@ class plugin_t : public wf::plugin_interface_t
         {
             travelled_right += signal->event->dx;
             travelled_down += signal->event->dy;
-            const double scrub_range = std::max(100.0, double(swipe_distance) * 1.6);
+            const double scrub_range = std::max(280.0, double(swipe_distance) * 3.5);
             overview_progress = overview_was_open
                 ? std::clamp(1.0 - travelled_down / scrub_range, 0.0, 1.0)
                 : std::clamp(-travelled_down / scrub_range, 0.0, 1.0);
@@ -155,7 +155,7 @@ class plugin_t : public wf::plugin_interface_t
             overview_scrub = true;
             acted = true;
             gesture_start = std::chrono::steady_clock::now();
-            const double scrub_range = std::max(100.0, double(swipe_distance) * 1.6);
+            const double scrub_range = std::max(280.0, double(swipe_distance) * 3.5);
             overview_progress = overview_was_open
                 ? std::clamp(1.0 - travelled_down / scrub_range, 0.0, 1.0)
                 : std::clamp(-travelled_down / scrub_range, 0.0, 1.0);
@@ -182,15 +182,15 @@ class plugin_t : public wf::plugin_interface_t
             if (!overview_was_open)
             {
                 const bool reversed_down = (peak_progress - overview_progress) > 0.08;
-                const bool quick_flick = (elapsed_ms < 260.0) && (peak_progress >= 0.11);
-                const bool dragged_enough = (overview_progress >= 0.22);
+                const bool quick_flick = (elapsed_ms < 220.0) && (peak_progress >= 0.14);
+                const bool dragged_enough = (overview_progress >= 0.30);
                 commit = !reversed_down && (quick_flick || dragged_enough);
             }
             else
             {
                 const bool reversed_up = (overview_progress - min_progress) > 0.08;
-                const bool quick_flick = (elapsed_ms < 260.0) && (min_progress <= 0.89);
-                const bool dragged_enough = (overview_progress <= 0.78);
+                const bool quick_flick = (elapsed_ms < 220.0) && (min_progress <= 0.86);
+                const bool dragged_enough = (overview_progress <= 0.70);
                 commit = !(!reversed_up && (quick_flick || dragged_enough));
             }
         }

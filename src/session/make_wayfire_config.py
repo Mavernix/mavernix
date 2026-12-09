@@ -1147,12 +1147,16 @@ def desktop_sections(config, theme, key_lines):
 
     fingers = int(wishes.get("swipe_fingers", 0))
     if fingers:
+        duration_ms = int(motion.get("duration_ms", 250))
         sections.append([
             "[vswipe]",
             f"fingers = {fingers}",
             "enable_horizontal = true",
             # Vertical swipes belong to [gestures].
             "enable_vertical = false",
+            "enable_smooth_transition = true",
+            "speed_factor = 520.0",
+            f"duration = {duration_ms}ms",
             f"gap = {gap}",
             f"background = {gap_color}",
         ])

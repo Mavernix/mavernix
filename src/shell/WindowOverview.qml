@@ -49,11 +49,27 @@ PanelWindow {
     // animation; on release `settleAnim` smoothly finishes to 0 or 1.
     property bool open: false
     property bool scrubbing: false
+    property bool catchingUp: false
     property real scrubProgress: 0
     property bool pendingScrub: false
     property bool pendingScrubEnded: false
     property bool pendingCommit: false
     property real shown: 0
+    NumberAnimation {
+        id: catchupAnim
+        target: overview
+        property: "shown"
+        duration: 90
+        easing.type: Easing.OutCubic
+        onFinished: {
+            if (overview.catchingUp) {
+                overview.catchingUp = false
+                if (overview.scrubbing) {
+                    overview.shown = overview.scrubProgress
+                }
+            }
+        }
+    }
     NumberAnimation {
         id: settleAnim
         target: overview
@@ -62,13 +78,17 @@ PanelWindow {
         easing.type: ThemeValues.easing(overview.motion.curve ?? "ease-in-out")
     }
     function settleTo(targetValue) {
+        catchupAnim.stop()
+        catchingUp = false
         settleAnim.stop()
-        if (Math.abs(shown - targetValue) < 0.001) {
+        const distance = Math.abs(shown - targetValue)
+        if (distance < 0.001) {
             shown = targetValue
             return
         }
         settleAnim.from = shown
         settleAnim.to = targetValue
+        settleAnim.duration = Math.max(90, Math.round((overview.motion.duration_ms ?? 250) * distance))
         settleAnim.start()
     }
     function finishGesture(commit) {
@@ -120,7 +140,7 @@ PanelWindow {
         }
         onGestureUpdated: progress => {
             overview.scrubProgress = progress
-            if (overview.scrubbing) {
+            if (overview.scrubbing && !overview.catchingUp) {
                 overview.shown = progress
             }
         }
@@ -215,10 +235,17 @@ PanelWindow {
             if (overview.pendingScrub) {
                 overview.pendingScrub = false
                 overview.scrubbing = true
-                overview.shown = overview.scrubProgress
+                if (overview.scrubProgress > 0.03) {
+                    overview.catchingUp = true
+                    catchupAnim.from = overview.shown
+                    catchupAnim.to = overview.scrubProgress
+                    catchupAnim.restart()
+                } else {
+                    overview.catchingUp = false
+                    overview.shown = overview.scrubProgress
+                }
             } else if (overview.pendingScrubEnded) {
                 overview.pendingScrubEnded = false
-                overview.shown = overview.scrubProgress
                 overview.finishGesture(overview.pendingCommit)
             } else {
                 overview.open = true

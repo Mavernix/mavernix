@@ -86,6 +86,16 @@ void OverviewGesture::setOpen(bool open)
 void OverviewGesture::onReadyRead()
 {
     char buf[128];
+    bool has_pending_update = false;
+    double pending_update = 0.0;
+    const auto flush_update = [&]() {
+        if (has_pending_update)
+        {
+            has_pending_update = false;
+            emit gestureUpdated(pending_update);
+        }
+    };
+
     while (true)
     {
         const ssize_t n = ::recv(sock_fd, buf, sizeof(buf) - 1, 0);
@@ -97,6 +107,7 @@ void OverviewGesture::onReadyRead()
         const QString msg = QString::fromUtf8(buf).trimmed();
         if (msg == QLatin1Char('B'))
         {
+            has_pending_update = false;
             emit gestureStarted();
         }
         else if (msg.startsWith(QLatin1String("U ")))
@@ -114,12 +125,15 @@ void OverviewGesture::onReadyRead()
             }
             if (ok)
             {
-                emit gestureUpdated(std::clamp(value, 0.0, 1.0));
+                pending_update = std::clamp(value, 0.0, 1.0);
+                has_pending_update = true;
             }
         }
         else if (msg.startsWith(QLatin1String("E ")))
         {
+            flush_update();
             emit gestureEnded(msg.mid(2) == QLatin1String("1"));
         }
     }
+    flush_update();
 }
