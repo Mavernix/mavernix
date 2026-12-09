@@ -68,6 +68,7 @@ use_theme = true
 # Desktop settings: let wallpaper show through the menu bar. Off at first,
 # so the menu bar shows its picture as it is.
 translucent_menu_bar = false
+fallback_menus = false
 position = "top"
 left = ["app_name", "menus"]
 # Status items (docs/panel-items.md); one with nothing to show takes no room.
@@ -611,6 +612,7 @@ dock_title = "Dock & Menu Bar"
 menu_bar_show = "Show in the menu bar:"
 menu_bar_24_hours = "Show the time with 24 hours"
 menu_bar_seconds = "Show seconds"
+menu_bar_fallback_menus = "Show fallback menus when an application provides no global menu"
 menu_bar_blur = "Blur menu bar"
 blur_amount = "Blur:"
 blur_light = "Light"

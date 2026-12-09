@@ -33,6 +33,7 @@ PanelWindow {
     }
     // The native ApplicationMenu for the "menus" item; null for no menus.
     property var applicationMenu: null
+    property var activeWindow: null
 
     readonly property var looks: settings.theme.panel
     readonly property var font: settings.theme.fonts.panel

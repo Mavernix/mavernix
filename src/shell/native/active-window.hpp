@@ -11,6 +11,7 @@
 #pragma once
 
 #include <QObject>
+#include <QStringList>
 #include <QTimer>
 
 #include "compositor-socket.hpp"
@@ -23,6 +24,8 @@ class ActiveWindow : public QObject
     // Both empty if the window has no menu.
     Q_PROPERTY(QString menuService READ menuService NOTIFY changed)
     Q_PROPERTY(QString menuPath READ menuPath NOTIFY changed)
+    Q_PROPERTY(int viewId READ viewId NOTIFY changed)
+    Q_PROPERTY(bool shortcutsAvailable READ shortcutsAvailable CONSTANT)
 
   public:
     explicit ActiveWindow(QObject* parent = nullptr);
@@ -30,12 +33,16 @@ class ActiveWindow : public QObject
     QString appId() const;
     QString menuService() const;
     QString menuPath() const;
+    int viewId() const;
+    bool shortcutsAvailable() const;
+    Q_INVOKABLE void sendShortcut(const QStringList& keys, int expectedViewId);
 
   signals:
     void changed();
 
   private:
     void startWatching();
+    void refreshFocusedWindow();
     void takeWindow(const QJsonValue& window);
     void askForMenuAddress();
     void askForX11Menu(int askedFor);
@@ -45,6 +52,8 @@ class ActiveWindow : public QObject
 
     // -1 for none.
     int windowId = -1;
+    // Discard focus-query answers superseded by a newer focus event.
+    uint focusRevision = 0;
     // The window's process; for an X11 window, the one that drew it.
     uint windowPid = 0;
     QString currentAppId;

@@ -167,6 +167,8 @@ The icons at the right end of the panel show what your computer's own services r
 
 Which items show up, and in what order, is set by `right` under `[panel]`. [Panel items](panel-items.md) explains how to add your own.
 
+`[panel] fallback_menus = true` shows standard File, Edit, View, Window and Help menus for a window without an exported menu. Settings, Dock & Menu Bar switches them on and off. Window actions use the window-management protocol. Keyboard actions require `wtype` and send the usual application shortcuts. An application's own menu takes precedence; if a fallback menu is open when it arrives, the switch waits until that menu closes.
+
 ## The dock
 
 `[dock] groups` lists what the dock holds, group by group, with a separator between groups. A place is a program's desktop entry ID, such as `"foot"`, or a table:

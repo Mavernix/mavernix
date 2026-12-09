@@ -9,6 +9,7 @@ import Quickshell
 import Quickshell.Wayland
 import "ApplicationEntry.js" as ApplicationEntry
 import "ApplicationName.js" as ApplicationName
+import "FallbackMenus.js" as FallbackMenus
 import "ThemeValues.js" as ThemeValues
 
 Row {
@@ -62,6 +63,58 @@ Row {
     readonly property bool showsDesktopMenus:
         desktopMenus !== null && ToplevelManager.activeToplevel === null
 
+    readonly property int activeViewId: panel.activeWindow?.viewId ?? -1
+    readonly property bool showsFallbackMenus:
+        !showsDesktopMenus && activeViewId >= 0
+        && (panel.choices?.value("panel", "fallback_menus") ?? panel.layout.fallback_menus ?? false)
+        && ((holdingFallback && fallbackViewId === activeViewId)
+            || (panel.applicationMenu?.items.length ?? 0) === 0)
+
+    // Keep the intended window while the menu overlay has keyboard focus.
+    property var fallbackWindow: null
+    property int fallbackViewId: -1
+    property bool holdingFallback: false
+
+    onActiveViewIdChanged: {
+        if (holdingFallback && panel.openTitle?.itemRow === row) panel.closeMenu()
+        holdingFallback = false
+        fallbackWindow = null
+        fallbackViewId = -1
+    }
+
+    Connections {
+        target: row.panel
+        function onOpenTitleChanged() {
+            if (row.panel.openTitle === null) {
+                // Panel closes the overlay before dispatching its chosen entry.
+                // Keep the title and its action alive until dispatch finishes.
+                Qt.callLater(() => {
+                    if (row.panel.openTitle === null) row.holdingFallback = false
+                })
+            }
+        }
+    }
+
+    function runFallbackEntry(id) {
+        if (!showsFallbackMenus || fallbackViewId !== panel.activeWindow?.viewId) {
+            return
+        }
+        const entry = FallbackMenus.action(id)
+        if (entry === null) return
+        if (entry.shortcut !== undefined) {
+            panel.activeWindow.sendShortcut(entry.shortcut, fallbackViewId)
+            return
+        }
+        const window = fallbackWindow
+        if (window === null || !ToplevelManager.toplevels.values.includes(window)) return
+        switch (entry.windowAction) {
+        case "close": window.close(); break
+        case "minimize": window.minimized = true; break
+        case "maximize": window.maximized = !window.maximized; break
+        case "fullscreen": window.fullscreen = !window.fullscreen; break
+        }
+    }
+
     // Entry ids start at a multiple of this per menu, so an id tells its menu.
     readonly property int entriesPerMenu: 1000
 
@@ -99,14 +152,23 @@ Row {
     }
 
     function chooseMenuEntry(id) {
-        if (showsDesktopMenus) {
+        if (showsFallbackMenus && id < -1) {
+            runFallbackEntry(id)
+        } else if (showsDesktopMenus) {
             runDesktopEntry(id)
         } else {
             panel.applicationMenu.activate(id)
         }
     }
     function menuAboutToShow(id) {
-        if (!showsDesktopMenus) {
+        if (showsFallbackMenus && id < -1) {
+            const window = ToplevelManager.activeToplevel
+            if (window !== null) {
+                fallbackWindow = window
+                fallbackViewId = panel.activeWindow?.viewId ?? -1
+                holdingFallback = true
+            }
+        } else if (!showsDesktopMenus) {
             panel.applicationMenu.aboutToShow(id)
         }
     }
@@ -117,7 +179,9 @@ Row {
     // The desktop's first menu is always its own, whatever it is called, so
     // that renaming the desktop (Settings, Desktop) keeps it under the name.
     readonly property var applicationMenus:
-        showsDesktopMenus ? desktopMenuItems : (panel.applicationMenu?.items ?? [])
+        showsDesktopMenus ? desktopMenuItems
+        : showsFallbackMenus ? FallbackMenus.items(panel.activeWindow?.shortcutsAvailable ?? false)
+        : (panel.applicationMenu?.items ?? [])
     readonly property var ownMenu: {
         if (applicationMenus.length === 0 || activeApplicationName === "") {
             return null

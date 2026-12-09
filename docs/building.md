@@ -61,6 +61,7 @@ These are optional. If one isn't installed, the desktop just does without it:
 | Package | For |
 |---|---|
 | `grim`, `slurp`, `wl-clipboard` | screenshots |
+| `wtype` | standard keyboard actions in optional fallback global menus |
 | `brightnessctl`, `playerctl` | a laptop's brightness and media keys |
 | `network-manager-applet` | asking for a network password NetworkManager needs again, and networks that sign in with a user name or a certificate |
 | `dex` | starting the programs in `~/.config/autostart` |

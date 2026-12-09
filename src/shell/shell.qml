@@ -167,6 +167,7 @@ ShellRoot {
         screen: shell.mainScreen
         settings: shell.settings
         applicationMenu: applicationMenu
+        activeWindow: activeWindow
         confirmDialog: confirmDialog
         outputVolume: outputVolume
         shell: shell

@@ -69,6 +69,14 @@ DockPane::DockPane(Choices& choices, QWidget* parent) : QWidget(parent), choices
         with_end_words(magnified_size, word("dock_magnification_min", "Min"), word("dock_magnification_max", "Max")));
     form->addRow(QString(), hides);
 
+    auto* fallback_menus = new QCheckBox(
+        word("menu_bar_fallback_menus", "Show fallback menus when an application provides no global menu"));
+    fallback_menus->setObjectName(QStringLiteral("fallback_menus"));
+    fallback_menus->setChecked(choices.value(QStringLiteral("panel"), QStringLiteral("fallback_menus")).toBool());
+    connect(fallback_menus, &QCheckBox::toggled, this,
+        [this](bool on) { this->choices.set(QStringLiteral("panel"), QStringLiteral("fallback_menus"), on); });
+    form->addRow(QString(), fallback_menus);
+
     auto* click_minimizes =
         new QCheckBox(word("dock_click_minimizes", "Click the front program's icon to minimize its window"));
     click_minimizes->setChecked(choices.value(QStringLiteral("dock"), QStringLiteral("click_minimizes")).toBool());

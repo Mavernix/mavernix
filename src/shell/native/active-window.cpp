@@ -1,6 +1,9 @@
 #include "active-window.hpp"
 
 #include <QJsonArray>
+#include <QMap>
+#include <QProcess>
+#include <QStandardPaths>
 
 #include "menu-registrar.hpp"
 
@@ -25,7 +28,18 @@ ActiveWindow::ActiveWindow(QObject* parent) : QObject(parent)
     connect(&compositor, &CompositorSocket::eventReceived, this, [this](const QJsonObject& event) {
         if (event.value("event").toString() == "view-focused")
         {
-            takeWindow(event.value("view"));
+            const QJsonValue window = event.value("view");
+            if (window.isNull())
+            {
+                // A compositor grab (e.g. moving a window) temporarily takes
+                // keyboard focus away without changing the active application.
+                refreshFocusedWindow();
+            }
+            else
+            {
+                ++focusRevision;
+                takeWindow(window);
+            }
         }
     });
 
@@ -50,13 +64,75 @@ QString ActiveWindow::menuPath() const
     return currentMenuPath;
 }
 
+int ActiveWindow::viewId() const
+{
+    return windowId;
+}
+
+bool ActiveWindow::shortcutsAvailable() const
+{
+    return !QStandardPaths::findExecutable(QStringLiteral("wtype")).isEmpty();
+}
+
+void ActiveWindow::sendShortcut(const QStringList& keys, int expectedViewId)
+{
+    if (windowId < 0 || windowId != expectedViewId || keys.isEmpty())
+    {
+        return;
+    }
+    const QString tool = QStandardPaths::findExecutable(QStringLiteral("wtype"));
+    if (tool.isEmpty())
+    {
+        return;
+    }
+    const QMap<QString, QString> modifiers{{"Control", "ctrl"}, {"Shift", "shift"}, {"Alt", "alt"}, {"Meta", "logo"}};
+    // Let the menu's Wayland keyboard-focus change reach the compositor.
+    QStringList arguments{QStringLiteral("-s"), QStringLiteral("40")};
+    for (const QString& modifier : keys.sliced(0, keys.size() - 1))
+    {
+        if (!modifiers.contains(modifier))
+        {
+            return;
+        }
+        arguments << QStringLiteral("-M") << modifiers.value(modifier);
+    }
+    QString key = keys.last();
+    if (key == QLatin1String("+"))
+        key = QStringLiteral("plus");
+    else if (key == QLatin1String("-"))
+        key = QStringLiteral("minus");
+    else if (key.size() == 1)
+        key = key.toLower();
+    arguments << QStringLiteral("-k") << key;
+    // wtype releases its modifiers on exit. Focus the captured application
+    // after the menu gives up the keyboard, and discard stale selections.
+    compositor.request("window-rules/focus-view", {{"id", expectedViewId}},
+        [this, expectedViewId, tool, arguments](const QJsonObject& answer) {
+        if (!answer.contains("error") && windowId == expectedViewId)
+        {
+            if (!QProcess::startDetached(tool, arguments))
+                qWarning("Shell.Native: could not send fallback menu shortcut");
+        }
+    });
+}
+
 void ActiveWindow::startWatching()
 {
     const QJsonObject wanted{{"events", QJsonArray{"view-focused"}}};
     compositor.request("window-rules/events/watch", wanted, [](const QJsonObject&) {});
 
-    compositor.request(
-        "window-rules/get-focused-view", {}, [this](const QJsonObject& answer) { takeWindow(answer.value("info")); });
+    refreshFocusedWindow();
+}
+
+void ActiveWindow::refreshFocusedWindow()
+{
+    const uint revision = ++focusRevision;
+    compositor.request("window-rules/get-focused-view", {}, [this, revision](const QJsonObject& answer) {
+        if (revision == focusRevision && !answer.contains("error"))
+        {
+            takeWindow(answer.value("info"));
+        }
+    });
 }
 
 void ActiveWindow::takeWindow(const QJsonValue& window)
