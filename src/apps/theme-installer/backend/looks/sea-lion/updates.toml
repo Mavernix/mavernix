@@ -75,13 +75,13 @@ import_brings = [
 # (make_theme.APP_STORE_TABLE), with plain stand-ins for the toolbar's
 # pictures (APP_STORE_STAND_INS).
 [update.settings.fonts]
-app_store_tab = { family = ".Lucida Grande UI", size = 11 }
-app_store_heading = { family = ".Lucida Grande UI", size = 14 }
-app_store_title = { family = ".Lucida Grande UI", size = 22 }
-app_store_name = { family = ".Lucida Grande UI", size = 12 }
-app_store_text = { family = ".Lucida Grande UI", size = 12 }
-app_store_small = { family = ".Lucida Grande UI", size = 10 }
-app_store_button = { family = ".Lucida Grande UI", size = 9, bold = true }
+app_store_tab = { family = "Lucida Grande", size = 11 }
+app_store_heading = { family = "Lucida Grande", size = 14 }
+app_store_title = { family = "Lucida Grande", size = 22 }
+app_store_name = { family = "Lucida Grande", size = 12 }
+app_store_text = { family = "Lucida Grande", size = 12 }
+app_store_small = { family = "Lucida Grande", size = 10 }
+app_store_button = { family = "Lucida Grande", size = 9, bold = true }
 
 [update.settings.app_store]
 width = 1000
@@ -146,13 +146,13 @@ revision = 3
 themes = ["sea-lion-dark"]
 
 [update.settings.fonts]
-app_store_tab = { family = ".Lucida Grande UI", size = 11 }
-app_store_heading = { family = ".Lucida Grande UI", size = 14 }
-app_store_title = { family = ".Lucida Grande UI", size = 22 }
-app_store_name = { family = ".Lucida Grande UI", size = 12 }
-app_store_text = { family = ".Lucida Grande UI", size = 12 }
-app_store_small = { family = ".Lucida Grande UI", size = 10 }
-app_store_button = { family = ".Lucida Grande UI", size = 9, bold = true }
+app_store_tab = { family = "Lucida Grande", size = 11 }
+app_store_heading = { family = "Lucida Grande", size = 14 }
+app_store_title = { family = "Lucida Grande", size = 22 }
+app_store_name = { family = "Lucida Grande", size = 12 }
+app_store_text = { family = "Lucida Grande", size = 12 }
+app_store_small = { family = "Lucida Grande", size = 10 }
+app_store_button = { family = "Lucida Grande", size = 9, bold = true }
 
 [update.settings.app_store]
 width = 1000

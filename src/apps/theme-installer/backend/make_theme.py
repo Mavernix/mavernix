@@ -63,7 +63,7 @@ TITLE_COLOR = "#000000"
 TITLE_INACTIVE_OPACITY = 0.63
 
 # The system's interface face in LucidaGrande.ttc.
-TITLE_FONT_FAMILY = ".Lucida Grande UI"
+TITLE_FONT_FAMILY = "Lucida Grande"
 
 # The App Store, as OS X 10.9.5's draws it (measured from its window): a grey
 # toolbar that carries on the title bar (sea-lion.toml joins the two), a
