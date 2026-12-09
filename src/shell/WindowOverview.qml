@@ -562,7 +562,9 @@ PanelWindow {
                         Rectangle {
                             anchors.fill: parent
                             radius: 5
-                            color: current ? "#ffffff2e" : (collapsedMouse.containsMouse ? "#ffffff18" : "transparent")
+                            color: current
+                                ? ThemeValues.color("#ffffff2e")
+                                : (collapsedMouse.containsMouse ? ThemeValues.color("#ffffff18") : "transparent")
                         }
                         OverviewLabel {
                             id: collapsedLabel
@@ -593,7 +595,7 @@ PanelWindow {
                 Text {
                     anchors.centerIn: parent
                     text: "+"
-                    color: "#ffffffcc"
+                    color: ThemeValues.color("#ffffffcc")
                     font.pixelSize: 18
                     font.bold: true
                 }
