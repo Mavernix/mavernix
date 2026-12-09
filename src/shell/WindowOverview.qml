@@ -45,19 +45,59 @@ PanelWindow {
     // --- Opening and closing ----------------------------------------------------
 
     // Open, or on its way there; `shown` follows from 0 to 1 and back.
+    // During a 1:1 trackpad swipe, `scrubbing` drives `shown` directly.
     property bool open: false
-    property real shown: open ? 1 : 0
+    property bool scrubbing: false
+    property real scrubProgress: 0
+    property bool pendingScrub: false
+    property bool pendingScrubEnded: false
+    property bool pendingCommit: false
+    property real shown: scrubbing ? scrubProgress : (open ? 1 : 0)
     Behavior on shown {
+        enabled: !overview.scrubbing
         NumberAnimation {
             duration: overview.motion.duration_ms ?? 250
             easing.type: ThemeValues.easing(overview.motion.curve ?? "ease-in-out")
         }
     }
+    onOpenChanged: overviewGesture.setOpen(open)
     // While true, the dock is kept in front of it.
     readonly property bool showing: open || shown > 0
     onShowingChanged: {
         if (!showing) {
             allWindows = []
+        }
+    }
+
+    OverviewGesture {
+        id: overviewGesture
+        onGestureStarted: {
+            if (!overview.open && !overview.showing) {
+                if (pictures.takeOverview === undefined) {
+                    return
+                }
+                overview.pendingScrub = true
+                overview.pendingScrubEnded = false
+                overview.scrubProgress = 0
+                desktops.refresh()
+                pictures.takeOverview(overview.pictureSide)
+            } else {
+                overview.scrubProgress = overview.shown
+                overview.scrubbing = true
+            }
+        }
+        onGestureUpdated: progress => {
+            overview.scrubProgress = progress
+        }
+        onGestureEnded: commit => {
+            if (overview.pendingScrub) {
+                overview.pendingScrub = false
+                overview.pendingScrubEnded = true
+                overview.pendingCommit = commit
+                return
+            }
+            overview.scrubbing = false
+            overview.open = commit
         }
     }
 
@@ -125,7 +165,16 @@ PanelWindow {
             overview.screenWidth = shown?.screenWidth ?? desktops.screenWidth
             overview.allWindows = taken
             overview.hoveredId = -1
-            overview.open = true
+            if (overview.pendingScrub) {
+                overview.pendingScrub = false
+                overview.scrubbing = true
+            } else if (overview.pendingScrubEnded) {
+                overview.pendingScrubEnded = false
+                overview.scrubbing = false
+                overview.open = overview.pendingCommit
+            } else {
+                overview.open = true
+            }
         }
     }
 
