@@ -1575,6 +1575,8 @@ close_button = false
 hover_label = {{ background = {{ color = "#dcdce0d6", radius = 5, border = {{ color = "#00000026", width = 1 }} }}, text_color = "#1d1d1f", padding = 10, height = 24 }}
 
 [window_overview.strip]
+collapse_on_idle = true
+collapsed_height = 34
 top = 22
 picture_scale = 0.1
 mark_width = 2

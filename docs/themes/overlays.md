@@ -278,6 +278,8 @@ close_button = true                   # optional: show a close button on the hov
 hover_label = { background = { color = "#dcdce0d6", radius = 5, border = { color = "#00000026", width = 1 } }, text_color = "#1d1d1f", padding = 10, height = 24 }   # optional: window title box on hover when group icons are off
 
 [window_overview.strip]               # optional: small pictures of the desktops along the top
+collapse_on_idle = true               # optional: collapse to text bar until hovered (Yosemite+)
+collapsed_height = 34                 # optional: height when collapsed
 top = 22
 picture_scale = 0.1
 mark_width = 2                        # the line around the current desktop's picture

@@ -301,6 +301,7 @@ PanelWindow {
     property int draggedId: -1
     property point dragOffset: Qt.point(0, 0)
     property int dragTarget: -1
+    property bool dragInStrip: false
 
     function stripPictureX(index) {
         return (stageWidth - stripPictureWidth) / 2 + (index - (overview.desktopCount - 1) / 2) * stripPitch
@@ -472,6 +473,21 @@ PanelWindow {
     readonly property real stripPictureWidth: stageWidth * (stripLooks.picture_scale ?? 0.1)
     readonly property real stripPictureHeight: stageHeight * (stripLooks.picture_scale ?? 0.1)
     readonly property real stripPitch: stripPictureWidth + (stripLooks.picture_gap ?? 40)
+    readonly property bool stripCollapses: stripLooks.collapse_on_idle ?? false
+    readonly property real stripCollapsedHeight: stripLooks.collapsed_height ?? 34
+    readonly property real stripExpandedHeight: (stripLooks.top ?? 22) + stripPictureHeight + (stripLooks.bottom_padding ?? 38)
+    readonly property bool stripWanted: !stripCollapses || (open && (stripHover.hovered || dragInStrip))
+    property real stripExpand: stripWanted ? 1 : 0
+    Behavior on stripExpand {
+        enabled: overview.stripCollapses
+        NumberAnimation {
+            duration: 200
+            easing.type: Easing.OutCubic
+        }
+    }
+    readonly property real stripBackdropHeight: stripCollapses
+        ? (stripCollapsedHeight + stripExpand * (stripExpandedHeight - stripCollapsedHeight))
+        : stripExpandedHeight
 
     // `mipmap`: shrunk to a tenth, it would otherwise shimmer.
     // `live: false`: wallpaper only needs re-capturing on change or open, not per animation frame.
@@ -500,22 +516,88 @@ PanelWindow {
         visible: overview.looks.strip !== undefined
         opacity: overview.shown
         width: parent.width
-        height: (overview.stripLooks.top ?? 22) + overview.stripPictureHeight
+        height: overview.stripBackdropHeight
         y: (overview.shown - 1) * (overview.stripLooks.slide ?? 30)
+        clip: overview.stripCollapses
+
+        HoverHandler {
+            id: stripHover
+        }
 
         Fill {
             visible: overview.stripLooks.background !== undefined
             width: parent.width
-            height: parent.height + (overview.stripLooks.bottom_padding ?? 38)
+            height: overview.stripBackdropHeight
             fill: overview.stripLooks.background ?? ({ color: "#00000000" })
             themeDirectory: overview.themeDirectory
         }
         Rectangle {
             visible: overview.stripLooks.separator !== undefined
-            y: parent.height + (overview.stripLooks.bottom_padding ?? 38) - 1
+            y: overview.stripBackdropHeight - 1
             width: parent.width
             height: 1
             color: ThemeValues.color(overview.stripLooks.separator ?? "#00000000")
+        }
+
+        // Compact collapsed Spaces bar shown on Mojave/post-Yosemite until hovered.
+        Item {
+            visible: overview.stripCollapses && overview.stripExpand < 1
+            opacity: Math.max(0, 1 - overview.stripExpand * 1.4)
+            width: parent.width
+            height: overview.stripCollapsedHeight
+
+            Row {
+                anchors.centerIn: parent
+                spacing: 20
+
+                Repeater {
+                    model: overview.desktopCount
+
+                    Item {
+                        required property int index
+                        readonly property bool current: index === overview.currentDesktop
+                        width: collapsedLabel.width + 18
+                        height: overview.stripCollapsedHeight - 8
+
+                        Rectangle {
+                            anchors.fill: parent
+                            radius: 5
+                            color: current ? "#ffffff2e" : (collapsedMouse.containsMouse ? "#ffffff18" : "transparent")
+                        }
+                        OverviewLabel {
+                            id: collapsedLabel
+                            anchors.centerIn: parent
+                            text: overview.desktopCount === 1
+                                ? (overview.words.desktop_name ?? "Desktop")
+                                : (overview.words.desktop_numbered_name ?? "Desktop %1").replace("%1", index + 1)
+                        }
+                        MouseArea {
+                            id: collapsedMouse
+                            anchors.fill: parent
+                            hoverEnabled: true
+                            onClicked: overview.goToDesktop(parent.index)
+                        }
+                    }
+                }
+            }
+
+            MouseArea {
+                visible: overview.desktopCount < overview.mostDesktops
+                anchors.right: parent.right
+                anchors.rightMargin: 14
+                anchors.verticalCenter: parent.verticalCenter
+                width: 24
+                height: 24
+                onClicked: overview.addDesktop()
+
+                Text {
+                    anchors.centerIn: parent
+                    text: "+"
+                    color: "#ffffffcc"
+                    font.pixelSize: 18
+                    font.bold: true
+                }
+            }
         }
 
         Repeater {
@@ -525,6 +607,8 @@ PanelWindow {
                 id: desktopItem
                 required property int index
 
+                visible: !overview.stripCollapses || overview.stripExpand > 0
+                opacity: overview.stripCollapses ? overview.stripExpand : 1
                 width: overview.stripPictureWidth
                 height: overview.stripPictureHeight
                 x: overview.stripPictureX(index)
@@ -643,7 +727,8 @@ PanelWindow {
                 }
             }
 
-            visible: out > 0
+            visible: (!overview.stripCollapses || overview.stripExpand > 0) && out > 0
+            opacity: overview.stripCollapses ? overview.stripExpand : 1
             width: overview.stripPictureWidth
             height: overview.stripPictureHeight
             x: strip.width - out * width * (tile.shown_share ?? 0.5)
@@ -783,6 +868,7 @@ PanelWindow {
                     wasDragged = true
                     overview.draggedId = windowItem.modelData.id
                     overview.dragOffset = moved
+                    overview.dragInStrip = now.y <= overview.stripExpandedHeight
                     overview.dragTarget = overview.desktopPictureAt(now.x, now.y)
                 }
                 onReleased: {
@@ -791,6 +877,7 @@ PanelWindow {
                     }
                     overview.draggedId = -1
                     overview.dragOffset = Qt.point(0, 0)
+                    overview.dragInStrip = false
                     overview.dragTarget = -1
                 }
                 onClicked: {
