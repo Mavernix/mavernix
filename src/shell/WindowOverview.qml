@@ -54,6 +54,7 @@ PanelWindow {
     property bool pendingScrub: false
     property bool pendingScrubEnded: false
     property bool pendingCommit: false
+    property bool waitingWarmup: false
     property real shown: 0
     NumberAnimation {
         id: catchupAnim
@@ -77,13 +78,38 @@ PanelWindow {
         duration: overview.motion.duration_ms ?? 250
         easing.type: ThemeValues.easing(overview.motion.curve ?? "ease-in-out")
     }
+    function startPreparedSettle() {
+        if (!waitingWarmup) {
+            return
+        }
+        waitingWarmup = false
+        warmupTimer.stop()
+        settleAnim.start()
+    }
+    Timer {
+        id: warmupTimer
+        interval: 16
+        repeat: false
+        onTriggered: overview.startPreparedSettle()
+    }
     function settleTo(targetValue) {
         catchupAnim.stop()
         catchingUp = false
+        waitingWarmup = false
+        warmupTimer.stop()
         settleAnim.stop()
         const distance = Math.abs(shown - targetValue)
         if (distance < 0.001) {
             shown = targetValue
+            return
+        }
+        if (shown === 0 && targetValue > 0) {
+            shown = 0.001
+            settleAnim.from = 0.001
+            settleAnim.to = targetValue
+            settleAnim.duration = Math.max(120, Math.round((overview.motion.duration_ms ?? 250) * (targetValue - 0.001)))
+            waitingWarmup = true
+            warmupTimer.restart()
             return
         }
         settleAnim.from = shown
