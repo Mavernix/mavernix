@@ -88,7 +88,7 @@ PanelWindow {
         }
         settleAnim.from = shown
         settleAnim.to = targetValue
-        settleAnim.duration = Math.max(90, Math.round((overview.motion.duration_ms ?? 250) * distance))
+        settleAnim.duration = Math.max(120, Math.round((overview.motion.duration_ms ?? 250) * distance))
         settleAnim.start()
     }
     function finishGesture(commit) {
@@ -468,10 +468,6 @@ PanelWindow {
                 function onReadyChanged() { if (desktopFill.ready) blurredStageSource.refresh() }
                 function onWidthChanged() { blurredStageSource.refresh() }
                 function onHeightChanged() { blurredStageSource.refresh() }
-            }
-            Connections {
-                target: overview
-                function onOpenChanged() { if (overview.open) blurredStageSource.refresh() }
             }
         }
         MultiEffect {
