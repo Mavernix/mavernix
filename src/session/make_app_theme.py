@@ -989,6 +989,9 @@ def write_kde_settings(theme, output_directory):
         # this file (an XDG_CONFIG_DIRS one) and KDE programs alone show
         # other icons. Only this session lists the file, so Plasma keeps its own.
         lines += ["[Icons][$i]", f"Theme={icon_theme}", ""]
+    sound_pack = theme.get("sounds", {}).get("pack")
+    if sound_pack is not None:
+        lines += ["[Sounds][$i]", "Enable=true", f"Theme={sound_pack}", ""]
 
     text = controls.get("text_color")
     tool_bar = controls.get("tool_bar")
@@ -1067,6 +1070,10 @@ def write_gtk_settings(theme, output_directory):
     icon_theme = theme.get("icons", {}).get("theme")
     if icon_theme is not None:
         lines.append(f"gtk-icon-theme-name={icon_theme}")
+    sound_pack = theme.get("sounds", {}).get("pack")
+    if sound_pack is not None:
+        lines.append(f"gtk-sound-theme-name={sound_pack}")
+        lines.append("gtk-enable-event-sounds=true")
     interface = wanted_interface_values(theme)
     for key, setting in (("font-name", "gtk-font-name"), ("cursor-theme", "gtk-cursor-theme-name"),
                          ("cursor-size", "gtk-cursor-theme-size")):

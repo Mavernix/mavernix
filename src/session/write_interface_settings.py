@@ -127,6 +127,9 @@ def main():
         if not write_values(INTERFACE_SCHEMA, wanted):
             return
         reset_values(INTERFACE_SCHEMA, [key for key in RESET_WHEN_UNSET if key not in wanted])
+        sound_pack = settings["theme"].get("sounds", {}).get("pack")
+        if sound_pack:
+            write_values("org.gnome.desktop.sound", {"theme-name": sound_pack, "event-sounds": "true"})
     write_values(WINDOW_BUTTONS_SCHEMA, wanted_window_button_values(settings["config"]))
 
 
