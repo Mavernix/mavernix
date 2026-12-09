@@ -114,7 +114,8 @@ Window {
     readonly property real footerPitch: looks.footer_pitch ?? 16
 
     title: wishes.name ?? "About"
-    color: ThemeValues.color(looks.background ?? "#f4f4f4")
+    flags: tabbed ? (Qt.Window | Qt.FramelessWindowHint) : Qt.Window
+    color: tabbed ? "transparent" : ThemeValues.color(looks.background ?? "#f4f4f4")
     // The window cannot be resized: it is as large as what it shows.
     // (The smallest and largest sizes are tied to what is wanted, not to
     // `width` and `height`: those are also set by the compositor, and a
@@ -142,16 +143,98 @@ Window {
     visible: true
 
     // --- Yosemite-Catalina tabbed layout -----------------------------------------
-    Item {
+    Rectangle {
+        id: tabbedRoot
         visible: window.tabbed
         anchors.fill: parent
+        readonly property real cornerRadius: theme.window?.frame?.corner_radius ?? 6
+        radius: cornerRadius
+        color: ThemeValues.color(looks.background ?? "#f4f4f4")
 
-        // Top toolbar strip with centered segmented tab bar.
+        // Top toolbar strip with traffic lights and centered segmented tab bar.
         Rectangle {
             id: tabToolbar
             width: parent.width
-            height: 44
+            height: 38
+            topLeftRadius: tabbedRoot.cornerRadius
+            topRightRadius: tabbedRoot.cornerRadius
             color: ThemeValues.color(looks.toolbar_bg ?? looks.background ?? "#ececec")
+
+            MouseArea {
+                anchors.fill: parent
+                onPressed: window.startSystemMove()
+            }
+
+            Row {
+                id: trafficLights
+                readonly property var btnLooks: theme.window?.buttons ?? ({})
+                readonly property int btnW: btnLooks.size?.[0] ?? 16
+                readonly property int btnH: btnLooks.size?.[1] ?? 16
+                readonly property bool hoverTogether: btnLooks.hover_together ?? true
+                property bool groupHovered: false
+                x: (btnLooks.edge_inset ?? 8) + 4
+                anchors.verticalCenter: parent.verticalCenter
+                spacing: btnLooks.spacing ?? 4
+
+                function buttonImage(kind, hovered, pressed, enabled) {
+                    const spec = btnLooks[kind] ?? ({})
+                    let entry = null
+                    if (!enabled) {
+                        entry = spec.disabled ?? spec.inactive ?? spec.normal
+                    } else if (!window.active) {
+                        entry = spec.inactive ?? spec.normal
+                    } else if (pressed) {
+                        entry = spec.pressed ?? spec.hover ?? spec.normal
+                    } else if (hovered || (hoverTogether && groupHovered)) {
+                        entry = spec.hover ?? spec.normal
+                    } else {
+                        entry = spec.normal
+                    }
+                    const rel = entry?.image ?? ""
+                    return rel !== "" ? ("file://" + window.themeDirectory + "/" + rel) : ""
+                }
+
+                Item {
+                    width: trafficLights.btnW
+                    height: trafficLights.btnH
+                    Image {
+                        anchors.fill: parent
+                        source: trafficLights.buttonImage("close", closeArea.containsMouse, closeArea.pressed, true)
+                    }
+                    MouseArea {
+                        id: closeArea
+                        anchors.fill: parent
+                        hoverEnabled: true
+                        onEntered: trafficLights.groupHovered = true
+                        onExited: trafficLights.groupHovered = minimizeArea.containsMouse
+                        onClicked: window.close()
+                    }
+                }
+                Item {
+                    width: trafficLights.btnW
+                    height: trafficLights.btnH
+                    Image {
+                        anchors.fill: parent
+                        source: trafficLights.buttonImage("minimize", minimizeArea.containsMouse, minimizeArea.pressed, true)
+                    }
+                    MouseArea {
+                        id: minimizeArea
+                        anchors.fill: parent
+                        hoverEnabled: true
+                        onEntered: trafficLights.groupHovered = true
+                        onExited: trafficLights.groupHovered = closeArea.containsMouse
+                        onClicked: window.showMinimized()
+                    }
+                }
+                Item {
+                    width: trafficLights.btnW
+                    height: trafficLights.btnH
+                    Image {
+                        anchors.fill: parent
+                        source: trafficLights.buttonImage("maximize", false, false, false)
+                    }
+                }
+            }
 
             Rectangle {
                 anchors.bottom: parent.bottom
@@ -597,6 +680,17 @@ Window {
             color: ThemeValues.color(looks.footer_color ?? looks.text_color ?? "#666666")
             font.family: window.typeFor("about_footer").family
             font.pixelSize: window.typeFor("about_footer").size
+        }
+
+        Rectangle {
+            anchors.fill: parent
+            radius: tabbedRoot.cornerRadius
+            color: "transparent"
+            border.width: 1
+            border.color: ThemeValues.color(
+                window.active
+                    ? (theme.window?.frame?.rim?.[0] ?? "#00000040")
+                    : (theme.window?.frame?.rim_inactive?.[0] ?? "#00000028"))
         }
     }
 
