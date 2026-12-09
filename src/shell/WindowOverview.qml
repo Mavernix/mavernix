@@ -104,20 +104,21 @@ PanelWindow {
             return
         }
         settleAnim.easing.type = fromGesture
-            ? Easing.OutQuad
+            ? Easing.OutCubic
             : ThemeValues.easing(overview.motion.curve ?? "ease-in-out")
+        const baseDuration = fromGesture ? 190 : (overview.motion.duration_ms ?? 250)
         if (shown === 0 && targetValue > 0) {
             shown = 0.001
             settleAnim.from = 0.001
             settleAnim.to = targetValue
-            settleAnim.duration = Math.max(140, Math.round((overview.motion.duration_ms ?? 250) * (targetValue - 0.001)))
+            settleAnim.duration = Math.max(120, Math.round(baseDuration * (targetValue - 0.001)))
             waitingWarmup = true
             warmupTimer.restart()
             return
         }
         settleAnim.from = shown
         settleAnim.to = targetValue
-        settleAnim.duration = Math.max(140, Math.round((overview.motion.duration_ms ?? 250) * distance))
+        settleAnim.duration = Math.max(120, Math.round(baseDuration * distance))
         settleAnim.start()
     }
     function finishGesture(commit) {
