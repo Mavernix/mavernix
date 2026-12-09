@@ -1154,9 +1154,9 @@ def desktop_sections(config, theme, key_lines):
             # Vertical swipes belong to [gestures].
             "enable_vertical = false",
             "enable_free_movement = true",
-            "enable_smooth_transition = false",
-            "speed_factor = 360.0",
-            "duration = 160ms",
+            "enable_smooth_transition = true",
+            "speed_factor = 420.0",
+            "duration = 170ms",
             f"gap = {gap}",
             f"background = {gap_color}",
         ])

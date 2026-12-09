@@ -92,7 +92,7 @@ PanelWindow {
         repeat: false
         onTriggered: overview.startPreparedSettle()
     }
-    function settleTo(targetValue) {
+    function settleTo(targetValue, fromGesture) {
         catchupAnim.stop()
         catchingUp = false
         waitingWarmup = false
@@ -103,18 +103,21 @@ PanelWindow {
             shown = targetValue
             return
         }
+        settleAnim.easing.type = fromGesture
+            ? Easing.OutCubic
+            : ThemeValues.easing(overview.motion.curve ?? "ease-in-out")
         if (shown === 0 && targetValue > 0) {
             shown = 0.001
             settleAnim.from = 0.001
             settleAnim.to = targetValue
-            settleAnim.duration = Math.max(120, Math.round((overview.motion.duration_ms ?? 250) * (targetValue - 0.001)))
+            settleAnim.duration = Math.max(140, Math.round((overview.motion.duration_ms ?? 250) * (targetValue - 0.001)))
             waitingWarmup = true
             warmupTimer.restart()
             return
         }
         settleAnim.from = shown
         settleAnim.to = targetValue
-        settleAnim.duration = Math.max(120, Math.round((overview.motion.duration_ms ?? 250) * distance))
+        settleAnim.duration = Math.max(140, Math.round((overview.motion.duration_ms ?? 250) * distance))
         settleAnim.start()
     }
     function finishGesture(commit) {
@@ -122,7 +125,7 @@ PanelWindow {
             open = commit
         }
         scrubbing = false
-        settleTo(commit ? 1 : 0)
+        settleTo(commit ? 1 : 0, true)
     }
     onOpenChanged: {
         overviewGesture.setOpen(open)
@@ -131,7 +134,7 @@ PanelWindow {
             pendingScrubEnded = false
         }
         if (!scrubbing) {
-            settleTo(open ? 1 : 0)
+            settleTo(open ? 1 : 0, false)
         }
     }
     // While true, the dock is kept in front of it.
