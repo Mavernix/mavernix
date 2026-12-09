@@ -1713,7 +1713,7 @@ background = "{palette["menu_bg"]}"
 text_color = "{palette["text"]}"
 disabled_text_color = "{palette["disabled_text"]}"
 separator_color = "{palette["menu_sep"]}"
-rim = ["{palette["menu_rim"]}", "{palette["menu_rim"]}", "{palette["menu_rim"]}", "#00000040"]
+rim = "{palette["menu_rim"]}"
 pointer = {{ width = 25, height = 13 }}
 tile_gap = 6
 icon_size = 16

@@ -23,8 +23,6 @@ Item {
         visible: root.isColor
         color: root.isColor ? ThemeValues.color(root.fill.color) : "transparent"
         radius: root.fill.radius ?? 0
-        border.width: root.fill.border?.width ?? 0
-        border.color: root.fill.border !== undefined ? ThemeValues.color(root.fill.border.color) : "transparent"
     }
 
     // Gradient. QML wants its colour stops as objects, and a theme can have
@@ -34,8 +32,6 @@ Item {
         anchors.fill: parent
         visible: root.isGradient
         radius: root.fill.radius ?? 0
-        border.width: root.fill.border?.width ?? 0
-        border.color: root.fill.border !== undefined ? ThemeValues.color(root.fill.border.color) : "transparent"
         gradient: Gradient {
             id: gradientStops
         }
@@ -113,5 +109,16 @@ Item {
         border.right: slice[1]
         border.bottom: slice[2]
         border.left: slice[3]
+    }
+
+    // Drawn over the fill rather than on its Rectangle so a translucent border
+    // still has the fill's tint and blur behind it instead of an unblurred gap.
+    Rectangle {
+        anchors.fill: parent
+        visible: (root.isColor || root.isGradient) && (root.fill.border?.width ?? 0) > 0
+        color: "transparent"
+        radius: root.fill.radius ?? 0
+        border.width: root.fill.border?.width ?? 0
+        border.color: root.fill.border !== undefined ? ThemeValues.color(root.fill.border.color) : "transparent"
     }
 }
