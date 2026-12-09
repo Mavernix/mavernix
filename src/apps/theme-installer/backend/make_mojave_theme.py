@@ -1030,14 +1030,31 @@ def extract_wallpapers(root, output_dir):
     return day_file, night_file
 
 
+def detect_font_families(fonts_dir):
+    """Returns (text_family, display_family) from an extracted fonts folder."""
+    text_family = "Helvetica Neue"
+    if (fonts_dir / "SFNSText.ttf").is_file():
+        text_family = ".SF NS Text"
+    elif fonts_dir.is_dir():
+        for probe in sorted(fonts_dir.glob("SFNS*.ttf")) + sorted(fonts_dir.glob("*.ttf")) + sorted(fonts_dir.glob("*.otf")):
+            try:
+                name = ImageFont.truetype(str(probe), 13).getname()[0]
+                if name:
+                    text_family = name
+                    break
+            except Exception:
+                continue
+    display_family = ".SF NS Display" if (fonts_dir / "SFNSDisplay.ttf").is_file() else text_family
+    return text_family, display_family
+
+
 def extract_fonts(root, output_dir):
-    """Copies SF Pro / system fonts and returns the primary UI font family name."""
+    """Copies SF Pro / system fonts and returns (text_family, display_family)."""
     source_dir = root / FONTS_DIR
     dest_dir = output_dir / "fonts"
     dest_dir.mkdir(parents=True, exist_ok=True)
-    family = "Helvetica Neue"
     if not source_dir.is_dir():
-        return family
+        return "Helvetica Neue", "Helvetica Neue"
 
     preferred = []
     for pattern in ("SFNSDisplay*.otf", "SFNSDisplay*.ttf", "SFNSText*.otf", "SFNSText*.ttf", "SFNS*.ttf"):
@@ -1049,21 +1066,13 @@ def extract_fonts(root, output_dir):
     for font_path in preferred:
         shutil.copyfile(font_path, dest_dir / font_path.name)
 
-    for probe in preferred:
-        if probe.suffix.lower() in (".ttf", ".otf"):
-            try:
-                name = ImageFont.truetype(str(probe), 13).getname()[0]
-                if name:
-                    family = name
-                    break
-            except Exception:
-                continue
-    return family
+    return detect_font_families(dest_dir)
 
 
 def build_theme_text(variant, palette, font_family, button_size, status_icons, dialog_icons, wallpaper_name,
-                     has_volume_pictures=False):
+                     has_volume_pictures=False, display_font_family=None):
     """Formats the complete schema-valid theme.toml for Mojave Light or Dark."""
+    display_family = display_font_family or font_family
     bw, bh = button_size
     panel_text = palette["panel_text"]
     accent = palette["accent"]
@@ -1108,11 +1117,11 @@ format = 0
 interface    = {{ family = "{font_family}", size = 13 }}
 window_title = {{ family = "{font_family}", size = 13 }}
 panel        = {{ family = "{font_family}", size = 14 }}
-dock_label   = {{ family = "{font_family}", size = 13, bold = true }}
+dock_label   = {{ family = "{font_family}", size = 13 }}
 notification_list = {{ family = "{font_family}", size = 13 }}
 notification_list_heading = {{ family = "{font_family}", size = 14, bold = true }}
 notification_list_time = {{ family = "{font_family}", size = 11, bold = true }}
-lock_name    = {{ family = "{font_family}", size = 20 }}
+lock_name    = {{ family = "{display_family}", size = 20 }}
 dock_folder  = {{ family = "{font_family}", size = 12, bold = true }}
 window_overview_label = {{ family = "{font_family}", size = 13, bold = true }}
 menu         = {{ family = "{font_family}", size = 14 }}
@@ -1130,7 +1139,7 @@ about_button  = {{ family = "{font_family}", size = 11 }}
 about_footer  = {{ family = "{font_family}", size = 10 }}
 app_store_tab     = {{ family = "{font_family}", size = 11 }}
 app_store_heading = {{ family = "{font_family}", size = 14 }}
-app_store_title   = {{ family = "{font_family}", size = 22 }}
+app_store_title   = {{ family = "{display_family}", size = 22 }}
 app_store_name    = {{ family = "{font_family}", size = 12 }}
 app_store_text    = {{ family = "{font_family}", size = 12 }}
 app_store_small   = {{ family = "{font_family}", size = 10 }}
@@ -2064,7 +2073,7 @@ def main():
     if variant == "light" or arguments.light_theme is None:
         day_wp, night_wp = extract_wallpapers(root, output)
         wallpaper_name = day_wp if variant == "light" else night_wp
-        font_family = extract_fonts(root, output)
+        font_family, display_font_family = extract_fonts(root, output)
     else:
         link_dark_shared_assets(arguments.light_theme, output)
         wallpapers_dir = arguments.light_theme / "wallpapers"
@@ -2073,22 +2082,14 @@ def main():
             pics = sorted(p.name for p in wallpapers_dir.glob("*.jpg"))
             night_wp = pics[-1] if pics else night_wp
         wallpaper_name = night_wp
-        font_family = extract_fonts(root, arguments.light_theme) if not (arguments.light_theme / "fonts").is_dir() else "Helvetica Neue"
-        # Detect family name from linked fonts directory
-        linked_fonts = output / "fonts"
-        if linked_fonts.is_dir():
-            for probe in sorted(linked_fonts.glob("SFNS*.ttf")) + sorted(linked_fonts.glob("*.ttf")) + sorted(linked_fonts.glob("*.otf")):
-                try:
-                    name = ImageFont.truetype(str(probe), 13).getname()[0]
-                    if name:
-                        font_family = name
-                        break
-                except Exception:
-                    continue
+        if not (arguments.light_theme / "fonts").is_dir():
+            font_family, display_font_family = extract_fonts(root, arguments.light_theme)
+        else:
+            font_family, display_font_family = detect_font_families(output / "fonts")
 
     theme_text = build_theme_text(
         variant, palette, font_family, button_size, status_icons, dialog_icons, wallpaper_name,
-        has_volume_pictures=has_volume_pictures,
+        has_volume_pictures=has_volume_pictures, display_font_family=display_font_family,
     )
     (output / "theme.toml").write_text(theme_text)
     print(f"wrote Mojave {variant} theme into {output}")
