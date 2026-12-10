@@ -417,6 +417,28 @@ Item {
                     fill: fileItem.name.picked_background ?? ({ color: "#3a6ea5", radius: 4 })
                     themeDirectory: icons.themeDirectory
                 }
+                Repeater {
+                    model: [
+                        { x: 0, y: 1, strength: 0.38 },
+                        { x: -0.75, y: 1.5, strength: 0.14 },
+                        { x: 0.75, y: 1.5, strength: 0.14 },
+                        { x: 0, y: 2, strength: 0.11 }
+                    ]
+
+                    Text {
+                        required property var modelData
+                        visible: label.visible
+                        x: label.x + modelData.x
+                        y: label.y + modelData.y
+                        width: label.width
+                        text: label.text
+                        elide: label.elide
+                        font: label.font
+                        color: Qt.rgba(label.shadowTone.r, label.shadowTone.g, label.shadowTone.b,
+                                       label.shadowTone.a * modelData.strength)
+                    }
+                }
+
                 Text {
                     id: label
                     visible: icons.renamingPath !== fileItem.modelData.path
@@ -425,9 +447,8 @@ Item {
                     elide: Text.ElideMiddle
                     text: fileItem.modelData.name
                     color: ThemeValues.color(fileItem.name.color ?? "#ffffff")
-                    // A dark edge under the letters, readable on any picture.
-                    style: fileItem.name.shadow_color !== undefined ? Text.Raised : Text.Normal
-                    styleColor: ThemeValues.color(fileItem.name.shadow_color ?? "#00000000")
+                    readonly property color shadowTone:
+                        ThemeValues.color(fileItem.name.shadow_color ?? "#000000a0")
                     readonly property var face: icons.fonts.desktop_icon ?? icons.fonts.interface
                     font.family: face.family
                     font.pixelSize: face.size

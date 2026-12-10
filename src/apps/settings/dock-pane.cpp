@@ -76,6 +76,13 @@ DockPane::DockPane(Choices& choices, QWidget* parent) : QWidget(parent), choices
         [this](bool on) { this->choices.set(QStringLiteral("dock"), QStringLiteral("click_minimizes"), on); });
     form->addRow(QString(), click_minimizes);
 
+    auto* minimize_into_app =
+        new QCheckBox(word("dock_minimize_into_app", "Minimize windows into application icon"));
+    minimize_into_app->setChecked(choices.value(QStringLiteral("dock"), QStringLiteral("minimize_into_app")).toBool());
+    connect(minimize_into_app, &QCheckBox::toggled, this,
+        [this](bool on) { this->choices.set(QStringLiteral("dock"), QStringLiteral("minimize_into_app"), on); });
+    form->addRow(QString(), minimize_into_app);
+
     // Effects the original didn't have, or had otherwise; all off at first.
     // The compositor follows at once (the shell restarts for them).
     auto* reflections = new QCheckBox(word("dock_window_reflections", "Reflect windows in the Dock's glass"));
@@ -178,29 +185,34 @@ DockPane::DockPane(Choices& choices, QWidget* parent) : QWidget(parent), choices
         [this](bool on) { this->choices.set(QStringLiteral("blur"), QStringLiteral("menu_bar"), on); });
     form->addRow(QString(), menu_bar_blur);
 
-    // How far both blurs reach ([blur] offset); the theme's until chosen.
-    const QVariant chosen_blur = choices.value(QStringLiteral("blur"), QStringLiteral("offset"));
-    const double blur_reach =
-        chosen_blur.isValid()
-            ? chosen_blur.toDouble()
-            : choices.themeTable(QStringLiteral("blur")).value(QStringLiteral("offset"), 1.7).toDouble();
-    auto* blur_amount = stops_slider({0.5, 1.0, 1.7, 2.5, 3.5, 5.0, 7.0}, blur_reach,
-        [this](double value) { this->choices.set(QStringLiteral("blur"), QStringLiteral("offset"), value); });
-    auto* blur_row = with_end_words(blur_amount, word("blur_light", "Light"), word("blur_strong", "Strong"));
-    const auto show_blur_row = [blur_row, dock_blur, menu_bar_blur]() {
-        blur_row->setEnabled(dock_blur->isChecked() || menu_bar_blur->isChecked());
+    const QString table = QStringLiteral("blur");
+    const QVariantMap theme_blur = choices.themeTable(table);
+    const auto blur_value = [&choices, &table, &theme_blur](const char* key, const QVariant& fallback) {
+        const QVariant chosen = choices.value(table, QLatin1String(key));
+        return chosen.isValid() ? chosen : theme_blur.value(QLatin1String(key), fallback);
     };
-    show_blur_row();
-    connect(dock_blur, &QCheckBox::toggled, blur_row, show_blur_row);
-    connect(menu_bar_blur, &QCheckBox::toggled, blur_row, show_blur_row);
-    form->addRow(word("blur_amount", "Blur:"), blur_row);
+    const auto add_blur_strength = [&](const char* key, const char* label, const char* fallback) {
+        const double current = blur_value(key, blur_value("offset", 1.7)).toDouble();
+        auto* amount = stops_slider({0.1, 0.3, 0.7, 1.5, 3.0, 5.0, 7.0}, current,
+            [this, table, key](double value) { this->choices.set(table, QLatin1String(key), value); });
+        auto* row = with_end_words(amount, word("blur_light", "Light"), word("blur_strong", "Strong"));
+        form->addRow(word(label, fallback), row);
+        return row;
+    };
+    auto* dock_strength = add_blur_strength("dock_offset", "dock_blur_amount", "Dock blur:");
+    auto* menu_strength = add_blur_strength("menu_bar_offset", "menu_bar_blur_amount", "Menu bar blur:");
+    dock_strength->setEnabled(dock_blur->isChecked());
+    menu_strength->setEnabled(menu_bar_blur->isChecked());
+    connect(dock_blur, &QCheckBox::toggled, dock_strength, &QWidget::setEnabled);
+    connect(menu_bar_blur, &QCheckBox::toggled, menu_strength, &QWidget::setEnabled);
     // Only where the desktop lets that surface blur ([blur] panel and dock,
     // Sea Lion's); elsewhere the boxes would change nothing.
     const bool panel_can_blur = choices.value(QStringLiteral("blur"), QStringLiteral("panel")).toBool();
     const bool dock_can_blur = choices.value(QStringLiteral("blur"), QStringLiteral("dock")).toBool();
     form->setRowVisible(menu_bar_blur, panel_can_blur);
     form->setRowVisible(dock_blur, dock_can_blur);
-    form->setRowVisible(blur_row, panel_can_blur || dock_can_blur);
+    form->setRowVisible(dock_strength, dock_can_blur);
+    form->setRowVisible(menu_strength, panel_can_blur);
 
     // How long a notification's banner stays ([notifications] banner_seconds); the shell follows.
     const QVariant chosen_seconds = choices.value(QStringLiteral("notifications"), QStringLiteral("banner_seconds"));
@@ -216,12 +228,15 @@ DockPane::DockPane(Choices& choices, QWidget* parent) : QWidget(parent), choices
     const QString choices_file = choices.userChoicesFile();
     watcher = new QFileSystemWatcher(this);
     watcher->addPath(QFileInfo(choices_file).absolutePath());
-    auto follow = [this, choices_file]() {
+    auto follow = [this, choices_file, minimize_into_app]() {
         if (QFileInfo::exists(choices_file) && !watcher->files().contains(choices_file))
         {
             watcher->addPath(choices_file);
         }
         showCurrent();
+        const QSignalBlocker blocker(minimize_into_app);
+        minimize_into_app->setChecked(
+            this->choices.current(QStringLiteral("dock"), QStringLiteral("minimize_into_app")).toBool());
     };
     follow();
     connect(watcher, &QFileSystemWatcher::fileChanged, this, follow);

@@ -237,6 +237,7 @@ Item {
     // 0 to load the picture at the size it is shown.
     property real drawnIconSize: 0
     signal minimizedWindowWanted(var window)
+    signal primaryClicked()
     signal dragMoved(real windowX, real windowY)
     readonly property real shownShare: lifted ? 0 : appeared
 
@@ -367,6 +368,7 @@ Item {
             if (mouse.button === Qt.RightButton) {
                 tile.menuWanted()
             } else {
+                tile.primaryClicked()
                 tile.activate()
             }
         }

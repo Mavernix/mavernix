@@ -73,7 +73,6 @@ def blur_section(config, theme):
                 if looks.get(key, False) and wanted[key]]
     if not surfaces:
         return [], []
-    matcher = " | ".join(f'app_id is "{name}"' for name in surfaces)
     method = looks.get("method", "kawase")
     if method not in ("kawase", "gaussian", "box", "bokeh"):
         fail("blur.method must be kawase, gaussian, box or bokeh")
@@ -87,10 +86,23 @@ def blur_section(config, theme):
         if key in ("iterations", "degrade") and not isinstance(value, int):
             fail(f"blur.{key} must be a whole number")
         values[key] = value
-    return ["[blur]", f"blur_by_default = {matcher}", "toggle = none", f"method = {method}",
-            f"{method}_iterations = {values['iterations']}", f"{method}_degrade = {values['degrade']}",
-            f"{method}_offset = {values['offset']}", f"saturation = {values['saturation']}",
-            f"alpha_threshold = {values['alpha_threshold']}"], ["blur"]
+    sections, plugins = [], []
+    for surface in surfaces:
+        is_panel = surface == "desktop-panel"
+        heading, plugin, setting = (("panel-blur", "panel-dual-blur", "menu_bar_offset") if is_panel
+                                    else ("blur", "blur", "dock_offset"))
+        offset = looks.get(setting, values["offset"])
+        if isinstance(offset, bool) or not isinstance(offset, (int, float)) or not 0 <= offset <= 25:
+            fail(f"blur.{setting} must be between 0 and 25")
+        if sections:
+            sections.append("")
+        sections.extend([f"[{heading}]", f'blur_by_default = app_id is "{surface}"', "toggle = none",
+                         f"method = {method}", f"{method}_iterations = {values['iterations']}",
+                         f"{method}_degrade = {values['degrade']}", f"{method}_offset = {offset}",
+                         f"saturation = {values['saturation']}",
+                         f"alpha_threshold = {values['alpha_threshold']}"])
+        plugins.append(plugin)
+    return sections, plugins
 
 
 def fail(message):

@@ -29,6 +29,7 @@ PanelWindow {
     property var shell: null
     // While raised the dock is above everything, the application grid included.
     property bool raised: false
+    signal tapped()
     // With window reflections the glass is a surface of its own in the
     // overlay layer, and the icons must stay above it there.
     //
@@ -283,6 +284,8 @@ PanelWindow {
         pointY: dock.dragScreenY
     }
 
+    readonly property bool minimizeIntoApp: choices.value("dock", "minimize_into_app") ?? false
+
     readonly property var places: {
         const installed = DesktopEntries.applications.values
 
@@ -346,7 +349,7 @@ PanelWindow {
         }
 
         const lastGroup = endGroup
-        for (const window of minimizedWindows) {
+        for (const window of separateMinimizedWindows) {
             lastGroup.push({
                 isSeparator: false,
                 entry: ApplicationEntry.of(DesktopEntries, window.appId),
@@ -396,6 +399,9 @@ PanelWindow {
         return minimizeOrder.filter(window => now.includes(window))
             .concat(now.filter(window => !minimizeOrder.includes(window)))
     }
+    // A window without an app ID has no application tile to return to.
+    readonly property var separateMinimizedWindows:
+        minimizeIntoApp ? minimizedWindows.filter(window => !window.appId) : minimizedWindows
     // The order so far. Changed in place, so that it does not compute the row
     // again: the windows' own changes already do.
     readonly property var minimizeOrder: []
@@ -698,7 +704,7 @@ PanelWindow {
     // index. A separator comes with it if the last group does not exist yet.
     readonly property var rowWithOneMore: {
         const widths = placeWidths.slice()
-        const lastGroupExists = minimizedWindows.length > 0 || showsTrash || endGroupSize > 0
+        const lastGroupExists = separateMinimizedWindows.length > 0 || showsTrash || endGroupSize > 0
         const insertAt = showsTrash ? widths.length - 1 : widths.length
         if (!lastGroupExists && widths.length > 0) {
             widths.push(looks.separator.width)
@@ -715,6 +721,15 @@ PanelWindow {
         return Qt.rect(left + tileMargin, fromBottom(base, size), size, size)
     }
 
+    function appPlaceIndex(window) {
+        if (!window.appId) {
+            return -1
+        }
+        const entry = ApplicationEntry.of(DesktopEntries, window.appId)
+        return places.findIndex(place => place.window === null
+            && (entry !== null ? place.entry === entry : place.appId === window.appId))
+    }
+
     function tellWindowPlaces() {
         const units = rowWithOneMore.widths.reduce((sum, width) => sum + width, 0)
         const futureTileSize = DockLayout.fittingTileSize(looks, wantedTileSize, units, width)
@@ -722,7 +737,8 @@ PanelWindow {
         const futureTile = futureRow.tiles[rowWithOneMore.newTile]
 
         for (const window of ToplevelManager.toplevels.values) {
-            const index = places.findIndex(place => place.window === window)
+            const index = minimizeIntoApp && window.appId ? appPlaceIndex(window)
+                : places.findIndex(place => place.window === window)
             const tile = index >= 0 ? row.tiles[index] : futureTile
             if (tile === undefined) {
                 continue
@@ -751,6 +767,7 @@ PanelWindow {
     // Later, everything has settled. callLater also folds many changes into one call.
     onRowChanged: Qt.callLater(dock.tellWindowPlaces)
     onWindowCountChanged: Qt.callLater(dock.tellWindowPlaces)
+    onMinimizeIntoAppChanged: Qt.callLater(dock.tellWindowPlaces)
 
     // --- Sizes ------------------------------------------------------------------
 
@@ -1041,6 +1058,17 @@ PanelWindow {
         }
     }
 
+    // A click on bare glass counts too. Tiles and the divider are above
+    // this area and continue to handle their own clicks and drags.
+    MouseArea {
+        enabled: dock.raised
+        x: dock.shelfEdges.left
+        width: dock.shelfEdges.right - x
+        height: dock.restingHeight
+        y: parent.height - height
+        onClicked: dock.tapped()
+    }
+
     // --- Layers, from the lowest to the highest -----------------------------------
 
     Repeater {
@@ -1191,6 +1219,8 @@ PanelWindow {
                 onClicked: mouse => {
                     if (mouse.button === Qt.RightButton) {
                         dock.openMenu(separator.index)
+                    } else {
+                        dock.tapped()
                     }
                 }
             }
@@ -1354,7 +1384,11 @@ PanelWindow {
             }
             opensFolder: custom?.folder !== undefined || folders.isProgramFolder(custom)
             onFolderWanted: dock.showFolder(index)
-            onMinimizedWindowWanted: window => dock.bringBack(window)
+            onMinimizedWindowWanted: window => {
+                const latest = dock.minimizeIntoApp && minimizedWindow === null
+                    ? dock.minimizedWindows.slice().reverse().find(candidate => windows.includes(candidate)) : null
+                dock.bringBack(latest ?? window)
+            }
             // Read once at the largest size while icons change size by the
             // frame (magnified, or resized by hand) and scaled from that:
             // read anew at each size, they kept the shell busy decoding
@@ -1364,6 +1398,11 @@ PanelWindow {
             command: place.isTrash ? (dock.config.trash_command ?? []) : (custom?.command ?? [])
             shellAction: custom?.shell ?? ""
             onShellActionWanted: action => dock.shell?.run(action)
+            onPrimaryClicked: {
+                if (shellAction !== "app_grid") {
+                    dock.tapped()
+                }
+            }
             onMenuWanted: dock.openMenu(index)
             // Not a program in front already; nor the tile of a minimised
             // window, which shows that window, not the program.
@@ -1543,7 +1582,12 @@ PanelWindow {
         } else if (id === menus.settingsId) {
             Quickshell.execDetached(config.settings_command)
         } else if (id >= menus.windowBaseId) {
-            tile.windows[id - menus.windowBaseId]?.activate()
+            const window = tile.windows[id - menus.windowBaseId]
+            if (minimizeIntoApp && window?.minimized) {
+                bringBack(window)
+            } else {
+                window?.activate()
+            }
         }
     }
 
