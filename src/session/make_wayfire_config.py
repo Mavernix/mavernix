@@ -48,6 +48,7 @@ BASE_PLUGINS = [
     "reachable-title-bars",
     "shortcut-capture",
     "held-modifiers",
+    "screen-edges",
     "screen-modes",
     "desktop-focus",
     "desktop-aside",

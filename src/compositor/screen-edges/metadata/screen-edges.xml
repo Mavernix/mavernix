@@ -1,0 +1,8 @@
+<?xml version="1.0"?>
+<wayfire>
+	<plugin name="screen-edges">
+		<_short>Screen Edges</_short>
+		<_long>Paints black the pixels at a screen's edges that a fractional scale leaves out, so no stray line shows there.</_long>
+		<category>Utility</category>
+	</plugin>
+</wayfire>
