@@ -2,7 +2,7 @@
 #include <algorithm>
 #include <cmath>
 
-static const char *gaussian_vertex_shader = R"(
+static const char* gaussian_vertex_shader = R"(
 #version 100
 attribute highp vec2 position;
 varying highp vec2 uv;
@@ -12,7 +12,7 @@ void main() {
 }
 )";
 
-static const char *gaussian_fragment_shader = R"(
+static const char* gaussian_fragment_shader = R"(
 #version 100
 precision highp float;
 uniform sampler2D bg_texture;
@@ -67,10 +67,10 @@ class panel_dual_wf_gaussian_blur : public panel_dual_wf_blur_base
         wf::gles::run_in_context_if_gles([&] {
             glDisable(GL_BLEND);
             glDisable(GL_SCISSOR_TEST);
-            wf::auxilliary_buffer_t *input = &fb[0];
+            wf::auxilliary_buffer_t* input = &fb[0];
             int levels = 0;
-            while (levels < 3 && sigma / (1 << levels) > 4.0 &&
-                   input->get_size().width > 2 && input->get_size().height > 2)
+            while (levels < 3 && sigma / (1 << levels) > 4.0 && input->get_size().width > 2 &&
+                   input->get_size().height > 2)
             {
                 auto size = input->get_size();
                 wf::dimensions_t small{(size.width + 1) / 2, (size.height + 1) / 2};
@@ -81,23 +81,24 @@ class panel_dual_wf_gaussian_blur : public panel_dual_wf_blur_base
                 glBindFramebuffer(GL_READ_FRAMEBUFFER, from);
                 glBindFramebuffer(GL_DRAW_FRAMEBUFFER, to);
                 // Repeated half-size averaging prevents stripes and pixelation.
-                glBlitFramebuffer(0, 0, size.width, size.height, 0, 0, small.width, small.height,
-                                  GL_COLOR_BUFFER_BIT, GL_LINEAR);
+                glBlitFramebuffer(
+                    0, 0, size.width, size.height, 0, 0, small.width, small.height, GL_COLOR_BUFFER_BIT, GL_LINEAR);
                 input = &next;
                 ++levels;
             }
 
             auto size = input->get_size();
-            auto *temporary = levels ? &scratch : &fb[1];
+            auto* temporary = levels ? &scratch : &fb[1];
             temporary->allocate(size);
             const float quad[] = {-1, -1, 1, -1, 1, 1, -1, 1};
             wf::region_t region{wf::geometry_t{0, 0, double(size.width), double(size.height)}};
             for (int axis = 0; axis < 2; ++axis)
             {
                 program[axis].use(wf::TEXTURE_TYPE_RGBA);
-                program[axis].uniform2f("direction", axis == 0 ? 1.0 / size.width : 0.0,
-                                       axis == 1 ? 1.0 / size.height : 0.0);
-                program[axis].uniform1f("sigma", sigma * (axis == 0 ? double(size.width) / width : double(size.height) / height));
+                program[axis].uniform2f(
+                    "direction", axis == 0 ? 1.0 / size.width : 0.0, axis == 1 ? 1.0 / size.height : 0.0);
+                program[axis].uniform1f(
+                    "sigma", sigma * (axis == 0 ? double(size.width) / width : double(size.height) / height));
                 program[axis].attrib_pointer("position", 2, 0, quad);
             }
             for (int iteration = 0; iteration < iterations; ++iteration)
@@ -114,8 +115,7 @@ class panel_dual_wf_gaussian_blur : public panel_dual_wf_blur_base
                 auto to = wf::gles::ensure_render_buffer_fb_id(fb[0].get_renderbuffer());
                 glBindFramebuffer(GL_READ_FRAMEBUFFER, from);
                 glBindFramebuffer(GL_DRAW_FRAMEBUFFER, to);
-                glBlitFramebuffer(0, 0, size.width, size.height, 0, 0, width, height,
-                                  GL_COLOR_BUFFER_BIT, GL_LINEAR);
+                glBlitFramebuffer(0, 0, size.width, size.height, 0, 0, width, height, GL_COLOR_BUFFER_BIT, GL_LINEAR);
             }
             glEnable(GL_BLEND);
             glBlendFunc(GL_ONE, GL_ONE_MINUS_SRC_ALPHA);
@@ -127,8 +127,9 @@ class panel_dual_wf_gaussian_blur : public panel_dual_wf_blur_base
 
     int calculate_blur_radius() override
     {
-        return std::ceil((3.0 * sigma_per_offset * double(offset_opt) + 1.0) *
-                         std::max(1, int(iterations_opt)) * int(degrade_opt) + 8.0);
+        return std::ceil(
+            (3.0 * sigma_per_offset * double(offset_opt) + 1.0) * std::max(1, int(iterations_opt)) * int(degrade_opt) +
+            8.0);
     }
 };
 

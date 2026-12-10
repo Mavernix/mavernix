@@ -23,8 +23,7 @@
 #include "wayfire/signal-provider.hpp"
 #include <list>
 
-using blur_algorithm_provider =
-    std::function<nonstd::observer_ptr<panel_dual_wf_blur_base>()>;
+using blur_algorithm_provider = std::function<nonstd::observer_ptr<panel_dual_wf_blur_base>()>;
 
 static int calculate_damage_padding(const wf::render_target_t& target, int blur_radius)
 {
@@ -52,13 +51,10 @@ class panel_dual_blur_node_t : public transformer_base_node_t
         this->provider = provider;
     }
 
-    std::string stringify() const override
-    {
-        return "blur";
-    }
+    std::string stringify() const override { return "blur"; }
 
-    void gen_render_instances(std::vector<render_instance_uptr>& instances,
-        damage_callback push_damage, wf::output_t *shown_on) override;
+    void gen_render_instances(
+        std::vector<render_instance_uptr>& instances, damage_callback push_damage, wf::output_t* shown_on) override;
 
     struct saved_pixels_t
     {
@@ -68,10 +64,10 @@ class panel_dual_blur_node_t : public transformer_base_node_t
     };
 
     std::list<saved_pixels_t> saved_pixels;
-    saved_pixels_t *acquire_saved_pixel_buffer()
+    saved_pixels_t* acquire_saved_pixel_buffer()
     {
-        auto it = std::find_if(saved_pixels.begin(), saved_pixels.end(),
-            [] (const saved_pixels_t& buffer) { return !buffer.taken; });
+        auto it = std::find_if(
+            saved_pixels.begin(), saved_pixels.end(), [](const saved_pixels_t& buffer) { return !buffer.taken; });
 
         if (it != saved_pixels.end())
         {
@@ -84,15 +80,12 @@ class panel_dual_blur_node_t : public transformer_base_node_t
         return &saved_pixels.back();
     }
 
-    void release_saved_pixel_buffer(saved_pixels_t *buffer)
-    {
-        buffer->taken = false;
-    }
+    void release_saved_pixel_buffer(saved_pixels_t* buffer) { buffer->taken = false; }
 };
 
 class panel_dual_blur_render_instance_t : public transformer_render_instance_t<panel_dual_blur_node_t>
 {
-    panel_dual_blur_node_t::saved_pixels_t *saved_pixels = nullptr;
+    panel_dual_blur_node_t::saved_pixels_t* saved_pixels = nullptr;
 
   public:
     using transformer_render_instance_t::transformer_render_instance_t;
@@ -115,8 +108,7 @@ class panel_dual_blur_render_instance_t : public transformer_render_instance_t<p
         {
             if (auto opaque = dynamic_cast<opaque_region_node_t*>(self->get_children().front().get()))
             {
-                const int padding =
-                    calculate_damage_padding(target, self->provider()->calculate_blur_radius());
+                const int padding = calculate_damage_padding(target, self->provider()->calculate_blur_radius());
                 auto opaque_region = opaque->get_opaque_region();
                 opaque_region.expand_edges(-padding);
 
@@ -128,8 +120,8 @@ class panel_dual_blur_render_instance_t : public transformer_render_instance_t<p
         return damage;
     }
 
-    void schedule_instructions(std::vector<render_instruction_t>& instructions,
-        const wf::render_target_t& target, wf::regionf_t& damage) override
+    void schedule_instructions(std::vector<render_instruction_t>& instructions, const wf::render_target_t& target,
+        wf::regionf_t& damage) override
     {
         const int padding = calculate_damage_padding(target, self->provider()->calculate_blur_radius());
         auto bbox = self->get_bounding_box();
@@ -171,18 +163,16 @@ class panel_dual_blur_render_instance_t : public transformer_render_instance_t<p
         // Actual region which will be repainted by this render instance.
         wf::regionf_t we_repaint = padded_region;
 
-        this->saved_pixels   = self->acquire_saved_pixel_buffer();
-        saved_pixels->region =
-            target.framebuffer_region_from_geometry_region(padded_region) ^
-            target.framebuffer_region_from_geometry_region(damage);
+        this->saved_pixels = self->acquire_saved_pixel_buffer();
+        saved_pixels->region = target.framebuffer_region_from_geometry_region(padded_region) ^
+                               target.framebuffer_region_from_geometry_region(damage);
 
         // Nodes below should re-render the padded areas so that we can sample from them
         damage |= padded_region;
 
         saved_pixels->pixels.allocate(target.get_size());
 
-        wf::gles::run_in_context_if_gles([&]
-        {
+        wf::gles::run_in_context_if_gles([&] {
             GLuint target_fb = wf::gles::ensure_render_buffer_fb_id(target);
 
             wf::gles::bind_render_buffer(saved_pixels->pixels.get_renderbuffer());
@@ -192,26 +182,21 @@ class panel_dual_blur_render_instance_t : public transformer_render_instance_t<p
             for (const auto& box : saved_pixels->region)
             {
                 GL_CALL(glBlitFramebuffer(
-                    box.x1, box.y1,
-                    box.x2, box.y2,
-                    box.x1, box.y1,
-                    box.x2, box.y2,
-                    GL_COLOR_BUFFER_BIT, GL_LINEAR));
+                    box.x1, box.y1, box.x2, box.y2, box.x1, box.y1, box.x2, box.y2, GL_COLOR_BUFFER_BIT, GL_LINEAR));
             }
         });
 
         instructions.push_back(render_instruction_t{
-                    .instance = this,
-                    .target   = target,
-                    .damage   = we_repaint,
-                });
+            .instance = this,
+            .target = target,
+            .damage = we_repaint,
+        });
     }
 
     void render(const wf::scene::render_instruction_t& data) override
     {
         auto bounding_box = self->get_bounding_box();
-        data.pass->custom_gles_subpass([&]
-        {
+        data.pass->custom_gles_subpass([&] {
             wf::dimensionsf_t render_size;
             auto contents = get_texture(data.target.scale, &render_size);
 
@@ -240,11 +225,7 @@ class panel_dual_blur_render_instance_t : public transformer_render_instance_t<p
             for (const auto& box : saved_pixels->region)
             {
                 GL_CALL(glBlitFramebuffer(
-                    box.x1, box.y1,
-                    box.x2, box.y2,
-                    box.x1, box.y1,
-                    box.x2, box.y2,
-                    GL_COLOR_BUFFER_BIT, GL_LINEAR));
+                    box.x1, box.y1, box.x2, box.y2, box.x1, box.y1, box.x2, box.y2, GL_COLOR_BUFFER_BIT, GL_LINEAR));
             }
 
             /* Reset stuff */
@@ -254,25 +235,24 @@ class panel_dual_blur_render_instance_t : public transformer_render_instance_t<p
         });
     }
 
-    direct_scanout try_scanout(wf::output_t *output) override
+    direct_scanout try_scanout(wf::output_t* output) override
     {
         // Enable direct scanout if it is possible
         return scene::try_scanout_from_list(children, output);
     }
 };
 
-void panel_dual_blur_node_t::gen_render_instances(std::vector<render_instance_uptr>& instances,
-    damage_callback push_damage, wf::output_t *shown_on)
+void panel_dual_blur_node_t::gen_render_instances(
+    std::vector<render_instance_uptr>& instances, damage_callback push_damage, wf::output_t* shown_on)
 {
-    auto uptr =
-        std::make_unique<panel_dual_blur_render_instance_t>(this, push_damage, shown_on);
+    auto uptr = std::make_unique<panel_dual_blur_render_instance_t>(this, push_damage, shown_on);
     if (uptr->has_instances())
     {
         instances.push_back(std::move(uptr));
     }
 }
-}
-}
+} // namespace scene
+} // namespace wf
 
 class panel_dual_wayfire_blur : public wf::plugin_interface_t
 {
@@ -280,16 +260,14 @@ class panel_dual_wayfire_blur : public wf::plugin_interface_t
     // This is needed, because when blurring, the pixels that changed
     // affect a larger area than the really damaged region, e.g. the region
     // that comes from client damage.
-    wf::signal::connection_t<wf::render_pass_begin_signal>
-    on_render_pass_begin = [=] (wf::render_pass_begin_signal *ev)
-    {
+    wf::signal::connection_t<wf::render_pass_begin_signal> on_render_pass_begin =
+        [=](wf::render_pass_begin_signal* ev) {
         if (!provider)
         {
             return;
         }
 
-        const int padding =
-            calculate_damage_padding(ev->pass.get_target(), provider()->calculate_blur_radius());
+        const int padding = calculate_damage_padding(ev->pass.get_target(), provider()->calculate_blur_radius());
         ev->damage.expand_edges(padding);
         ev->damage &= ev->pass.get_target().geometry;
     };
@@ -297,8 +275,7 @@ class panel_dual_wayfire_blur : public wf::plugin_interface_t
   public:
     blur_algorithm_provider provider;
     wf::button_callback button_toggle;
-    wf::signal::connection_t<wf::view_mapped_signal> on_view_mapped = [=] (wf::view_mapped_signal *ev)
-    {
+    wf::signal::connection_t<wf::view_mapped_signal> on_view_mapped = [=](wf::view_mapped_signal* ev) {
         if (blur_by_default.matches(ev->view))
         {
             add_transformer(ev->view);
@@ -319,10 +296,7 @@ class panel_dual_wayfire_blur : public wf::plugin_interface_t
             return;
         }
 
-        auto provider = [=] ()
-        {
-            return blur_algorithm.get();
-        };
+        auto provider = [=]() { return blur_algorithm.get(); };
 
         auto node = std::make_shared<wf::scene::panel_dual_blur_node_t>(provider);
         tmanager->add_transformer(node, wf::TRANSFORMER_BLUR);
@@ -347,15 +321,14 @@ class panel_dual_wayfire_blur : public wf::plugin_interface_t
     {
         if (!wf::get_core().is_gles2())
         {
-            const char *render_type =
+            const char* render_type =
                 wf::get_core().is_vulkan() ? "vulkan" : (wf::get_core().is_pixman() ? "pixman" : "unknown");
             LOGE("blur: requires GLES2 support, but current renderer is ", render_type);
             return;
         }
 
         wf::get_core().connect(&on_render_pass_begin);
-        blur_method_changed = [=] ()
-        {
+        blur_method_changed = [=]() {
             blur_algorithm = panel_dual_create_blur_from_name(method_opt);
             wf::scene::damage_node(wf::get_core().scene(), wf::get_core().scene()->get_bounding_box());
         };
@@ -365,8 +338,7 @@ class panel_dual_wayfire_blur : public wf::plugin_interface_t
         method_opt.set_callback(blur_method_changed);
 
         /* Toggles the blur state of the view the user clicked on */
-        button_toggle = [=] (auto)
-        {
+        button_toggle = [=](auto) {
             auto view = wf::get_core().get_cursor_focus_view();
             if (!view)
             {
@@ -376,7 +348,8 @@ class panel_dual_wayfire_blur : public wf::plugin_interface_t
             if (view->get_transformed_node()->get_transformer<wf::scene::panel_dual_blur_node_t>())
             {
                 pop_transformer(view);
-            } else
+            }
+            else
             {
                 add_transformer(view);
             }
@@ -385,7 +358,7 @@ class panel_dual_wayfire_blur : public wf::plugin_interface_t
         };
 
         wf::get_core().bindings->add_button(toggle_button, &button_toggle);
-        provider = [=] () { return this->blur_algorithm.get(); };
+        provider = [=]() { return this->blur_algorithm.get(); };
         wf::get_core().connect(&on_view_mapped);
 
         for (auto& view : wf::get_core().get_all_views())

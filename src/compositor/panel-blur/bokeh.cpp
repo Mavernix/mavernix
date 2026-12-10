@@ -1,6 +1,6 @@
 #include "blur.hpp"
 
-static const char *bokeh_vertex_shader =
+static const char* bokeh_vertex_shader =
     R"(
 #version 100
 
@@ -14,7 +14,7 @@ void main() {
 }
 )";
 
-static const char *bokeh_fragment_shader =
+static const char* bokeh_fragment_shader =
     R"(
 #version 100
 precision highp float;
@@ -59,27 +59,18 @@ class panel_dual_wf_bokeh_blur : public panel_dual_wf_blur_base
   public:
     panel_dual_wf_bokeh_blur() : panel_dual_wf_blur_base("bokeh")
     {
-        wf::gles::run_in_context_if_gles([&]
-        {
-            program[0].set_simple(OpenGL::compile_program(bokeh_vertex_shader,
-                bokeh_fragment_shader));
-        });
+        wf::gles::run_in_context_if_gles(
+            [&] { program[0].set_simple(OpenGL::compile_program(bokeh_vertex_shader, bokeh_fragment_shader)); });
     }
 
     int blur_fb0(const wf::region_t& blur_region, int width, int height) override
     {
         int iterations = iterations_opt;
-        float offset   = offset_opt;
+        float offset = offset_opt;
 
-        static const float vertexData[] = {
-            -1.0f, -1.0f,
-            1.0f, -1.0f,
-            1.0f, 1.0f,
-            -1.0f, 1.0f
-        };
+        static const float vertexData[] = {-1.0f, -1.0f, 1.0f, -1.0f, 1.0f, 1.0f, -1.0f, 1.0f};
 
-        wf::gles::run_in_context_if_gles([&]
-        {
+        wf::gles::run_in_context_if_gles([&] {
             /* Upload data to shader */
             program[0].use(wf::TEXTURE_TYPE_RGBA);
             program[0].uniform2f("halfpixel", 0.5f / width, 0.5f / height);
@@ -103,7 +94,7 @@ class panel_dual_wf_bokeh_blur : public panel_dual_wf_blur_base
 
     int calculate_blur_radius() override
     {
-        return 5 * panel_dual_wf_blur_base::offset_opt*panel_dual_wf_blur_base::degrade_opt;
+        return 5 * panel_dual_wf_blur_base::offset_opt * panel_dual_wf_blur_base::degrade_opt;
     }
 };
 

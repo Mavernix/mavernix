@@ -76,8 +76,7 @@ DockPane::DockPane(Choices& choices, QWidget* parent) : QWidget(parent), choices
         [this](bool on) { this->choices.set(QStringLiteral("dock"), QStringLiteral("click_minimizes"), on); });
     form->addRow(QString(), click_minimizes);
 
-    auto* minimize_into_app =
-        new QCheckBox(word("dock_minimize_into_app", "Minimize windows into application icon"));
+    auto* minimize_into_app = new QCheckBox(word("dock_minimize_into_app", "Minimize windows into application icon"));
     minimize_into_app->setChecked(choices.value(QStringLiteral("dock"), QStringLiteral("minimize_into_app")).toBool());
     connect(minimize_into_app, &QCheckBox::toggled, this,
         [this](bool on) { this->choices.set(QStringLiteral("dock"), QStringLiteral("minimize_into_app"), on); });

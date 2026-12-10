@@ -10,7 +10,7 @@
 #include <wayfire/workspace-set.hpp>
 #include <wayfire/util/log.hpp>
 
-static const char *blur_blend_vertex_shader =
+static const char* blur_blend_vertex_shader =
     R"(
 #version 100
 
@@ -29,7 +29,7 @@ void main() {
     uvpos[1] = vec4(background_uv_matrix * vec4(uv_in - 0.5, 0.0, 1.0)).xy + 0.5;
 })";
 
-static const char *blur_blend_fragment_shader =
+static const char* blur_blend_fragment_shader =
     R"(
 #version 100
 @builtin_ext@
@@ -72,8 +72,7 @@ panel_dual_wf_blur_base::panel_dual_wf_blur_base(std::string name)
     this->degrade_opt.load_option("panel-blur/" + algorithm_name + "_degrade");
     this->iterations_opt.load_option("panel-blur/" + algorithm_name + "_iterations");
 
-    this->options_changed = [=] ()
-    {
+    this->options_changed = [=]() {
         wf::scene::damage_node(wf::get_core().scene(), wf::get_core().scene()->get_bounding_box());
     };
     this->saturation_opt.set_callback(options_changed);
@@ -83,16 +82,13 @@ panel_dual_wf_blur_base::panel_dual_wf_blur_base(std::string name)
     this->degrade_opt.set_callback(options_changed);
     this->iterations_opt.set_callback(options_changed);
 
-    wf::gles::run_in_context_if_gles([&]
-    {
-        blend_program.compile(blur_blend_vertex_shader, blur_blend_fragment_shader);
-    });
+    wf::gles::run_in_context_if_gles(
+        [&] { blend_program.compile(blur_blend_vertex_shader, blur_blend_fragment_shader); });
 }
 
 panel_dual_wf_blur_base::~panel_dual_wf_blur_base()
 {
-    wf::gles::run_in_context_if_gles([&]
-    {
+    wf::gles::run_in_context_if_gles([&] {
         program[0].free_resources();
         program[1].free_resources();
         blend_program.free_resources();
@@ -104,13 +100,12 @@ int panel_dual_wf_blur_base::calculate_blur_radius()
     return std::ceil(4.0 * offset_opt * degrade_opt * std::max(1, (int)iterations_opt));
 }
 
-void panel_dual_wf_blur_base::render_iteration(wf::region_t blur_region,
-    wf::auxilliary_buffer_t& in, wf::auxilliary_buffer_t& out,
-    int width, int height)
+void panel_dual_wf_blur_base::render_iteration(
+    wf::region_t blur_region, wf::auxilliary_buffer_t& in, wf::auxilliary_buffer_t& out, int width, int height)
 {
     /* Special case for small regions where we can't really blur, because we
      * simply have too few pixels */
-    width  = std::max(width, 1);
+    width = std::max(width, 1);
     height = std::max(height, 1);
 
     out.allocate({width, height});
@@ -140,8 +135,8 @@ static int round_up(int x, int mod)
 static wlr_box sanitize(wlr_box box, int degrade, wlr_box bounds)
 {
     wlr_box out_box;
-    out_box.x     = degrade * int(box.x / degrade);
-    out_box.y     = degrade * int(box.y / degrade);
+    out_box.x = degrade * int(box.x / degrade);
+    out_box.y = degrade * int(box.y / degrade);
     out_box.width = round_up(box.width, degrade);
     out_box.height = round_up(box.height, degrade);
 
@@ -158,22 +153,22 @@ static wlr_box sanitize(wlr_box box, int degrade, wlr_box bounds)
     return wf::clamp(out_box, bounds);
 }
 
-wlr_box panel_dual_wf_blur_base::copy_region(wf::auxilliary_buffer_t& result,
-    const wf::render_target_t& source, const wf::regionf_t& region)
+wlr_box panel_dual_wf_blur_base::copy_region(
+    wf::auxilliary_buffer_t& result, const wf::render_target_t& source, const wf::regionf_t& region)
 {
-    auto subbox = source.framebuffer_box_from_geometry_box(
-        geometry_from_pixman_box(region.get_extents()));
+    auto subbox = source.framebuffer_box_from_geometry_box(geometry_from_pixman_box(region.get_extents()));
 
-    auto source_box =
-        source.framebuffer_box_from_geometry_box(source.geometry);
+    auto source_box = source.framebuffer_box_from_geometry_box(source.geometry);
 
     // Make sure that the box is aligned properly for degrading, otherwise,
     // we get a flickering
     // Keep the reduction grid fixed while small damaged regions move.
-    int alignment = (algorithm_name == "kawase" ? (1 << std::clamp(int(iterations_opt), 0, 8))
-                    : algorithm_name == "gaussian" ? 8 : 1) * int(degrade_opt);
+    int alignment = (algorithm_name == "kawase"        ? (1 << std::clamp(int(iterations_opt), 0, 8))
+                        : algorithm_name == "gaussian" ? 8
+                                                       : 1) *
+                    int(degrade_opt);
     subbox = sanitize(subbox, alignment, source_box);
-    int degraded_width  = subbox.width / degrade_opt;
+    int degraded_width = subbox.width / degrade_opt;
     int degraded_height = subbox.height / degrade_opt;
     result.allocate({degraded_width, degraded_height});
 
@@ -182,24 +177,21 @@ wlr_box panel_dual_wf_blur_base::copy_region(wf::auxilliary_buffer_t& result,
     GL_CALL(glBindFramebuffer(GL_READ_FRAMEBUFFER, src_fb));
     GL_CALL(glBindFramebuffer(GL_DRAW_FRAMEBUFFER, dst_fb));
 
-    GL_CALL(glBlitFramebuffer(
-        subbox.x, subbox.y,
-        subbox.x + subbox.width, subbox.y + subbox.height,
-        0, 0, degraded_width, degraded_height,
-        GL_COLOR_BUFFER_BIT, GL_NEAREST));
+    GL_CALL(glBlitFramebuffer(subbox.x, subbox.y, subbox.x + subbox.width, subbox.y + subbox.height, 0, 0,
+        degraded_width, degraded_height, GL_COLOR_BUFFER_BIT, GL_NEAREST));
 
     return subbox;
 }
 
-void panel_dual_wf_blur_base::prepare_blur(const wf::render_target_t& target_fb, const wf::regionf_t& damage,
-                                              const wf::regionf_t& visible)
+void panel_dual_wf_blur_base::prepare_blur(
+    const wf::render_target_t& target_fb, const wf::regionf_t& damage, const wf::regionf_t& visible)
 {
     if (damage.empty())
     {
         return;
     }
 
-    int degrade     = degrade_opt;
+    int degrade = degrade_opt;
     auto damage_box = copy_region(fb[0], target_fb, damage);
 
     /* As an optimization, we create a region that blur can use
@@ -242,18 +234,25 @@ void panel_dual_wf_blur_base::render(wf::gles_texture_t src_tex, wf::geometry_t 
 
     /* Use shader and enable vertex and texcoord data */
     static const float vertex_data_uv[] = {
-        0.0f, 0.0f,
-        1.0f, 0.0f,
-        1.0f, 1.0f,
-        0.0f, 1.0f,
+        0.0f,
+        0.0f,
+        1.0f,
+        0.0f,
+        1.0f,
+        1.0f,
+        0.0f,
+        1.0f,
     };
 
     const float vertex_data_pos[] = {
-        static_cast<float>(src_box.x), static_cast<float>(src_box.y + src_box.height),
+        static_cast<float>(src_box.x),
+        static_cast<float>(src_box.y + src_box.height),
         static_cast<float>(src_box.x + src_box.width),
         static_cast<float>(src_box.y + src_box.height),
-        static_cast<float>(src_box.x + src_box.width), static_cast<float>(src_box.y),
-        static_cast<float>(src_box.x), static_cast<float>(src_box.y),
+        static_cast<float>(src_box.x + src_box.width),
+        static_cast<float>(src_box.y),
+        static_cast<float>(src_box.x),
+        static_cast<float>(src_box.y),
     };
 
     blend_program.attrib_pointer("position", 2, 0, vertex_data_pos);
@@ -269,21 +268,21 @@ void panel_dual_wf_blur_base::render(wf::gles_texture_t src_tex, wf::geometry_t 
     // rotation).
     // 3. Scale to match the view size
     // 4. Translate to match the view
-    auto view_box    = background_source_fb.framebuffer_box_from_geometry_box(src_box); // Projected view
+    auto view_box = background_source_fb.framebuffer_box_from_geometry_box(src_box); // Projected view
     auto blurred_box = prepared_geometry;
     // prepared_geometry is the projected damage bounding box
 
-    glm::mat4 fb_fix   = wf::gles::output_transform(target_fb);
+    glm::mat4 fb_fix = wf::gles::output_transform(target_fb);
     const auto scale_x = 1.0 * view_box.width / blurred_box.width;
     const auto scale_y = 1.0 * view_box.height / blurred_box.height;
-    glm::mat4 scale    = glm::scale(glm::mat4(1.0), glm::vec3{scale_x, scale_y, 1.0});
+    glm::mat4 scale = glm::scale(glm::mat4(1.0), glm::vec3{scale_x, scale_y, 1.0});
 
-    const wf::pointf_t center_view     = get_center(wf::from_integer_box(view_box));
+    const wf::pointf_t center_view = get_center(wf::from_integer_box(view_box));
     const wf::pointf_t center_prepared = get_center(blurred_box);
     const auto translate_x = 1.0 * (center_view.x - center_prepared.x) / view_box.width;
     const auto translate_y = 1.0 * (center_view.y - center_prepared.y) / view_box.height;
-    glm::mat4 fix_center   = glm::translate(glm::mat4(1.0), glm::vec3{translate_x, translate_y, 0.0});
-    glm::mat4 composite    = scale * fix_center * fb_fix;
+    glm::mat4 fix_center = glm::translate(glm::mat4(1.0), glm::vec3{translate_x, translate_y, 0.0});
+    glm::mat4 composite = scale * fix_center * fb_fix;
     blend_program.uniformMatrix4f("background_uv_matrix", composite);
 
     /* Blend blurred background with window texture src_tex */
@@ -301,10 +300,7 @@ void panel_dual_wf_blur_base::render(wf::gles_texture_t src_tex, wf::geometry_t 
     /* Render it to target_fb */
     wf::gles::bind_render_buffer(target_fb);
 
-    wf::gles::for_each_scissor_rect(target_fb, damage, [&]
-    {
-        GL_CALL(glDrawArrays(GL_TRIANGLE_FAN, 0, 4));
-    });
+    wf::gles::for_each_scissor_rect(target_fb, damage, [&] { GL_CALL(glDrawArrays(GL_TRIANGLE_FAN, 0, 4)); });
 
     /*
      * Disable stuff

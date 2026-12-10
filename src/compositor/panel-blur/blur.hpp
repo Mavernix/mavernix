@@ -114,14 +114,13 @@ class panel_dual_wf_blur_base
 
     /* renders the in texture to the out framebuffer.
      * assumes a properly bound and initialized GL program */
-    void render_iteration(wf::region_t blur_region,
-        wf::auxilliary_buffer_t& in, wf::auxilliary_buffer_t& out,
-        int width, int height);
+    void render_iteration(
+        wf::region_t blur_region, wf::auxilliary_buffer_t& in, wf::auxilliary_buffer_t& out, int width, int height);
 
     /* copy the source pixels from region, storing into result
      * returns the result geometry, in framebuffer coords */
-    wlr_box copy_region(wf::auxilliary_buffer_t& result,
-        const wf::render_target_t& source, const wf::regionf_t& region);
+    wlr_box copy_region(
+        wf::auxilliary_buffer_t& result, const wf::render_target_t& source, const wf::regionf_t& region);
 
     /* blur fb[0]
      * width and height are the scaled dimensions of the buffer
@@ -140,8 +139,7 @@ class panel_dual_wf_blur_base
      * @param target_fb A render target containing the background to be blurred.
      * @param damage    The region to be blurred.
      */
-    void prepare_blur(const wf::render_target_t& target_fb, const wf::regionf_t& damage,
-                      const wf::regionf_t& visible);
+    void prepare_blur(const wf::render_target_t& target_fb, const wf::regionf_t& damage, const wf::regionf_t& visible);
 
     /**
      * Render a view with a blended background as prepared from @prepare_blur.

@@ -1,6 +1,6 @@
 #include "blur.hpp"
 
-static const char *box_vertex_shader =
+static const char* box_vertex_shader =
     R"(
 #version 100
 
@@ -23,7 +23,7 @@ void main() {
 }
 )";
 
-static const char *box_fragment_shader_horz =
+static const char* box_fragment_shader_horz =
     R"(
 #version 100
 precision highp float;
@@ -45,7 +45,7 @@ void main()
 }
 )";
 
-static const char *box_fragment_shader_vert =
+static const char* box_fragment_shader_vert =
     R"(
 #version 100
 precision highp float;
@@ -69,13 +69,11 @@ void main()
 class panel_dual_wf_box_blur : public panel_dual_wf_blur_base
 {
   public:
-    void get_id_locations(int i)
-    {}
+    void get_id_locations(int i) {}
 
     panel_dual_wf_box_blur() : panel_dual_wf_blur_base("box")
     {
-        wf::gles::run_in_context_if_gles([&]
-        {
+        wf::gles::run_in_context_if_gles([&] {
             program[0].set_simple(OpenGL::compile_program(box_vertex_shader, box_fragment_shader_horz));
             program[1].set_simple(OpenGL::compile_program(box_vertex_shader, box_fragment_shader_vert));
         });
@@ -84,12 +82,7 @@ class panel_dual_wf_box_blur : public panel_dual_wf_blur_base
     void upload_data(int i, int width, int height)
     {
         float offset = offset_opt;
-        static const float vertexData[] = {
-            -1.0f, -1.0f,
-            1.0f, -1.0f,
-            1.0f, 1.0f,
-            -1.0f, 1.0f
-        };
+        static const float vertexData[] = {-1.0f, -1.0f, 1.0f, -1.0f, 1.0f, 1.0f, -1.0f, 1.0f};
 
         program[i].use(wf::TEXTURE_TYPE_RGBA);
         program[i].uniform2f("size", width, height);
@@ -131,10 +124,7 @@ class panel_dual_wf_box_blur : public panel_dual_wf_blur_base
         return 0;
     }
 
-    int calculate_blur_radius() override
-    {
-        return 4 * panel_dual_wf_blur_base::calculate_blur_radius();
-    }
+    int calculate_blur_radius() override { return 4 * panel_dual_wf_blur_base::calculate_blur_radius(); }
 };
 
 std::unique_ptr<panel_dual_wf_blur_base> panel_dual_create_box_blur()
