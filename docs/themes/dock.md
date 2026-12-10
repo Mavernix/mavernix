@@ -144,7 +144,7 @@ When you drag a tile out of the dock and let go, it's removed. A theme can add p
 
 ```toml
 [dock.remove_effect]
-image = "images/remove.png"   # the pictures, one below the other in one file
+image = "images/remove.png"   # the pictures, one below the other (or side by side) in one file
 frames = 5                    # how many pictures there are
 size = 64                     # the size each one is drawn at
 frame_ms = 50                 # how long each one shows

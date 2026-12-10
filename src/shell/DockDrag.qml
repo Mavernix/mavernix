@@ -55,7 +55,8 @@ PanelWindow {
         sourceSize: Qt.size(width * Screen.devicePixelRatio, height * Screen.devicePixelRatio)
     }
 
-    // A vertical strip of frames, clipped and stepped by a timer.
+    // A strip of frames, one below the other (or side by side, as Mojave
+    // themes made before 0.7.1 have them), clipped and stepped by a timer.
     // AnimatedSprite is not used: it flashes its first frame at the end.
     Item {
         id: effect
@@ -73,9 +74,11 @@ PanelWindow {
         }
 
         Image {
-            width: effect.size
-            height: effect.size * effect.frameCount
-            y: -effect.frame * effect.size
+            readonly property bool sideBySide: implicitWidth > implicitHeight
+            width: sideBySide ? effect.size * effect.frameCount : effect.size
+            height: sideBySide ? effect.size : effect.size * effect.frameCount
+            x: sideBySide ? -effect.frame * effect.size : 0
+            y: sideBySide ? 0 : -effect.frame * effect.size
             source: drag.effectLooks !== null ? "file://" + drag.themeDirectory + "/" + drag.effectLooks.image : ""
         }
         Timer {

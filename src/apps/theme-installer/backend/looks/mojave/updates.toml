@@ -1015,3 +1015,11 @@ table = "lock.field"
 key = "placeholder_color"
 was = "#ffffff8c"
 now = "#ffffffa6"
+
+# Apple's poof cloud when an icon is dragged off the Dock, in place of a
+# placeholder of grey circles.
+[[update]]
+revision = 28
+import_brings = [
+    "Apple's poof cloud when you drag an icon off the Dock",
+]

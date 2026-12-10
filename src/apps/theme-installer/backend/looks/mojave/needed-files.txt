@@ -12,6 +12,7 @@ Core	*	System/Library/CoreServices/SystemAppearance.bundle/Contents/Resources/*.
 Core	*	System/Library/CoreServices/Dock.app/Contents/Resources/*
 Core	*	System/Library/CoreServices/CoreTypes.bundle/Contents/Resources/*
 Core	*	System/Library/CoreServices/CoreTypes.bundle/Contents/Info.plist
+Core	*	System/Library/PrivateFrameworks/Slideshows.framework/Versions/A/Frameworks/OpusFoundation.framework/Versions/A/Resources/OpusFoundation.bundle/poof*.png
 
 # Menu Extras & Search / SystemUIServer glyphs
 Core	*	System/Library/CoreServices/Menu Extras/*.menu/Contents/Resources/*

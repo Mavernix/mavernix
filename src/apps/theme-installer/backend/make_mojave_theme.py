@@ -33,6 +33,10 @@ SOUND_THEME_NAME = "Mojave"
 SYSTEM_APPEARANCE_RESOURCES = "System/Library/CoreServices/SystemAppearance.bundle/Contents/Resources"
 CORETYPES_RESOURCES = "System/Library/CoreServices/CoreTypes.bundle/Contents/Resources"
 DOCK_RESOURCES = "System/Library/CoreServices/Dock.app/Contents/Resources"
+# Mojave's Dock.app has no poof.png; the same cloud, five 128-pixel frames,
+# ships with the Slideshows framework.
+POOF_FRAMES = ("System/Library/PrivateFrameworks/Slideshows.framework/Versions/A/Frameworks/"
+               "OpusFoundation.framework/Versions/A/Resources/OpusFoundation.bundle/poof{}.png")
 MENU_EXTRAS_DIR = "System/Library/CoreServices/Menu Extras"
 DESKTOP_PICTURES_DIR = "Library/Desktop Pictures"
 FONTS_DIR = "System/Library/Fonts"
@@ -824,15 +828,41 @@ def extract_dock_assets(root, catalogs, palette, images_dir):
     elif "dock" in catalogs:
         poof_pair = catalogs["dock"].best_pair([r"poof"])
     if poof_pair is None:
-        strip1 = Image.new("RGBA", (320, 64), (255, 255, 255, 0))
-        strip2 = Image.new("RGBA", (640, 128), (255, 255, 255, 0))
+        poof_pair = poof_from_frames(root)
+    if poof_pair is None:
+        strip1 = Image.new("RGBA", (64, 320), (255, 255, 255, 0))
         d = ImageDraw.Draw(strip1)
         for i, rad in enumerate((26, 22, 18, 12, 6)):
-            cx = i * 64 + 32
-            d.ellipse((cx - rad, 32 - rad, cx + rad, 32 + rad), fill=(240, 240, 240, max(30, 210 - i * 40)))
-        strip2 = strip1.resize((640, 128), Image.LANCZOS)
+            cy = i * 64 + 32
+            d.ellipse((32 - rad, cy - rad, 32 + rad, cy + rad), fill=(240, 240, 240, max(30, 210 - i * 40)))
+        strip2 = strip1.resize((128, 640), Image.LANCZOS)
         poof_pair = (strip1, strip2)
-    save_pair(poof_pair[0], poof_pair[1], images_dir / "dock-poof")
+    save_pair(stacked_frames(poof_pair[0]), stacked_frames(poof_pair[1]), images_dir / "dock-poof")
+
+
+def poof_from_frames(root):
+    """Apple's poof cloud from its five separate frames, one below the other,
+    at 64 and 128 pixels a frame; None if a frame is missing."""
+    paths = [root / POOF_FRAMES.format(index) for index in range(1, 6)]
+    if not all(path.is_file() for path in paths):
+        return None
+    frames = [Image.open(path).convert("RGBA").resize((128, 128), Image.LANCZOS) for path in paths]
+    strip2 = Image.new("RGBA", (128, 128 * len(frames)), (0, 0, 0, 0))
+    for index, frame in enumerate(frames):
+        strip2.paste(frame, (0, index * 128))
+    return (strip2.resize((64, 64 * len(frames)), Image.LANCZOS), strip2)
+
+
+def stacked_frames(strip):
+    """The Dock plays a strip's square frames from top to bottom
+    (docs/themes/dock.md); a strip laid out side by side is restacked."""
+    if strip.width <= strip.height:
+        return strip
+    size = strip.height
+    stacked = Image.new("RGBA", (size, size * (strip.width // size)), (0, 0, 0, 0))
+    for index in range(strip.width // size):
+        stacked.paste(strip.crop((index * size, 0, (index + 1) * size, size)), (0, index * size))
+    return stacked
 
 
 def extract_controls(catalogs, palette, images_dir):
