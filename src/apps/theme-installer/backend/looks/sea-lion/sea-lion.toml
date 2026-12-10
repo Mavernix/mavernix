@@ -10,6 +10,7 @@ theme = "sea-lion"
 button_side = "left"
 button_order = ["close", "minimize", "maximize"]
 joined_tool_bar_apps = ["mavernix-settings", "mavernix-app-store", "bandstand", "org.kde.dolphin", "org.kde.konsole"]
+quick_open_close_ms = 120
 
 # GTK header bars draw the same traffic lights, so they go where the
 # compositor's do, not where plain.toml's [gtk] puts them.
@@ -22,7 +23,7 @@ left = ["logo", "app_name", "menus"]
 right = ["tray", "bluetooth", "volume", "network", "battery", "clock", "search", "notifications"]
 quit_label = "Quit %1"
 logo_menu = [
-    { label = "About This Mac", command = ["mavernix-about"] },
+    { label = "About This PC", command = ["mavernix-about"] },
     { separator = true },
     { label = "System Preferences…", command = ["mavernix-settings"] },
     { label = "App Store…", command = ["mavernix-app-store"] },
@@ -424,7 +425,7 @@ search = ""
 # The About This Computer window (mavernix-about): the original's About This
 # Mac, on a PC. Its name is the window's title and the program's name in the
 # dock.
-name = "About This Mac"
+name = "About This PC"
 # The line under the picture: one of these at a time, a press on it shows
 # the next. In braces, facts about the machine: {os_name}, {os_version},
 # {kernel}, {host_name}, {computer}, {processor}, {memory}, {graphics},

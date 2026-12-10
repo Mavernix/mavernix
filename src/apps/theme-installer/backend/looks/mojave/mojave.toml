@@ -20,7 +20,7 @@ left = ["logo", "app_name", "menus"]
 right = ["tray", "bluetooth", "volume", "network", "battery", "clock", "search", "notifications"]
 quit_label = "Quit %1"
 logo_menu = [
-    { label = "About This Mac", command = ["mavernix-about"] },
+    { label = "About This PC", command = ["mavernix-about"] },
     { separator = true },
     { label = "System Preferences…", command = ["mavernix-settings"] },
     { label = "App Store…", command = ["mavernix-app-store"] },
@@ -406,7 +406,7 @@ critical_text = "Your computer will sleep soon unless plugged into a power outle
 search = ""
 
 [about]
-name = "About This Mac"
+name = "About This PC"
 version_lines = ["Version {os_version}", "{os_name}", "Kernel {kernel}", "{host_name}"]
 rows = ["processor", "memory", "startup_disk", "graphics"]
 more_rows = ["kernel", "host_name"]
