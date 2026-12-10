@@ -245,8 +245,8 @@ class output_t : public wf::per_output_plugin_instance_t
                 wf::geometry_t strip{left, top, right - left, bottom - top};
                 auto previous = std::find_if(previous_pictures.begin(), previous_pictures.end(),
                     [&](const auto& p) { return p && p->id == view->get_id(); });
-                bool reuse = previous != previous_pictures.end() && (*previous)->box == strip &&
-                             root->is_enabled() && (scheduled & strip).empty();
+                bool reuse = previous != previous_pictures.end() && (*previous)->box == strip && root->is_enabled() &&
+                             (scheduled & strip).empty();
                 auto picture = reuse || previous == previous_pictures.end()
                                    ? (reuse ? std::move(*previous) : std::make_unique<picture_t>())
                                    : std::move(*previous);

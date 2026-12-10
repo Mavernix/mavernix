@@ -10,8 +10,8 @@ const int BYTES_PER_PIXEL = 4;
 const int OPACITY_BYTE = 3;
 const int FULL = 255;
 
-picture_t shrink_part(const picture_t& source, int left, int top, int part_width, int part_height, int largest_side,
-    bool unpremultiply)
+picture_t shrink_part(
+    const picture_t& source, int left, int top, int part_width, int part_height, int largest_side, bool unpremultiply)
 {
     picture_t result;
     const int longer_side = std::max(part_width, part_height);

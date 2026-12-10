@@ -12,8 +12,7 @@
 #include <unordered_map>
 
 #include <wayland-server-core.h>
-extern "C"
-{
+extern "C" {
 #include <wlr/types/wlr_compositor.h>
 #include <wlr/types/wlr_seat.h>
 }
@@ -249,8 +248,8 @@ class plugin_t : public wf::plugin_interface_t
                 axes[ori].coast_vel *= decay;
                 if (std::abs(axes[ori].coast_vel) < STOP_VELOCITY)
                 {
-                    wlr_seat_pointer_notify_axis(seat, ms, wl_pointer_axis(ori), 0.0, 0,
-                        WL_POINTER_AXIS_SOURCE_FINGER, WL_POINTER_AXIS_RELATIVE_DIRECTION_IDENTICAL);
+                    wlr_seat_pointer_notify_axis(seat, ms, wl_pointer_axis(ori), 0.0, 0, WL_POINTER_AXIS_SOURCE_FINGER,
+                        WL_POINTER_AXIS_RELATIVE_DIRECTION_IDENTICAL);
                     axes[ori].coasting = false;
                     sent_any = true;
                 }
@@ -359,24 +358,16 @@ class plugin_t : public wf::plugin_interface_t
     };
 
     wf::signal::connection_t<wf::input_event_signal<wlr_pointer_hold_begin_event>> on_hold_begin =
-        [this](wf::input_event_signal<wlr_pointer_hold_begin_event>*) {
-        stop_momentum(true);
-    };
+        [this](wf::input_event_signal<wlr_pointer_hold_begin_event>*) { stop_momentum(true); };
 
     wf::signal::connection_t<wf::input_event_signal<wlr_pointer_swipe_begin_event>> on_swipe_begin =
-        [this](wf::input_event_signal<wlr_pointer_swipe_begin_event>*) {
-        stop_momentum(true);
-    };
+        [this](wf::input_event_signal<wlr_pointer_swipe_begin_event>*) { stop_momentum(true); };
 
     wf::signal::connection_t<wf::input_event_signal<wlr_pointer_pinch_begin_event>> on_pinch_begin =
-        [this](wf::input_event_signal<wlr_pointer_pinch_begin_event>*) {
-        stop_momentum(true);
-    };
+        [this](wf::input_event_signal<wlr_pointer_pinch_begin_event>*) { stop_momentum(true); };
 
     wf::signal::connection_t<wf::input_event_signal<wlr_pointer_button_event>> on_button =
-        [this](wf::input_event_signal<wlr_pointer_button_event>*) {
-        stop_momentum(true);
-    };
+        [this](wf::input_event_signal<wlr_pointer_button_event>*) { stop_momentum(true); };
 
     wf::signal::connection_t<wf::input_event_signal<wlr_keyboard_key_event>> on_key =
         [this](wf::input_event_signal<wlr_keyboard_key_event>* signal) {

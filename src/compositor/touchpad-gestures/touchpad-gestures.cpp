@@ -48,15 +48,11 @@ class plugin_t : public wf::plugin_interface_t
     std::string overview_sock_path;
     std::string overview_open_path;
 
-    static bool is_overview_command(const std::string& cmd)
-    {
-        return cmd.find("window_overview") != std::string::npos;
-    }
+    static bool is_overview_command(const std::string& cmd) { return cmd.find("window_overview") != std::string::npos; }
 
     bool overview_scrub_available(int finger_count) const
     {
-        if (overview_sock < 0 || overview_sock_path.empty() ||
-            ::access(overview_sock_path.c_str(), F_OK) != 0)
+        if (overview_sock < 0 || overview_sock_path.empty() || ::access(overview_sock_path.c_str(), F_OK) != 0)
         {
             return false;
         }
@@ -82,8 +78,8 @@ class plugin_t : public wf::plugin_interface_t
             return;
         }
         std::memcpy(addr.sun_path, overview_sock_path.data(), overview_sock_path.size());
-        ::sendto(overview_sock, msg.data(), msg.size(), MSG_DONTWAIT,
-            reinterpret_cast<const sockaddr*>(&addr), sizeof(addr));
+        ::sendto(overview_sock, msg.data(), msg.size(), MSG_DONTWAIT, reinterpret_cast<const sockaddr*>(&addr),
+            sizeof(addr));
     }
 
     void send_progress(double p) const
@@ -133,9 +129,8 @@ class plugin_t : public wf::plugin_interface_t
             travelled_right += signal->event->dx;
             travelled_down += signal->event->dy;
             const double scrub_range = std::max(280.0, double(swipe_distance) * 3.5);
-            overview_progress = overview_was_open
-                ? std::clamp(1.0 - travelled_down / scrub_range, 0.0, 1.0)
-                : std::clamp(-travelled_down / scrub_range, 0.0, 1.0);
+            overview_progress = overview_was_open ? std::clamp(1.0 - travelled_down / scrub_range, 0.0, 1.0)
+                                                  : std::clamp(-travelled_down / scrub_range, 0.0, 1.0);
             peak_progress = std::max(peak_progress, overview_progress);
             min_progress = std::min(min_progress, overview_progress);
             send_progress(overview_progress);
@@ -156,9 +151,8 @@ class plugin_t : public wf::plugin_interface_t
             acted = true;
             gesture_start = std::chrono::steady_clock::now();
             const double scrub_range = std::max(280.0, double(swipe_distance) * 3.5);
-            overview_progress = overview_was_open
-                ? std::clamp(1.0 - travelled_down / scrub_range, 0.0, 1.0)
-                : std::clamp(-travelled_down / scrub_range, 0.0, 1.0);
+            overview_progress = overview_was_open ? std::clamp(1.0 - travelled_down / scrub_range, 0.0, 1.0)
+                                                  : std::clamp(-travelled_down / scrub_range, 0.0, 1.0);
             peak_progress = std::max(peak_progress, overview_progress);
             min_progress = std::min(min_progress, overview_progress);
             send_overview("B");

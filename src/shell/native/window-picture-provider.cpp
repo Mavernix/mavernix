@@ -38,8 +38,7 @@ QImage WindowPictureProvider::requestImage(const QString& id, QSize* size, const
 
     // Read directly into QImage's pixel buffer to avoid a second full-frame copy.
     // Premultiplied RGBA uploads to Qt Quick's OpenGL scene graph without CPU conversion.
-    QImage picture(width, height,
-        premultiplied ? QImage::Format_RGBA8888_Premultiplied : QImage::Format_RGBA8888);
+    QImage picture(width, height, premultiplied ? QImage::Format_RGBA8888_Premultiplied : QImage::Format_RGBA8888);
     if (picture.isNull())
     {
         return {};

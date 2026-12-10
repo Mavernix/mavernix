@@ -83,7 +83,7 @@ DesktopsPane::DesktopsPane(Choices& choices, QWidget* parent) : QWidget(parent),
     form->addRow(word("desktops_count", "Desktops:"), count);
     form->addRow(word("desktops_swipe", "Swipe between desktops:"), swipe);
     form->addRow(QString(), edge);
-    form->addRow(QString(),
-        with_note(group_icons,
-            word("desktops_show_group_icons_note", "When turned off, window names appear when you point at a window.")));
+    form->addRow(
+        QString(), with_note(group_icons, word("desktops_show_group_icons_note",
+                                              "When turned off, window names appear when you point at a window.")));
 }

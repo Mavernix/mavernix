@@ -96,7 +96,8 @@ void RecentItems::reload()
                     stamp = attrs.value(QLatin1String("added")).toString();
                 }
                 const QDateTime parsed = QDateTime::fromString(stamp, Qt::ISODateWithMs);
-                items.append({local, QFileInfo(local).fileName(), parsed.isValid() ? parsed : QDateTime::fromMSecsSinceEpoch(0)});
+                items.append({local, QFileInfo(local).fileName(),
+                    parsed.isValid() ? parsed : QDateTime::fromMSecsSinceEpoch(0)});
             }
         }
     }

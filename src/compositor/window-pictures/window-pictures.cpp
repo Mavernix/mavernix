@@ -124,8 +124,8 @@ static picture_t capture_scaled(wayfire_view view, int largest_side, bool unprem
     const int dst_h = std::max(1, part_h * largest_side / divisor);
 
     // Try GPU crop + progressive 2x bilinear downsample when cropping or shrinking.
-    const bool needs_gpu_pass = (dst_w < part_w) || (dst_h < part_h) ||
-                                (left != 0) || (top != 0) || (part_w != size.width) || (part_h != size.height);
+    const bool needs_gpu_pass = (dst_w < part_w) || (dst_h < part_h) || (left != 0) || (top != 0) ||
+                                (part_w != size.width) || (part_h != size.height);
     if (needs_gpu_pass)
     {
         wf::auxilliary_buffer_t ping, pong;
