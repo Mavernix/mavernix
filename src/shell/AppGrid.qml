@@ -56,6 +56,42 @@ PanelWindow {
         }
     }
 
+    component AppIconShadow: Shape {
+        id: shadow
+        anchors.horizontalCenter: parent.horizontalCenter
+        width: Math.round(grid.iconSize * 1.34)
+        height: width
+        y: Math.round((grid.iconSize - height) / 2 + grid.iconSize * 0.12)
+
+        transform: Scale {
+            origin.y: shadow.height / 2
+            yScale: 0.82
+        }
+
+        ShapePath {
+            strokeWidth: -1
+            fillGradient: RadialGradient {
+                centerX: shadow.width / 2
+                centerY: shadow.height / 2
+                centerRadius: shadow.width / 2
+                focalX: centerX
+                focalY: centerY
+                GradientStop { position: 0; color: "#70000000" }
+                GradientStop { position: 0.48; color: "#58000000" }
+                GradientStop { position: 0.73; color: "#2c000000" }
+                GradientStop { position: 0.9; color: "#0c000000" }
+                GradientStop { position: 1; color: "#00000000" }
+            }
+            PathRectangle {
+                x: 0
+                y: 0
+                width: shadow.width
+                height: shadow.height
+                radius: shadow.width / 2
+            }
+        }
+    }
+
     component FolderFrame: Item {
         id: frame
         property bool highlighted: false
@@ -993,7 +1029,12 @@ PanelWindow {
                             visible: folderTile
                         }
 
+                        AppIconShadow {
+                            visible: !folderTile && parentPicture.status === Image.Ready
+                        }
+
                         Image {
+                            id: parentPicture
                             anchors.centerIn: parent
                             width: grid.iconSize
                             height: width
@@ -1311,6 +1352,10 @@ PanelWindow {
                                                 asynchronous: !source.toString().startsWith("image://icon/")
                                             }
                                         }
+                                    }
+
+                                    AppIconShadow {
+                                        visible: !cell.folder && icon.status === Image.Ready
                                     }
 
                                     Image {
