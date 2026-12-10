@@ -11,6 +11,12 @@ button_side = "left"
 button_order = ["close", "minimize", "maximize"]
 joined_tool_bar_apps = ["mavernix-settings", "mavernix-app-store", "bandstand", "org.kde.dolphin", "org.kde.konsole"]
 
+# GTK header bars draw the same traffic lights, so they go where the
+# compositor's do, not where plain.toml's [gtk] puts them.
+[gtk]
+button_side = "left"
+button_order = ["close", "minimize", "maximize"]
+
 [panel]
 left = ["logo", "app_name", "menus"]
 right = ["tray", "bluetooth", "volume", "network", "battery", "clock", "search", "notifications"]
