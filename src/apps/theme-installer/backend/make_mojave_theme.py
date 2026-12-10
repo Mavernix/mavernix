@@ -12,9 +12,7 @@ geometry, circular running indicators, and a slide-over Notification Center.
 """
 
 import argparse
-import glob
 import json
-import os
 import re
 import shutil
 import subprocess

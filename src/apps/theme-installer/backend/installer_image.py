@@ -20,7 +20,6 @@ import lzma
 import os
 import re
 import shutil
-import struct
 import subprocess
 import threading
 from dataclasses import dataclass
