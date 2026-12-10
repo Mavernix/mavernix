@@ -38,7 +38,7 @@ optdepends=(
   'xdg-desktop-portal-wlr: screen sharing'
 )
 source=("$pkgname-$pkgver.tar.gz::$url/archive/refs/tags/v$pkgver.tar.gz")
-sha256sums=('9c6bbc32c9f8f421313b29e940feefa2a4b195f7184d82e13572a8302ec41fb8')
+sha256sums=('d50835a232e1e1afa46d1a90a9aca6fbb6e52a963d61341eea0d4c4182bcf7b9')
 
 build() {
   arch-meson "$pkgname-$pkgver" build
