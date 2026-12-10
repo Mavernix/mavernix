@@ -698,9 +698,9 @@ PanelWindow {
     readonly property bool showsTrash: config.trash ?? false
     // [dock] minimize_into_app_icon: minimised windows disappear into their
     // application's icon instead of becoming their own tile next to the trash.
-    // On by default, as on macOS Mavericks ("Minimize windows into application icon").
+    // Off by default, as on macOS ("Minimize windows into application icon").
     readonly property bool minimizeIntoAppIcon:
-        choices?.value("dock", "minimize_into_app_icon") ?? (config.minimize_into_app_icon ?? true)
+        choices?.value("dock", "minimize_into_app_icon") ?? (config.minimize_into_app_icon ?? false)
 
     readonly property string trashFolder:
         (Quickshell.env("XDG_DATA_HOME") || (Quickshell.env("HOME") + "/.local/share")) + "/Trash/files"

@@ -383,8 +383,8 @@ actions_when_closed = true
 click_minimizes = false
 
 # Minimised windows fold into their application's icon instead of becoming
-# a separate tile next to the trash, as on macOS Mavericks.
-minimize_into_app_icon = true
+# a separate tile next to the trash. Off by default, as on macOS.
+minimize_into_app_icon = false
 
 [dock.trash_empty]
 command = ["gio", "trash", "--empty"]

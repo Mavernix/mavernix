@@ -254,7 +254,7 @@ void DockPane::showCurrent()
     hides->setChecked(choices.current(QStringLiteral("dock"), QStringLiteral("autohide")).toBool());
     click_minimizes->setChecked(choices.current(QStringLiteral("dock"), QStringLiteral("click_minimizes")).toBool());
     const QVariant min_into_icon = choices.current(QStringLiteral("dock"), QStringLiteral("minimize_into_app_icon"));
-    minimize_into_icon->setChecked(min_into_icon.isValid() ? min_into_icon.toBool() : true);
+    minimize_into_icon->setChecked(min_into_icon.isValid() && min_into_icon.toBool());
 }
 
 int DockPane::currentIconSize() const

@@ -17,7 +17,7 @@ QtObject {
     // What some entries say: whether magnification is on, whether minimised
     // windows fold into their application's icon, whether the trash is empty.
     property bool magnificationWanted: false
-    property bool minimizeIntoAppIcon: true
+    property bool minimizeIntoAppIcon: false
     property bool trashIsEmpty: true
     // The user has given the dock a size of their own.
     property bool resizedByUser: false

@@ -151,8 +151,9 @@ trash_label = "Trash"
 new_folder_view = "fan"
 # A program's own menu entries only while it runs, as on the original.
 actions_when_closed = false
-# Minimised windows fold into their application's icon, as on macOS Mavericks.
-minimize_into_app_icon = true
+# Minimised windows get their own tile next to the trash, as on OS X
+# ("Minimize windows into application icon" is off by default).
+minimize_into_app_icon = false
 
 [dock.trash_empty.confirm]
 title = "Are you sure you want to permanently erase the items in the Trash?"
