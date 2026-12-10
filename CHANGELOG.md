@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.7.1 (2026-12-10)
+
+### Fixed
+
+- At scales that don't divide the screen evenly, such as 150% on a 2560×1600 screen, no stray line shows along the bottom and right edges.
+- In Mojave, an icon dragged off the Dock goes up in Apple's poof cloud, not in squashed grey slices. A Mojave theme you already have plays its placeholder correctly, and the Theme Installer offers to import it again for the real cloud.
+
+Log out and back in once after updating.
+
 ## 0.7.0 (2026-12-10)
 
 ### Added
