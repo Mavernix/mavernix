@@ -1,5 +1,29 @@
 # Changelog
 
+## 0.7.0 (2026-12-10)
+
+### Added
+
+- A new look, Mojave, light and dark, built from your own macOS 10.14 Mojave installer (an .iso, InstallESD.dmg or Install macOS Mojave.app): its San Francisco fonts, wallpapers, icons, cursors and sounds, its Spotlight, lock screen, volume display and Notification Center banners.
+- The Apple menu has Dock, Recent Items and Force Quit… (Alt+Super+Esc). Force Quit asks before it quits a program.
+- Mission Control follows three- and four-finger trackpad swipes, keeps windows in their places, and shows a window's title on hover. The icons under the windows can be turned off. In Mojave, the Spaces bar stays small until the pointer is over it.
+- Two-finger scrolling on a trackpad keeps going after the fingers lift, in programs that don't do it themselves (Qt, Electron and X11 programs).
+- Minimize windows into application icon: Settings, Dock & Menu Bar (toggleable, off by default).
+- The brightness keys show a display and no longer need brightnessctl. The media keys reach players without playerctl.
+- The Dock bounces programs started from the app grid, the search, folders and the menu bar. A folder's fan holds up to 16 items.
+- GTK programs that draw their own title bars get the look's traffic lights, on the left. GTK 4 and libadwaita programs get the look's controls and colours.
+- Notification banners play the look's notification sound, and GTK and KDE programs use the look's sounds.
+
+### Fixed
+
+- GTK 4 programs had half-drawn buttons, checkboxes and sliders in Sea Lion.
+- Dragging something over the Dock or the desktop no longer freezes the shell.
+- Mission Control opens faster, and its gestures no longer stutter or blink.
+- Blurred surfaces no longer have hollow edges, and no blur stays behind on the screen.
+- Dock labels are no longer cut off when an icon bounces with magnification on.
+
+Log out and back in once after updating.
+
 ## 0.6.2 (2026-11-08)
 
 ### Added
