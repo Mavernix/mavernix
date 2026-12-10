@@ -2,6 +2,9 @@
 # '*' skips strict Sea Lion positional checksum verification while still requiring
 # real Apple assets to be present in the installer archive.
 
+# The system's version, which the import checks is 10.14
+Core	*	System/Library/CoreServices/SystemVersion.plist
+
 # Appearance .car catalogues
 Core	*	System/Library/CoreServices/SystemAppearance.bundle/Contents/Resources/*.car
 

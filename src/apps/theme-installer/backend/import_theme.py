@@ -32,6 +32,7 @@ system read-only except the import's own two folders.
 import hashlib
 import json
 import os
+import plistlib
 import shutil
 import signal
 import subprocess
@@ -469,6 +470,15 @@ def build_sea_lion(root, work, staging, report):
 def build_mojave(root, work, staging, report):
     """Builds Mojave (light + dark) from macOS 10.14 artwork."""
     report.stage("decode")
+    # Its files are not checked against checksums (needed-files.txt), and
+    # 10.15's installer holds the same kind of files: the version decides.
+    version_file = root / "System/Library/CoreServices/SystemVersion.plist"
+    if version_file.is_file():
+        with open(version_file, "rb") as file:
+            version = str(plistlib.load(file).get("ProductVersion", ""))
+        if version != "10.14" and not version.startswith("10.14."):
+            raise InstallerProblem(f"This is the installer of macOS {version}; the Mojave look is made from "
+                                   "macOS 10.14 Mojave's installer.")
     appearance = root / "System/Library/CoreServices/SystemAppearance.bundle/Contents/Resources"
     has_dark = (appearance / "DarkAquaAppearance.car").is_file() or (appearance / "DarkAppearance.car").is_file()
     if not (appearance / "SystemAppearance.car").is_file() or not has_dark:
