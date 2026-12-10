@@ -260,7 +260,9 @@ Row {
                 const choices = row.panel.choices
                 const autohide = choices?.value("dock", "autohide") ?? false
                 const magnification = choices?.value("dock", "magnification") ?? false
-                const minIntoIcon = choices?.value("dock", "minimize_into_app_icon") ?? true
+                // The same default as the dock's (Dock.qml, minimizeIntoAppIcon).
+                const minIntoIcon = choices?.value("dock", "minimize_into_app_icon")
+                    ?? (row.panel.settings.config.dock?.minimize_into_app_icon ?? false)
                 return [
                     menuRow(1000, autohide
                         ? (panelWords.dock_hiding_off ?? "Turn Hiding Off")
@@ -353,9 +355,13 @@ Row {
                     } else if (id >= 2000 && id < 2100) {
                         const app = logoBox.listedRecentApps[id - 2000]
                         if (app !== undefined) {
-                            const running = ToplevelManager.toplevels.values.find(
+                            // A running app is brought forward, not started
+                            // again: an open window first, else a minimised one.
+                            const windows = ToplevelManager.toplevels.values.filter(
                                 w => ApplicationEntry.of(DesktopEntries, w.appId) === app)
-                            if (running !== undefined && !running.minimized) {
+                            const running = windows.find(w => !w.minimized) ?? windows[0]
+                            if (running !== undefined) {
+                                running.minimized = false
                                 running.activate()
                             } else {
                                 StartProgram.start(Quickshell, app, null)
@@ -368,7 +374,8 @@ Row {
                         const cur = row.panel.choices?.value("dock", "magnification") ?? false
                         row.panel.choices?.set("dock", "magnification", !cur)
                     } else if (id === 1002) {
-                        const cur = row.panel.choices?.value("dock", "minimize_into_app_icon") ?? true
+                        const cur = row.panel.choices?.value("dock", "minimize_into_app_icon")
+                            ?? (row.panel.settings.config.dock?.minimize_into_app_icon ?? false)
                         row.panel.choices?.set("dock", "minimize_into_app_icon", !cur)
                     } else if (id === 1003) {
                         Quickshell.execDetached(["mavernix-settings", "dock"])
