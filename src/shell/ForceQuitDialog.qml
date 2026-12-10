@@ -30,6 +30,9 @@ PanelWindow {
 
     property bool open: false
     property int selectedIndex: -1
+    // The app the dialog is asking about before it is force quit, as macOS
+    // asks: null while no question is shown.
+    property var confirming: null
 
     readonly property var theme: settings.theme
     readonly property var looks: theme.dialog ?? ({})
@@ -39,6 +42,12 @@ PanelWindow {
     readonly property real titleBarHeight: (looks.title_bar ?? false) ? frame.titlebar.height : 0
     readonly property var buttonInset: looks.button_inset ?? [16, 14]
     readonly property var words: settings.config.panel?.force_quit_words ?? ({})
+    // The list takes the colours of the theme's text views.
+    readonly property var controls: theme.controls ?? ({})
+    readonly property color listBackground: ThemeValues.color(controls.base_color ?? "#ffffff")
+    readonly property color listText: ThemeValues.color(controls.text_color ?? looks.text_color ?? "#000000")
+    readonly property color listSelection: ThemeValues.color(controls.highlight_color ?? "#3a70d7")
+    readonly property color listSelectionText: ThemeValues.color(controls.highlight_text_color ?? "#ffffff")
 
     readonly property var listedApps: runningApps.apps.map(app => {
         const entry = app.appId !== "" ? ApplicationEntry.of(DesktopEntries, app.appId) : null
@@ -59,19 +68,29 @@ PanelWindow {
     function showDialog() {
         runningApps.refresh()
         selectedIndex = 0
+        confirming = null
         open = true
     }
 
     function dismiss() {
+        confirming = null
         open = false
     }
 
+    // Asks first: a force quit loses unsaved work, so neither Return nor a
+    // double click may do it straight away.
     function forceQuitSelected() {
         if (selectedIndex < 0 || selectedIndex >= listedApps.length) {
             return
         }
-        const chosen = listedApps[selectedIndex]
-        runningApps.forceQuit(chosen.pids)
+        confirming = listedApps[selectedIndex]
+    }
+
+    function confirmForceQuit() {
+        if (confirming !== null) {
+            runningApps.forceQuit(confirming.pids)
+        }
+        confirming = null
     }
 
     Connections {
@@ -119,16 +138,22 @@ PanelWindow {
                       + (overlay.height - overlay.panelHeight - height) * (overlay.looks.top_share ?? 0.35))
 
         focus: overlay.open
-        Keys.onEscapePressed: overlay.dismiss()
-        Keys.onReturnPressed: overlay.forceQuitSelected()
-        Keys.onEnterPressed: overlay.forceQuitSelected()
+        Keys.onEscapePressed: {
+            if (overlay.confirming !== null) {
+                overlay.confirming = null
+            } else {
+                overlay.dismiss()
+            }
+        }
+        Keys.onReturnPressed: overlay.confirming !== null ? overlay.confirmForceQuit() : overlay.forceQuitSelected()
+        Keys.onEnterPressed: overlay.confirming !== null ? overlay.confirmForceQuit() : overlay.forceQuitSelected()
         Keys.onUpPressed: {
-            if (overlay.listedApps.length > 0) {
+            if (overlay.confirming === null && overlay.listedApps.length > 0) {
                 overlay.selectedIndex = Math.max(0, overlay.selectedIndex - 1)
             }
         }
         Keys.onDownPressed: {
-            if (overlay.listedApps.length > 0) {
+            if (overlay.confirming === null && overlay.listedApps.length > 0) {
                 overlay.selectedIndex = Math.min(overlay.listedApps.length - 1, overlay.selectedIndex + 1)
             }
         }
@@ -212,9 +237,9 @@ PanelWindow {
                     y: prompt.y + prompt.height + 12
                     width: content.width - 36
                     height: 220
-                    color: "#ffffff"
+                    color: overlay.listBackground
                     border.width: 1
-                    border.color: "#b8b8b8"
+                    border.color: Qt.rgba(overlay.listText.r, overlay.listText.g, overlay.listText.b, 0.25)
 
                     ListView {
                         id: appView
@@ -231,7 +256,7 @@ PanelWindow {
                             readonly property bool chosen: index === overlay.selectedIndex
                             width: appView.width
                             height: 28
-                            color: chosen ? "#3a70d7" : "transparent"
+                            color: chosen ? overlay.listSelection : "transparent"
 
                             Image {
                                 x: 8
@@ -248,7 +273,7 @@ PanelWindow {
                                 anchors.verticalCenter: parent.verticalCenter
                                 elide: Text.ElideRight
                                 text: appRow.modelData.name
-                                color: appRow.chosen ? "#ffffff" : ThemeValues.color(overlay.looks.text_color ?? "#000000")
+                                color: appRow.chosen ? overlay.listSelectionText : overlay.listText
                                 font.family: overlay.theme.fonts.interface.family
                                 font.pixelSize: overlay.theme.fonts.interface.size
                             }
@@ -267,9 +292,48 @@ PanelWindow {
                         visible: overlay.listedApps.length === 0
                         anchors.centerIn: parent
                         text: overlay.words.none ?? "No open applications."
-                        color: "#808080"
+                        color: Qt.rgba(overlay.listText.r, overlay.listText.g, overlay.listText.b, 0.5)
                         font.family: overlay.theme.fonts.interface.family
                         font.pixelSize: overlay.theme.fonts.interface.size
+                    }
+                }
+
+                // The question asked before a force quit, over the list.
+                Rectangle {
+                    visible: overlay.confirming !== null
+                    anchors.fill: parent
+                    color: ThemeValues.color(overlay.looks.background ?? "#f0f0f0")
+
+                    MouseArea {
+                        anchors.fill: parent
+                    }
+                    Column {
+                        x: 18
+                        width: parent.width - 36
+                        anchors.verticalCenter: parent.verticalCenter
+                        anchors.verticalCenterOffset: -24
+                        spacing: 8
+
+                        Text {
+                            width: parent.width
+                            wrapMode: Text.WordWrap
+                            horizontalAlignment: Text.AlignHCenter
+                            text: (overlay.words.confirm ?? "Do you want to force “%1” to quit?")
+                                .arg(overlay.confirming?.name ?? "")
+                            color: ThemeValues.color(overlay.looks.text_color ?? "#000000")
+                            font.family: overlay.theme.fonts.dialog_title.family
+                            font.pixelSize: overlay.theme.fonts.dialog_title.size
+                            font.bold: true
+                        }
+                        Text {
+                            width: parent.width
+                            wrapMode: Text.WordWrap
+                            horizontalAlignment: Text.AlignHCenter
+                            text: overlay.words.confirm_detail ?? "You will lose any unsaved changes."
+                            color: ThemeValues.color(overlay.looks.text_color ?? "#000000")
+                            font.family: overlay.theme.fonts.dialog_text.family
+                            font.pixelSize: overlay.theme.fonts.dialog_text.size
+                        }
                     }
                 }
 
@@ -287,8 +351,9 @@ PanelWindow {
                         fonts: overlay.theme.fonts
                         themeDirectory: overlay.themeDirectory
                         width: buttons.buttonWidth
-                        text: overlay.words.close ?? "Close"
-                        onClicked: overlay.dismiss()
+                        text: overlay.confirming !== null ? (overlay.words.cancel ?? "Cancel")
+                                                          : (overlay.words.close ?? "Close")
+                        onClicked: overlay.confirming !== null ? overlay.confirming = null : overlay.dismiss()
                     }
                     PushButton {
                         id: quitButton
@@ -299,7 +364,7 @@ PanelWindow {
                         isDefault: true
                         enabled: overlay.selectedIndex >= 0 && overlay.selectedIndex < overlay.listedApps.length
                         text: overlay.words.force_quit ?? "Force Quit"
-                        onClicked: overlay.forceQuitSelected()
+                        onClicked: overlay.confirming !== null ? overlay.confirmForceQuit() : overlay.forceQuitSelected()
                     }
                 }
             }
