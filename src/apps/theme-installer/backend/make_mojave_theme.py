@@ -1634,8 +1634,9 @@ Backspace = "\\u232b"
 Escape = "\\u238b"
 
 [animation.menu_close]
-kind = "none"
-duration_ms = 0
+kind = "fade"
+duration_ms = 120
+blink_ms = 60
 
 [dock]
 icon_size = 64
@@ -1922,8 +1923,8 @@ kind = "genie"
 duration_ms = 450
 
 [animation.window_open]
-kind = "none"
-duration_ms = 0
+kind = "pop"
+duration_ms = 200
 curve = "ease-out"
 
 [animation.window_resize]
