@@ -19,7 +19,7 @@ On a fresh install it looks pretty plain, and that's on purpose. The fun starts 
 
 | Your installer | Turns into | Status |
 |---|---|---|
-| macOS 10.14 Maojave | Mojave, light and dark | supported |
+| macOS 10.14 Mojave | Mojave, light and dark | supported |
 | OS X 10.9.5 Mavericks | Sea Lion, light and dark | supported |
 | Mac OS X 10.3 Panther | | soon |
 | Mac OS 9 | | maybe.. |
@@ -32,7 +32,6 @@ Mavernix doesn't ship any of Apple's files. Every look is built from your own co
 
 ## Install
 
-This branch has a prebuilt binary in the releases section, it can be installed via pacman -U.
 Mavernix is built and tested on Arch Linux. It is in the AUR as [`mavernix`](https://aur.archlinux.org/packages/mavernix):
 
 ```sh
