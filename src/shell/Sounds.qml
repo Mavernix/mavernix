@@ -63,7 +63,7 @@ Item {
 
     // A pack may bring several "alert-NAME" files; the user's choice among them
     // replaces these events' sounds.
-    readonly property var alertEvents: ["bell", "dialog-warning", "dialog-error"]
+    readonly property var alertEvents: ["bell", "dialog-warning", "dialog-error", "dialog-question", "dialog-information"]
     readonly property string chosenAlert: choices.value("sounds", "alert") ?? ""
 
     function play(event) {
@@ -73,6 +73,15 @@ Item {
         if (chosenAlert !== "" && alertEvents.includes(event)
                 && pack.sounds["alert-" + chosenAlert] !== undefined) {
             event = "alert-" + chosenAlert
+        } else if (pack.sounds[event] === undefined && alertEvents.includes(event)
+                && pack.sounds["bell"] !== undefined) {
+            event = "bell"
+        } else if (pack.sounds[event] === undefined && event === "message") {
+            if (chosenAlert !== "" && pack.sounds["alert-" + chosenAlert] !== undefined) {
+                event = "alert-" + chosenAlert
+            } else if (pack.sounds["bell"] !== undefined) {
+                event = "bell"
+            }
         }
         const ready = readyEvents.indexOf(event)
         if (ready >= 0) {

@@ -71,12 +71,21 @@ static const QList<Category>& categories()
                 {"switch_program_back", "Previous Program"},
                 {"notification_list", "Show Notifications"},
                 {"lock", "Lock Screen"},
+                {"force_quit", "Force Quit"},
             }},
         {"sound", "Sound",
             {
                 {"volume_up", "Louder"},
                 {"volume_down", "Quieter"},
                 {"volume_mute", "Mute"},
+            }},
+        {"media", "Display & Media",
+            {
+                {"brightness_up", "Brightness Up"},
+                {"brightness_down", "Brightness Down"},
+                {"media_play_pause", "Play/Pause"},
+                {"media_next", "Next Track"},
+                {"media_previous", "Previous Track"},
             }},
     };
     return list;

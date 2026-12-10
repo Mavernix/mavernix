@@ -125,6 +125,9 @@ left = 21                      # the first one's, from the display's left edge
 top = 90
 color = "#ffffff"
 empty_color = "#ffffff40"
+track_color = "#00000080"      # optional: recessed track behind all segments
+track_padding = 1              # optional: pixels the track extends around the segments
+track_radius = 2               # optional: corner radius of the track
 ```
 
 ## Lock screen
@@ -148,6 +151,7 @@ times = 3
 ```toml
 [lock]
 text_color = "#202020"
+text_shadow_color = "#00000080"        # optional: drop shadow behind the user name
 backdrop_veil = { color = "#00000090" }   # any fill, laid over the background
 name_baseline = 124            # how far below the box's top the name's baseline sits
 
@@ -250,9 +254,11 @@ With `drawn_by = "shell"`, the desktop steps back onto a stage on a backdrop, an
 [window_overview]
 drawn_by = "shell"
 backdrop = { color = "#2c333a" }      # any fill
-stage_scale = 0.8                     # the desktop's picture, shrunk to this share of the screen
+stage_scale = 0.8                     # the desktop's picture, shrunk to this share of the screen (1.0 keeps it in place)
 stage_top_share = 0.1                 # optional: where the stage's top is, as a share of the screen's height; without it the stage is centred
-stage_shadow = { color = "#00000080", blur = 14 }   # optional
+stage_shadow = { color = "#00000080", blur = 14 }   # optional (drawn when stage_scale < 1)
+stage_blur = 14                       # optional: cached Gaussian blur radius over the stage wallpaper
+stage_veil = "#0000002e"              # optional: colour veil over the stage wallpaper
 windows_top_share = 0.12              # the area the windows lie in: its top and bottom as shares of the
 windows_bottom_share = 0.84           # screen's height, and its distance from the screen's sides
 windows_side_margin = 40
@@ -268,8 +274,12 @@ label_color = "#ffffff"
 label_shadow_color = "#000000b0"      # optional
 selection = { color = "#00000000", radius = 4, border = { width = 3, color = "#3a6ea5" } }   # any fill: the mark of the window under the pointer
 selection_reach = 4                   # how far the mark reaches beyond the window
+close_button = true                   # optional: show a close button on the hovered window (default true)
+hover_label = { background = { color = "#dcdce0d6", radius = 5, border = { color = "#00000026", width = 1 } }, text_color = "#1d1d1f", padding = 10, height = 24 }   # optional: window title box on hover when group icons are off
 
 [window_overview.strip]               # optional: small pictures of the desktops along the top
+collapse_on_idle = true               # optional: collapse to text bar until hovered (Yosemite+)
+collapsed_height = 34                 # optional: height when collapsed
 top = 22
 picture_scale = 0.1
 mark_width = 2                        # the line around the current desktop's picture
@@ -277,6 +287,9 @@ mark_color = "#c8c8c8"
 name_gap = 14
 slide = 30                            # how far the strip slides in from above
 picture_gap = 80                      # between two desktops' pictures; the row stands in the screen's middle
+background = { color = "#1c1c1e66" }  # optional: fill behind the strip along the top edge
+separator = "#ffffff1f"               # optional: one-pixel rule along the strip backdrop's bottom
+bottom_padding = 38                   # optional: space below the thumbnails included in the strip backdrop
 # Optional: the button that removes a desktop. Once the pointer has rested
 # on a picture, the button sits with its middle on the picture's top left corner.
 close_button = { image = "images/close.png", pressed = "images/close-pressed.png", size = 30 }
@@ -312,7 +325,14 @@ Fonts: `[fonts].search` (the field's text and the results' names), `search_headi
 ```toml
 [search]
 width = 420
-right_inset = 8                          # from the box to the screen's edge
+placement = "panel"                      # optional: "panel" hangs the box from the panel; "centered" puts it in the upper middle of the screen, rounded all round
+top_share = 0.25                         # optional, centered: the box's top, as a share of the screen's height
+headings = "beside"                      # optional: "above" makes each kind's name a row over its results instead of a column
+heading_row_height = 22                  # optional, headings above: the height of that row
+field_font_size = 20                     # optional: the field's text size, if not [fonts].search's
+field_icon_size = 22                     # optional: a magnifier (the icon edit-find) at the field's start
+field_icon_inset = 10                    # optional: from the field's start to the magnifier
+right_inset = 8                          # from the box to the screen's edge (panel placement)
 header_height = 40                       # the strip with label and field
 header_background = { color = "#e4e4e4" }   # any fill
 header_line_color = "#c0c0c0"            # optional: the strip's last row
@@ -350,7 +370,7 @@ cross_color = "#ffffff"
 cross_length = 7
 cross_thickness = 1.5
 
-[search.box]                             # optional: what differs from a menu's box, key by key
+[search.box]                             # optional, any key of [menu]: what differs from a menu's box, key by key
 background = "#f6f6f6f7"
 ```
 

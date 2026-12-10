@@ -6,6 +6,7 @@ import QtQuick
 import QtQuick.Effects
 import Quickshell
 import Quickshell.Wayland
+import Shell.Native
 import "ApplicationEntry.js" as ApplicationEntry
 import "ApplicationName.js" as ApplicationName
 import "StartProgram.js" as StartProgram
@@ -36,7 +37,29 @@ Item {
     property string shellAction: ""
     signal shellActionWanted(string action)
     property bool opensFolder: false
+    property bool folderOpen: false
+    property var custom: null
+    property var dockFolders: null
+    property var previewFrame: null
     signal folderWanted()
+
+    readonly property bool isProgramFolder: opensFolder && dockFolders !== null && dockFolders.isProgramFolder(custom)
+    readonly property bool showsStack: opensFolder && dockFolders !== null && dockFolders.displayOf(custom) === "stack"
+    FolderContents {
+        id: stackContents
+        path: (tile.opensFolder && !tile.isProgramFolder && tile.showsStack && (tile.custom?.folder ?? "") !== "")
+            ? tile.dockFolders.expandedPath(tile.custom.folder) : ""
+        order: tile.custom?.order ?? "name"
+    }
+    readonly property var stackEntries: {
+        if (!showsStack || custom === null || dockFolders === null) {
+            return []
+        }
+        const list = isProgramFolder ? dockFolders.programEntries(custom) : stackContents.entries
+        return list.slice(0, 4)
+    }
+    readonly property bool hasStackPreview: !folderOpen && showsStack && stackEntries.length > 0
+    readonly property var shownStackEntries: hasStackPreview ? stackEntries : []
     required property int margin
     required property var bounce
     // A pressed icon's colours are multiplied by this.
@@ -60,12 +83,18 @@ Item {
         if (appearDuration > 0) {
             appearAnimation.start()
         }
+        if (isLaunching && !running) {
+            bounceAnimation.start()
+        }
     }
 
     // Read by the dock's layers that draw this icon's shadow and reflection.
     readonly property string iconSource: {
         if (pictureComing) {
             return ""
+        }
+        if (hasStackPreview) {
+            return themeIcons.forFolderEntry(stackEntries[0])
         }
         if (picture !== "") {
             return picture
@@ -99,6 +128,13 @@ Item {
 
     // Until the first window appears or bounce.longest_ms has passed.
     property bool launching: false
+    property bool externallyLaunching: false
+    readonly property bool isLaunching: launching || externallyLaunching
+    onIsLaunchingChanged: {
+        if (isLaunching && !running) {
+            bounceAnimation.start()
+        }
+    }
     // Set by the dock while a window of this program asks for attention:
     // the icon bounces as for a launch, as a Mac's Dock does, until the
     // program no longer asks or bounce.longest_ms has passed (X11 programs
@@ -152,7 +188,7 @@ Item {
             easing.type: Easing.InQuad
         }
         onFinished: {
-            if (tile.launching || tile.bouncesForAttention) {
+            if (tile.isLaunching || tile.bouncesForAttention) {
                 bounceAnimation.start()
             }
         }
@@ -160,7 +196,7 @@ Item {
 
     Image {
         id: icon
-        visible: tile.iconSource !== ""
+        visible: !tile.hasStackPreview && tile.iconSource !== ""
         x: tile.margin
         y: tile.height - height
         width: tile.iconSize
@@ -183,6 +219,23 @@ Item {
             colorization: 1 - tile.pressedDarken
             colorizationColor: "black"
         }
+    }
+
+    FolderStackIcon {
+        id: stackIcon
+        visible: tile.hasStackPreview
+        x: tile.margin
+        y: tile.height - height
+        width: tile.iconSize
+        height: tile.iconSize
+        entries: tile.stackEntries
+        icons: themeIcons
+        previewFrame: tile.previewFrame
+        drawnWidth: icon.drawnSide
+        scale: tile.smallestAppearScale + (1 - tile.smallestAppearScale) * tile.appeared
+        opacity: tile.shownShare
+        pressed: press.pressed
+        pressedDarken: tile.pressedDarken
     }
 
     readonly property string labelText: {

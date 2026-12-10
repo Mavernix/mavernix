@@ -14,9 +14,10 @@ QtObject {
     required property var config
     required property var words
     required property var dockFolders
-    // What some entries say: whether magnification is on, whether the trash
-    // is empty.
+    // What some entries say: whether magnification is on, whether minimised
+    // windows fold into their application's icon, whether the trash is empty.
     property bool magnificationWanted: false
+    property bool minimizeIntoAppIcon: false
     property bool trashIsEmpty: true
     // The user has given the dock a size of their own.
     property bool resizedByUser: false
@@ -35,6 +36,7 @@ QtObject {
     readonly property int openFolderId: 8
     readonly property int settingsId: 9
     readonly property int originalSizeId: 10
+    readonly property int minimizeIntoIconId: 11
     // Ranges of ids, kept in ascending order: the dock tests them from the
     // highest down. A program's windows, a folder's orders and views, a
     // program's own entries (its desktop entry's actions), a listed folder's
@@ -44,6 +46,7 @@ QtObject {
     readonly property int viewBaseId: 300
     readonly property int actionBaseId: 400
     readonly property int addFolderBaseId: 500
+    readonly property int displayBaseId: 600
     readonly property int fileBaseId: 10000
 
     function entry(id, label, enabled, children) {
@@ -96,6 +99,9 @@ QtObject {
         if (resizedByUser) {
             items.push(entry(originalSizeId, words.original_size ?? "Reset to Original Size"))
         }
+        items.push(ticked(minimizeIntoIconId,
+            words.minimize_into_app_icon ?? "Minimize windows into application icon",
+            minimizeIntoAppIcon))
         if (addableFolders.length > 0) {
             items.push(separator())
             items.push(entry(-1, words.add_to_dock ?? "Add to Dock", false))
@@ -152,12 +158,18 @@ QtObject {
         const orderWords = [words.sort_name ?? "Name", words.sort_added ?? "Date added",
                             words.sort_modified ?? "Date modified",
                             words.sort_created ?? "Date created", words.sort_kind ?? "Kind"]
+        const displayWords = { stack: words.display_stack ?? "Stack",
+                               folder: words.display_folder ?? "Folder" }
         const viewWords = { fan: words.view_fan ?? "Fan", grid: words.view_grid ?? "Grid",
                             list: words.view_list ?? "List" }
 
         const items = [heading(words.sort_by ?? "Sort by")]
         dockFolders.orders.forEach((order, number) => items.push(
             ticked(orderBaseId + number, orderWords[number], (folder.order ?? "name") === order)))
+        items.push(separator())
+        items.push(heading(words.display_as ?? "Display as"))
+        dockFolders.displays.forEach((display, number) => items.push(
+            ticked(displayBaseId + number, displayWords[display], dockFolders.displayOf(folder) === display)))
         items.push(separator())
         items.push(heading(words.view_as ?? "Show contents as"))
         dockFolders.views.forEach((view, number) => items.push(

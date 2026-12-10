@@ -40,22 +40,158 @@ PanelWindow {
     readonly property var motion: (theme.animation ?? ({})).window_overview ?? ({})
     readonly property var words: settings.config.window_overview ?? ({})
     readonly property string themeDirectory: settings.theme_directory
+    readonly property bool showGroupIcons: userChoices.value("window_overview", "show_group_icons") ?? true
 
     // --- Opening and closing ----------------------------------------------------
 
     // Open, or on its way there; `shown` follows from 0 to 1 and back.
+    // During a 1:1 trackpad swipe, `scrubbing` drives `shown` directly without
+    // animation; on release `settleAnim` smoothly finishes to 0 or 1.
     property bool open: false
-    property real shown: open ? 1 : 0
-    Behavior on shown {
-        NumberAnimation {
-            duration: overview.motion.duration_ms ?? 250
-            easing.type: ThemeValues.easing(overview.motion.curve ?? "ease-in-out")
+    property bool scrubbing: false
+    property bool catchingUp: false
+    property real scrubProgress: 0
+    property bool pendingScrub: false
+    property bool pendingScrubEnded: false
+    property bool pendingCommit: false
+    property bool waitingWarmup: false
+    property real shown: 0
+    NumberAnimation {
+        id: catchupAnim
+        target: overview
+        property: "shown"
+        duration: 90
+        easing.type: Easing.OutCubic
+        onFinished: {
+            if (overview.catchingUp) {
+                overview.catchingUp = false
+                if (overview.scrubbing) {
+                    overview.shown = overview.scrubProgress
+                }
+            }
+        }
+    }
+    NumberAnimation {
+        id: settleAnim
+        target: overview
+        property: "shown"
+        duration: overview.motion.duration_ms ?? 250
+        easing.type: ThemeValues.easing(overview.motion.curve ?? "ease-in-out")
+    }
+    function startPreparedSettle() {
+        if (!waitingWarmup) {
+            return
+        }
+        waitingWarmup = false
+        warmupTimer.stop()
+        settleAnim.start()
+    }
+    Timer {
+        id: warmupTimer
+        interval: 16
+        repeat: false
+        onTriggered: overview.startPreparedSettle()
+    }
+    function settleTo(targetValue, fromGesture) {
+        catchupAnim.stop()
+        catchingUp = false
+        waitingWarmup = false
+        warmupTimer.stop()
+        settleAnim.stop()
+        const distance = Math.abs(shown - targetValue)
+        if (distance < 0.001) {
+            shown = targetValue
+            return
+        }
+        settleAnim.easing.type = fromGesture
+            ? Easing.OutCubic
+            : ThemeValues.easing(overview.motion.curve ?? "ease-in-out")
+        const baseDuration = fromGesture ? 190 : (overview.motion.duration_ms ?? 250)
+        if (shown === 0 && targetValue > 0) {
+            shown = 0.001
+            settleAnim.from = 0.001
+            settleAnim.to = targetValue
+            settleAnim.duration = Math.max(120, Math.round(baseDuration * (targetValue - 0.001)))
+            waitingWarmup = true
+            warmupTimer.restart()
+            return
+        }
+        settleAnim.from = shown
+        settleAnim.to = targetValue
+        settleAnim.duration = Math.max(120, Math.round(baseDuration * distance))
+        settleAnim.start()
+    }
+    function finishGesture(commit) {
+        if (open !== commit) {
+            open = commit
+        }
+        scrubbing = false
+        settleTo(commit ? 1 : 0, true)
+    }
+    onOpenChanged: {
+        overviewGesture.setOpen(open)
+        if (!open) {
+            pendingScrub = false
+            pendingScrubEnded = false
+        }
+        if (!scrubbing) {
+            settleTo(open ? 1 : 0, false)
         }
     }
     // While true, the dock is kept in front of it.
-    readonly property bool showing: open || shown > 0
+    readonly property bool showing: open || scrubbing || shown > 0
+    onShowingChanged: {
+        if (!showing) {
+            allWindows = []
+        }
+    }
+
+    OverviewGesture {
+        id: overviewGesture
+        onGestureStarted: {
+            settleAnim.stop()
+            if (overview.pendingScrub) {
+                overview.pendingScrubEnded = false
+                return
+            }
+            if (!overview.open && overview.allWindows.length === 0) {
+                if (pictures.takeOverview === undefined) {
+                    return
+                }
+                overview.pendingScrub = true
+                overview.pendingScrubEnded = false
+                overview.scrubProgress = 0
+                desktops.refresh()
+                pictures.takeOverview(overview.pictureSide)
+            } else {
+                overview.scrubbing = true
+                overview.scrubProgress = overview.shown
+            }
+        }
+        onGestureUpdated: progress => {
+            overview.scrubProgress = progress
+            if (overview.scrubbing && !overview.catchingUp) {
+                overview.shown = progress
+            }
+        }
+        onGestureEnded: commit => {
+            if (overview.pendingScrub) {
+                overview.pendingScrub = false
+                overview.pendingScrubEnded = true
+                overview.pendingCommit = commit
+                return
+            }
+            overview.finishGesture(commit)
+        }
+    }
 
     function toggle() {
+        pendingScrub = false
+        pendingScrubEnded = false
+        if (scrubbing) {
+            finishGesture(!open)
+            return
+        }
         if (open) {
             open = false
         } else {
@@ -90,15 +226,19 @@ PanelWindow {
         return allWindows.filter(window => desktopOf(window) === desktop)
     }
 
+    readonly property real stageWidth: width > 0 ? width : (screen?.width ?? 0)
+    readonly property real stageHeight: height > 0 ? height : (screen?.height ?? 0)
     readonly property var windows: windowsOn(overview.currentDesktop)
     readonly property var placement: Layout.place(windows, windowsArea,
-        looks.most_window_scale ?? 0.85, looks.group_gap ?? 50)
+        looks.most_window_scale ?? 0.85, looks.group_gap ?? 50,
+        Qt.rect(0, 0, overview.stageWidth, overview.stageHeight))
 
     // Pictures are taken at this screen's size (the window has no size yet
-    // when they are requested).
-    readonly property int pictureSide: Math.round(
+    // when they are requested), capped so high-DPI screens don't snapshot and
+    // copy multi-megapixel textures for small overview tiles.
+    readonly property int pictureSide: Math.min(1280, Math.round(
         Math.max(screen?.width ?? 0, screen?.height ?? 0)
-        * (looks.most_window_scale ?? 0.85) * (screen?.devicePixelRatio ?? 1))
+        * (looks.most_window_scale ?? 0.85) * (screen?.devicePixelRatio ?? 1)))
 
     // Falls back to the generic program icon.
     function iconFor(entry) {
@@ -112,12 +252,34 @@ PanelWindow {
     Connections {
         target: pictures
         function onOverviewTaken(taken, shown) {
+            if (overview.pendingScrubEnded && !overview.pendingCommit && !overview.open) {
+                overview.pendingScrubEnded = false
+                overview.pendingScrub = false
+                return
+            }
             overview.currentDesktop = shown?.current ?? desktops.current
             overview.desktopCount = shown?.count ?? desktops.count
             overview.screenWidth = shown?.screenWidth ?? desktops.screenWidth
             overview.allWindows = taken
             overview.hoveredId = -1
-            overview.open = true
+            if (overview.pendingScrub) {
+                overview.pendingScrub = false
+                overview.scrubbing = true
+                if (overview.scrubProgress > 0.03) {
+                    overview.catchingUp = true
+                    catchupAnim.from = overview.shown
+                    catchupAnim.to = overview.scrubProgress
+                    catchupAnim.restart()
+                } else {
+                    overview.catchingUp = false
+                    overview.shown = overview.scrubProgress
+                }
+            } else if (overview.pendingScrubEnded) {
+                overview.pendingScrubEnded = false
+                overview.finishGesture(overview.pendingCommit)
+            } else {
+                overview.open = true
+            }
         }
     }
 
@@ -196,9 +358,10 @@ PanelWindow {
     property int draggedId: -1
     property point dragOffset: Qt.point(0, 0)
     property int dragTarget: -1
+    property bool dragInStrip: false
 
     function stripPictureX(index) {
-        return (width - stripPictureWidth) / 2 + (index - (overview.desktopCount - 1) / 2) * stripPitch
+        return (stageWidth - stripPictureWidth) / 2 + (index - (overview.desktopCount - 1) / 2) * stripPitch
     }
 
     // -1 for none.
@@ -263,16 +426,16 @@ PanelWindow {
     // The shrunk desktop, placed by shares of the screen size.
     readonly property real stageScale: looks.stage_scale ?? 0.7
     readonly property rect stage: Qt.rect(
-        (width - width * stageScale) / 2,
-        height * (looks.stage_top_share ?? ((1 - stageScale) / 2)),
-        width * stageScale, height * stageScale)
+        (stageWidth - stageWidth * stageScale) / 2,
+        stageHeight * (looks.stage_top_share ?? ((1 - stageScale) / 2)),
+        stageWidth * stageScale, stageHeight * stageScale)
 
     // Where the windows may lie: between the desktop strip and the dock.
     readonly property rect windowsArea: {
         const side = looks.windows_side_margin ?? 30
-        const top = height * (looks.windows_top_share ?? 0.2)
-        const bottom = height * (looks.windows_bottom_share ?? 0.78)
-        return Qt.rect(side, top, width - 2 * side, bottom - top)
+        const top = stageHeight * (looks.windows_top_share ?? 0.2)
+        const bottom = stageHeight * (looks.windows_bottom_share ?? 0.78)
+        return Qt.rect(side, top, stageWidth - 2 * side, bottom - top)
     }
 
     // Interpolates between the on-screen value and the overview value.
@@ -297,41 +460,108 @@ PanelWindow {
         id: stageItem
         x: overview.between(0, overview.stage.x)
         y: overview.between(0, overview.stage.y)
-        width: overview.between(overview.width, overview.stage.width)
-        height: overview.between(overview.height, overview.stage.height)
+        width: overview.stageWidth
+        height: overview.stageHeight
+        transformOrigin: Item.TopLeft
+        scale: overview.stageWidth > 0 ? overview.between(1, overview.stageScale) : 1
 
         RectangularShadow {
-            visible: overview.looks.stage_shadow !== undefined
+            visible: overview.stageScale < 1 && overview.looks.stage_shadow !== undefined
             anchors.fill: parent
             color: ThemeValues.color(overview.looks.stage_shadow?.color ?? "#00000000")
-            blur: overview.looks.stage_shadow?.blur ?? 0
+            blur: (overview.looks.stage_shadow?.blur ?? 0) / overview.stageScale
             opacity: overview.shown
         }
-        // Drawn once at screen size and scaled as a whole: drawn at the stage's
-        // size, it was reloaded at every animation step and stayed dark.
         Fill {
             id: desktopFill
-            width: overview.width
-            height: overview.height
+            anchors.fill: parent
             fill: overview.desktopFill
             themeDirectory: overview.themeDirectory
-            transformOrigin: Item.TopLeft
-            scale: overview.width > 0 ? stageItem.width / overview.width : 1
+        }
+        ShaderEffectSource {
+            id: blurredStageSource
+            visible: false
+            sourceItem: desktopFill
+            textureSize: Qt.size(Math.max(1, Math.round(overview.stageWidth / 2)),
+                                 Math.max(1, Math.round(overview.stageHeight / 2)))
+            smooth: true
+            live: false
+            function refresh() {
+                if ((overview.looks.stage_blur ?? 0) > 0 && overview.stageWidth > 0 && overview.stageHeight > 0) {
+                    scheduleUpdate()
+                }
+            }
+            Component.onCompleted: refresh()
+            Connections {
+                target: desktopFill
+                function onFillChanged() { blurredStageSource.refresh() }
+                function onReadyChanged() { if (desktopFill.ready) blurredStageSource.refresh() }
+                function onWidthChanged() { blurredStageSource.refresh() }
+                function onHeightChanged() { blurredStageSource.refresh() }
+            }
+        }
+        MultiEffect {
+            visible: (overview.looks.stage_blur ?? 0) > 0
+            anchors.fill: parent
+            source: blurredStageSource
+            blurEnabled: visible
+            blur: 1.0
+            blurMax: Math.min(64, Math.round(3 * (overview.looks.stage_blur ?? 0)))
+            layer.enabled: visible
+            layer.textureSize: Qt.size(Math.max(1, Math.round(overview.stageWidth / 2)),
+                                       Math.max(1, Math.round(overview.stageHeight / 2)))
+            opacity: overview.shown
+        }
+        Rectangle {
+            visible: overview.looks.stage_veil !== undefined
+            anchors.fill: parent
+            color: ThemeValues.color(overview.looks.stage_veil ?? "#00000000")
+            opacity: overview.shown
         }
     }
 
     // --- The strip of desktops --------------------------------------------------
 
     readonly property var stripLooks: looks.strip ?? ({})
-    readonly property real stripPictureWidth: width * (stripLooks.picture_scale ?? 0.1)
-    readonly property real stripPictureHeight: height * (stripLooks.picture_scale ?? 0.1)
+    readonly property real stripPictureWidth: stageWidth * (stripLooks.picture_scale ?? 0.1)
+    readonly property real stripPictureHeight: stageHeight * (stripLooks.picture_scale ?? 0.1)
     readonly property real stripPitch: stripPictureWidth + (stripLooks.picture_gap ?? 40)
+    readonly property bool stripCollapses: stripLooks.collapse_on_idle ?? false
+    readonly property real stripCollapsedHeight: stripLooks.collapsed_height ?? 34
+    readonly property real stripExpandedHeight: (stripLooks.top ?? 22) + stripPictureHeight + (stripLooks.bottom_padding ?? 38)
+    readonly property bool stripWanted: !stripCollapses || (open && (stripHover.hovered || dragInStrip))
+    property real stripExpand: stripWanted ? 1 : 0
+    Behavior on stripExpand {
+        enabled: overview.stripCollapses
+        NumberAnimation {
+            duration: 200
+            easing.type: Easing.OutCubic
+        }
+    }
+    readonly property real stripBackdropHeight: stripCollapses
+        ? (stripCollapsedHeight + stripExpand * (stripExpandedHeight - stripCollapsedHeight))
+        : stripExpandedHeight
 
     // `mipmap`: shrunk to a tenth, it would otherwise shimmer.
+    // `live: false`: wallpaper only needs re-capturing on change or open, not per animation frame.
     component SmallDesktop: ShaderEffectSource {
+        id: smallDesktopSource
         sourceItem: desktopFill
         mipmap: true
         smooth: true
+        live: false
+        Component.onCompleted: scheduleUpdate()
+        Connections {
+            target: desktopFill
+            function onFillChanged() { smallDesktopSource.scheduleUpdate() }
+            function onReadyChanged() { if (desktopFill.ready) smallDesktopSource.scheduleUpdate() }
+            function onWidthChanged() { smallDesktopSource.scheduleUpdate() }
+            function onHeightChanged() { smallDesktopSource.scheduleUpdate() }
+        }
+        Connections {
+            target: overview
+            function onOpenChanged() { if (overview.open) smallDesktopSource.scheduleUpdate() }
+        }
     }
 
     Item {
@@ -339,8 +569,91 @@ PanelWindow {
         visible: overview.looks.strip !== undefined
         opacity: overview.shown
         width: parent.width
-        height: (overview.stripLooks.top ?? 22) + overview.stripPictureHeight
+        height: overview.stripBackdropHeight
         y: (overview.shown - 1) * (overview.stripLooks.slide ?? 30)
+        clip: overview.stripCollapses
+
+        HoverHandler {
+            id: stripHover
+        }
+
+        Fill {
+            visible: overview.stripLooks.background !== undefined
+            width: parent.width
+            height: overview.stripBackdropHeight
+            fill: overview.stripLooks.background ?? ({ color: "#00000000" })
+            themeDirectory: overview.themeDirectory
+        }
+        Rectangle {
+            visible: overview.stripLooks.separator !== undefined
+            y: overview.stripBackdropHeight - 1
+            width: parent.width
+            height: 1
+            color: ThemeValues.color(overview.stripLooks.separator ?? "#00000000")
+        }
+
+        // Compact collapsed Spaces bar shown on Mojave/post-Yosemite until hovered.
+        Item {
+            visible: overview.stripCollapses && overview.stripExpand < 1
+            opacity: Math.max(0, 1 - overview.stripExpand * 1.4)
+            width: parent.width
+            height: overview.stripCollapsedHeight
+
+            Row {
+                anchors.centerIn: parent
+                spacing: 20
+
+                Repeater {
+                    model: overview.desktopCount
+
+                    Item {
+                        required property int index
+                        readonly property bool current: index === overview.currentDesktop
+                        width: collapsedLabel.width + 18
+                        height: overview.stripCollapsedHeight - 8
+
+                        Rectangle {
+                            anchors.fill: parent
+                            radius: 5
+                            color: current
+                                ? ThemeValues.color("#ffffff2e")
+                                : (collapsedMouse.containsMouse ? ThemeValues.color("#ffffff18") : "transparent")
+                        }
+                        OverviewLabel {
+                            id: collapsedLabel
+                            anchors.centerIn: parent
+                            text: overview.desktopCount === 1
+                                ? (overview.words.desktop_name ?? "Desktop")
+                                : (overview.words.desktop_numbered_name ?? "Desktop %1").replace("%1", index + 1)
+                        }
+                        MouseArea {
+                            id: collapsedMouse
+                            anchors.fill: parent
+                            hoverEnabled: true
+                            onClicked: overview.goToDesktop(parent.index)
+                        }
+                    }
+                }
+            }
+
+            MouseArea {
+                visible: overview.desktopCount < overview.mostDesktops
+                anchors.right: parent.right
+                anchors.rightMargin: 14
+                anchors.verticalCenter: parent.verticalCenter
+                width: 24
+                height: 24
+                onClicked: overview.addDesktop()
+
+                Text {
+                    anchors.centerIn: parent
+                    text: "+"
+                    color: ThemeValues.color("#ffffffcc")
+                    font.pixelSize: 18
+                    font.bold: true
+                }
+            }
+        }
 
         Repeater {
             model: overview.desktopCount
@@ -349,6 +662,8 @@ PanelWindow {
                 id: desktopItem
                 required property int index
 
+                visible: !overview.stripCollapses || overview.stripExpand > 0
+                opacity: overview.stripCollapses ? overview.stripExpand : 1
                 width: overview.stripPictureWidth
                 height: overview.stripPictureHeight
                 x: overview.stripPictureX(index)
@@ -373,7 +688,7 @@ PanelWindow {
                             width: modelData.width * scaleDown
                             height: modelData.height * scaleDown
                             source: modelData.picture
-                            cache: false
+                            cache: true
                             smooth: true
                             mipmap: true
                         }
@@ -467,7 +782,8 @@ PanelWindow {
                 }
             }
 
-            visible: out > 0
+            visible: (!overview.stripCollapses || overview.stripExpand > 0) && out > 0
+            opacity: overview.stripCollapses ? overview.stripExpand : 1
             width: overview.stripPictureWidth
             height: overview.stripPictureHeight
             x: strip.width - out * width * (tile.shown_share ?? 0.5)
@@ -546,12 +862,19 @@ PanelWindow {
             readonly property var place: overview.placement.places[modelData.id]
                 ?? ({ x: modelData.x, y: modelData.y, width: modelData.width, height: modelData.height })
 
-            readonly property bool dragged: overview.draggedId === modelData.id
+            readonly property bool dragged: overview.draggedId === windowItem.modelData.id
+            readonly property bool hovered: overview.hoveredId === windowItem.modelData.id
+            readonly property string windowTitle: modelData.title
+                || (ApplicationName.of(ApplicationEntry.of(DesktopEntries, modelData.appId), overview.userChoices)
+                    ?? modelData.appId)
+            readonly property real startScale: place.width > 0 ? modelData.width / place.width : 1
             x: overview.between(modelData.x, place.x) + (dragged ? overview.dragOffset.x : 0)
             y: overview.between(modelData.y, place.y) + (dragged ? overview.dragOffset.y : 0)
-            width: overview.between(modelData.width, place.width)
-            height: overview.between(modelData.height, place.height)
-            z: dragged ? 1 : 0
+            width: place.width
+            height: place.height
+            transformOrigin: Item.TopLeft
+            scale: overview.between(startScale, 1)
+            z: dragged ? 2 : (hovered ? 1 : 0)
 
             Fill {
                 readonly property real reach: overview.looks.selection_reach ?? 4
@@ -565,7 +888,7 @@ PanelWindow {
             Image {
                 anchors.fill: parent
                 source: windowItem.modelData.picture
-                cache: false
+                cache: true
                 smooth: true
                 mipmap: true
             }
@@ -600,6 +923,7 @@ PanelWindow {
                     wasDragged = true
                     overview.draggedId = windowItem.modelData.id
                     overview.dragOffset = moved
+                    overview.dragInStrip = now.y <= overview.stripExpandedHeight
                     overview.dragTarget = overview.desktopPictureAt(now.x, now.y)
                 }
                 onReleased: {
@@ -608,6 +932,7 @@ PanelWindow {
                     }
                     overview.draggedId = -1
                     overview.dragOffset = Qt.point(0, 0)
+                    overview.dragInStrip = false
                     overview.dragTarget = -1
                 }
                 onClicked: {
@@ -619,13 +944,46 @@ PanelWindow {
             // Under the pointer, a button on the corner closes the window
             // without going to it first.
             CloseCircle {
-                visible: overview.hoveredId === windowItem.modelData.id && overview.open && !windowItem.dragged
+                visible: (overview.looks.close_button ?? true)
+                    && overview.hoveredId === windowItem.modelData.id && overview.open && !windowItem.dragged
                 // Inside the picture, so that the pointer on it is still on the window.
                 x: 6
                 y: 6
                 onClicked: {
                     desktops.closeWindow(windowItem.modelData.id)
                     overview.hoveredId = -1
+                }
+            }
+            Item {
+                readonly property var labelLooks: overview.looks.hover_label ?? ({})
+                readonly property real sidePadding: labelLooks.padding ?? 10
+                visible: !overview.showGroupIcons && windowItem.hovered && overview.open
+                    && !windowItem.dragged && overview.shown === 1 && windowItem.windowTitle !== ""
+                enabled: false
+                anchors.centerIn: parent
+                width: Math.min(Math.max(40, parent.width - 20), hoverTitle.implicitWidth + 2 * sidePadding)
+                height: labelLooks.height ?? (hoverTitle.implicitHeight + 8)
+
+                Fill {
+                    anchors.fill: parent
+                    fill: parent.labelLooks.background ?? ({
+                        color: "#dcdce0d6",
+                        radius: 5,
+                        border: { color: "#00000026", width: 1 }
+                    })
+                    themeDirectory: overview.themeDirectory
+                }
+                Text {
+                    id: hoverTitle
+                    readonly property var face: overview.theme.fonts.window_overview_label ?? overview.theme.fonts.interface
+                    anchors.centerIn: parent
+                    width: Math.min(implicitWidth, parent.width - 2 * parent.sidePadding)
+                    elide: Text.ElideMiddle
+                    text: windowItem.windowTitle
+                    color: ThemeValues.color(parent.labelLooks.text_color ?? "#1d1d1f")
+                    font.family: face.family
+                    font.pixelSize: face.size
+                    font.bold: face.bold ?? false
                 }
             }
         }
@@ -668,6 +1026,7 @@ PanelWindow {
             readonly property var entry: ApplicationEntry.of(DesktopEntries, modelData.appId)
             readonly property real iconSize: overview.looks.group_icon_size ?? 32
 
+            visible: overview.showGroupIcons
             opacity: overview.shown
             x: modelData.x
             y: modelData.y
@@ -678,7 +1037,7 @@ PanelWindow {
             // the icon.
             Image {
                 readonly property var shadow: overview.looks.group_icon_shadow ?? ({})
-                visible: overview.looks.group_icon_shadow !== undefined
+                visible: overview.looks.group_icon_shadow?.image !== undefined
                 source: visible ? "file://" + overview.themeDirectory + "/" + shadow.image : ""
                 width: shadow.size ?? 0
                 height: shadow.size ?? 0

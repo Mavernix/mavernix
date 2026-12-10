@@ -32,6 +32,7 @@ system read-only except the import's own two folders.
 import hashlib
 import json
 import os
+import plistlib
 import shutil
 import signal
 import subprocess
@@ -222,22 +223,47 @@ def look_image(source, look):
 
 def identify(source, list_image=installer_image.list_archive):
     """The id of the look whose installer SOURCE is. Reads only the image's
-    list of files (with `list_image`); 7-Zip still reads the whole image for
-    that, which takes minutes from a slow disk."""
+    list of files (with `list_image`)."""
     source = Path(source)
+    looks = read_looks()
     listed = {}
-    for look_id, look in read_looks().items():
-        image = look_image(source, look)
-        if not image.is_file():
-            continue
+
+    def get_paths(image):
         if image not in listed:
             try:
                 listed[image] = [member.path for member in list_image(image)]
             except InstallerProblem:
                 listed[image] = []
-        paths = listed[image]
-        if all(holds(paths, suffix) for suffix in look["recognise"]) or holds(paths, look["wrapped_in"]):
+        return listed[image]
+
+    # 1. Exact directory/inner archive match on `recognise` (e.g. BaseSystem.dmg + Core.pkg vs Essentials.pkg).
+    for look_id, look in looks.items():
+        image = look_image(source, look)
+        if not image.is_file():
+            continue
+        paths = get_paths(image)
+        if all(holds(paths, suffix) for suffix in look["recognise"]):
             return look_id
+
+    # 2. Wrapped archive (e.g. .iso/.dmg holding InstallESD.dmg): disambiguate using outer paths/name.
+    wrapped_matches = []
+    for look_id, look in looks.items():
+        image = look_image(source, look)
+        if not image.is_file():
+            continue
+        paths = get_paths(image)
+        if holds(paths, look["wrapped_in"]):
+            wrapped_matches.append((look_id, look, paths))
+
+    if len(wrapped_matches) == 1:
+        return wrapped_matches[0][0]
+    if len(wrapped_matches) > 1:
+        source_lower = source.name.lower()
+        for look_id, look, paths in wrapped_matches:
+            hints = [h.lower() for h in look.get("recognise_hints", [])]
+            if any(h in source_lower for h in hints) or any(any(h in p.lower() for h in hints) for p in paths):
+                return look_id
+
     raise InstallerProblem(f"{source.name} is not an installer the Theme Installer knows. "
                            "The looks it can make, and what each is made from, are on its first page.")
 
@@ -316,69 +342,97 @@ def run_tool(tool, *arguments):
         raise InstallerProblem(f"{tool} failed:\n{last_lines}")
 
 
-def unpack(archive, parts, work, look_dir, report, check):
+def unpack(archive, parts, work, look_dir, report, check, look=None):
     """Takes the files the theme needs out of the installer's parts into
     WORK/root. With `check`, each part's files are checked as soon as they
     are out, so a wrong installer is refused early."""
     root = work / "root"
     root.mkdir(parents=True, exist_ok=True)
     files = installer_image.needed_files(look_dir)
-    sizes = {name: parts[name].size for name in installer_image.PART_ORDER}
-    total = sum(sizes.values())
+    _expected, part_order = installer_image.look_parts(look)
+
+    def member_of(val):
+        return val[1] if isinstance(val, tuple) else val
+
+    def archive_of(val):
+        return val[0] if isinstance(val, tuple) else archive
+
+    active_order = [name for name in part_order if name in parts]
+    sizes = {name: member_of(parts[name]).size for name in active_order}
+    total = max(1, sum(sizes.values()))
     check_space(work, total + TAKEN_FILES_BYTES, "the installer's parts")
 
-    report.detail(f"Copying the installer's parts out of {archive.name}")
+    # Group parts by source archive so 7-Zip reads each archive in a single pass.
+    by_archive = {}
+    for name in active_order:
+        src = archive_of(parts[name])
+        mem = member_of(parts[name])
+        by_archive.setdefault(src, []).append((name, mem))
+
+    copies = {}
     report.within(0, COPY_SHARE)
-    copies = installer_image.copy_members(archive, [parts[name] for name in installer_image.PART_ORDER],
-                                          work / "parts", report)
-    # An image taken out of another is no longer needed.
-    nested = work / "InstallESD.dmg"
-    if nested.exists():
-        nested.unlink()
+    arch_list = list(by_archive.items())
+    for idx, (src_arch, items) in enumerate(arch_list):
+        sub_start = COPY_SHARE * idx / max(1, len(arch_list))
+        sub_end = COPY_SHARE * (idx + 1) / max(1, len(arch_list))
+        report.within(sub_start, sub_end)
+        report.detail(f"Copying the installer's parts out of {Path(src_arch).name}")
+        arch_members = [m for _n, m in items]
+        # Avoid re-copying an already unpacked standalone .dmg (e.g. BaseSystem.dmg inside SharedSupport/).
+        if len(items) == 1 and Path(src_arch).name == items[0][1].path and Path(src_arch).parent != work:
+            dest = work / "parts" / items[0][1].path
+            dest.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(src_arch, dest)
+            copies[items[0][1].path] = dest
+        else:
+            copies.update(installer_image.copy_members(src_arch, arch_members, work / "parts", report))
+
+    for nested_name in ("InstallESD.dmg", "BaseSystem.dmg"):
+        nested = work / nested_name
+        if nested.exists():
+            nested.unlink()
 
     done = 0
     differing = []
-    for name in installer_image.PART_ORDER:
+    for name in active_order:
         start = COPY_SHARE + (1 - COPY_SHARE) * done / total
         report.within(start, start + (1 - COPY_SHARE) * sizes[name] / total)
-        part_file = copies[parts[name].path]
-        report.detail(f"Taking the theme's files from {part_file.name}")
-        if name == "BaseSystem":
-            installer_image.take_files_from_base_system(part_file, list(files[name]), root, report)
-        else:
-            installer_image.take_files_from_package(part_file, list(files[name]), root, report)
+        part_file = copies[member_of(parts[name]).path]
+        want_files = list(files.get(name, {}))
+        if want_files:
+            report.detail(f"Taking the theme's files from {part_file.name}")
+            if name == "BaseSystem":
+                installer_image.take_files_from_base_system(part_file, want_files, root, report)
+            else:
+                installer_image.take_files_from_package(part_file, want_files, root, report)
+            if check:
+                differing += installer_image.differing_files(files.get(name, {}), root)
         part_file.unlink()
-        if check:
-            differing += installer_image.differing_files(files[name], root)
         done += sizes[name]
-    shutil.rmtree(work / "parts")
+    shutil.rmtree(work / "parts", ignore_errors=True)
     if differing:
         verb = "differs" if len(differing) == 1 else "differ"
+        source_name = (look or {}).get("source", "the installer")
         report.send(event="note", text=f"{len(differing)} of the theme's pictures, icons or sounds {verb} "
-                                       "from those of the 10.9.5 installer; the theme was made from them as they are.")
+                                       f"from those of {source_name}; the theme was made from them as they are.")
     return root
 
 
 def fingerprint(source, work):
     """Prints needed-files.txt with the checksums of this installer's files."""
-    look_dir = read_looks()[identify(source)]["folder"]
-    archive, parts = installer_image.find_installer(source, work, Report(quiet=True))
-    root = unpack(archive, parts, work, look_dir, Report(quiet=True), check=False)
+    look = read_looks()[identify(source)]
+    look_dir = look["folder"]
+    archive, parts = installer_image.find_installer(source, work, Report(quiet=True), look=look)
+    root = unpack(archive, parts, work, look_dir, Report(quiet=True), check=False, look=look)
     for part, files in installer_image.needed_files(look_dir).items():
         for path in files:
-            print(f"{part}\t{installer_image.file_checksum(root / path)}\t{path}")
+            resolved = root / path
+            if resolved.exists():
+                print(f"{part}\t{installer_image.file_checksum(resolved)}\t{path}")
 
 
-def build(source, work, staging, look_dir, report):
-    """Everything that reads the installer, up to the finished themes in
-    STAGING. This is the part that runs in the sandbox."""
-    report.stage("open")
-    archive, parts = installer_image.find_installer(source, work, report, known_listing)
-    report.fraction(1)
-
-    report.stage("unpack")
-    root = unpack(archive, parts, work, look_dir, report, check=True)
-
+def build_sea_lion(root, work, staging, report):
+    """Builds Sea Lion (light + dark) from OS X 10.9.5 artwork."""
     report.stage("decode")
     frameworks = root / "System/Library/PrivateFrameworks"
     coreui = frameworks / "CoreUI.framework/Versions/A"
@@ -411,6 +465,80 @@ def build(source, work, staging, look_dir, report):
         report.detail(detail)
         run_tool(tool, *arguments)
         report.fraction(1)
+
+
+def build_mojave(root, work, staging, report):
+    """Builds Mojave (light + dark) from macOS 10.14 artwork."""
+    report.stage("decode")
+    # Its files are not checked against checksums (needed-files.txt), and
+    # 10.15's installer holds the same kind of files: the version decides.
+    version_file = root / "System/Library/CoreServices/SystemVersion.plist"
+    if version_file.is_file():
+        with open(version_file, "rb") as file:
+            version = str(plistlib.load(file).get("ProductVersion", ""))
+        if version != "10.14" and not version.startswith("10.14."):
+            raise InstallerProblem(f"This is the installer of macOS {version}; the Mojave look is made from "
+                                   "macOS 10.14 Mojave's installer.")
+    appearance = root / "System/Library/CoreServices/SystemAppearance.bundle/Contents/Resources"
+    has_dark = (appearance / "DarkAquaAppearance.car").is_file() or (appearance / "DarkAppearance.car").is_file()
+    if not (appearance / "SystemAppearance.car").is_file() or not has_dark:
+        raise InstallerProblem("This image does not contain macOS 10.14 Mojave's SystemAppearance.car and DarkAquaAppearance.car.")
+
+    artwork = work / "artwork"
+    car_targets = [
+        ("light appearance artwork", appearance / "SystemAppearance.car", artwork / "system-appearance"),
+        ("dark mode artwork", appearance / "DarkAquaAppearance.car", artwork / "dark-aqua-appearance"),
+        ("dark vibrancy artwork", appearance / "DarkAppearance.car", artwork / "dark-appearance"),
+        ("vibrant light artwork", appearance / "VibrantLightAppearance.car", artwork / "vibrant-light"),
+        ("system assets artwork", appearance / "Assets.car", artwork / "assets"),
+        ("Dock artwork", root / "System/Library/CoreServices/Dock.app/Contents/Resources/Assets.car", artwork / "dock"),
+    ]
+    available = [(label, src_file, out) for label, src_file, out in car_targets if src_file.is_file()]
+    for number, (label, src_file, out_dir) in enumerate(available):
+        report.detail(f"Reading {label}")
+        run_tool("carfile.py", src_file, out_dir)
+        report.fraction((number + 1) / len(available))
+
+    light, dark = staging / "mojave", staging / "mojave-dark"
+    for stage_id, detail, tool, arguments in [
+        ("theme", "Window frames, panel, flat dock, menus and slide-over notifications",
+         "make_mojave_theme.py", [work, light, "--variant", "light"]),
+        ("icons", "Icons for files, folders and programs",
+         "make_icons.py", [work, light, "--theme-name", "Mojave", "--allow-missing"]),
+        ("cursors", "The arrow, the text beam, the hands and the other pointers",
+         "make_cursors.py", [work, light, "--theme-name", "Mojave", "--allow-missing"]),
+        ("sounds", "The alert and event sounds",
+         "make_sounds.py", [work, light, "--theme-name", "Mojave", "--allow-missing"]),
+        ("dark", "The Mojave Dark variant",
+         "make_mojave_theme.py", [work, dark, "--variant", "dark", "--light-theme", light]),
+    ]:
+        report.stage(stage_id)
+        report.detail(detail)
+        run_tool(tool, *arguments)
+        report.fraction(1)
+
+
+def build(source, work, staging, look_dir, report):
+    """Everything that reads the installer, up to the finished themes in
+    STAGING. This is the part that runs in the sandbox."""
+    with open(look_dir / "look.toml", "rb") as file:
+        look = tomllib.load(file)
+    look["folder"] = look_dir
+
+    report.stage("open")
+    archive, parts = installer_image.find_installer(source, work, report, known_listing, look=look)
+    report.fraction(1)
+
+    report.stage("unpack")
+    root = unpack(archive, parts, work, look_dir, report, check=True, look=look)
+
+    look_id = look_dir.name
+    if look_id == "sea-lion":
+        build_sea_lion(root, work, staging, report)
+    elif look_id == "mojave":
+        build_mojave(root, work, staging, report)
+    else:
+        raise InstallerProblem(f"Unknown look '{look_id}'.")
 
 
 def check_themes(staging, look, report):

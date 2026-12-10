@@ -32,8 +32,8 @@ function gradientPositions(fill) {
     return positions
 }
 
-// Maps "linear", "ease-in", "ease-out", "ease-in-out" to a QML easing type;
-// anything else gets "ease-in-out".
+// Maps "linear", "ease-in", "ease-out", "ease-in-out", and cubic/quart variants
+// to a QML easing type; anything else gets "ease-in-out".
 function easing(curve) {
     if (curve === "linear") {
         return QtQuick.Easing.Linear
@@ -43,6 +43,18 @@ function easing(curve) {
     }
     if (curve === "ease-out") {
         return QtQuick.Easing.OutQuad
+    }
+    if (curve === "ease-in-cubic") {
+        return QtQuick.Easing.InCubic
+    }
+    if (curve === "ease-out-cubic") {
+        return QtQuick.Easing.OutCubic
+    }
+    if (curve === "ease-in-out-cubic") {
+        return QtQuick.Easing.InOutCubic
+    }
+    if (curve === "ease-out-quart") {
+        return QtQuick.Easing.OutQuart
     }
     return QtQuick.Easing.InOutQuad
 }

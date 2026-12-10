@@ -248,7 +248,7 @@ entries = [
 ]
 ```
 
-An entry either runs a `command` or one of the shell's `action`s. In a command, a leading `~` means your home folder, and adding a `confirm` table makes it ask first, like the logo menu does. The actions are `app_grid`, `window_overview`, `search`, `notification_list`, `lock` and `empty_trash`.
+An entry either runs a `command` or one of the shell's `action`s. In a command, a leading `~` means your home folder, and adding a `confirm` table makes it ask first, like the logo menu does. The actions are `app_grid`, `window_overview`, `search`, `notification_list`, `lock`, `force_quit` and `empty_trash`.
 
 Without a `[desktop_menus]` table, the panel stays empty while no window is active.
 

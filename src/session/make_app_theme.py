@@ -186,6 +186,14 @@ def color_tuple(text):
     return tuple(int(digits[index:index + 2], 16) for index in (0, 2, 4, 6))
 
 
+def kvantum_color(text):
+    """A theme colour ("#rrggbb" or "#rrggbbaa") as Qt/Kvantum reads it."""
+    red, green, blue, alpha = color_tuple(text)
+    if alpha == 255:
+        return f"#{red:02x}{green:02x}{blue:02x}"
+    return f"#{alpha:02x}{red:02x}{green:02x}{blue:02x}"
+
+
 BAR_PICTURE_WIDTH = 4
 BAR_PICTURE_HEIGHT = 32
 
@@ -269,26 +277,30 @@ def write_kvantum_theme(theme, theme_directory, output_directory):
     colors = settings["GeneralColors"]
     if "window_color" in controls:
         settings["Window"]["interior"] = "false"
-        colors["window.color"] = controls["window_color"]
-        colors["inactive.window.color"] = controls["window_color"]
-        colors["button.color"] = controls["window_color"]
+        window_color = kvantum_color(controls["window_color"])
+        colors["window.color"] = window_color
+        colors["inactive.window.color"] = window_color
+        colors["button.color"] = window_color
     if "text_color" in controls:
         # Inactive colours too: left out, Kvantum defaults them to dark.
+        text_color = kvantum_color(controls["text_color"])
         for key in ("text.color", "window.text.color", "button.text.color",
                     "inactive.text.color", "inactive.window.text.color"):
-            colors[key] = controls["text_color"]
+            colors[key] = text_color
     if "base_color" in controls:
-        colors["base.color"] = controls["base_color"]
-        colors["inactive.base.color"] = controls["base_color"]
+        base_color = kvantum_color(controls["base_color"])
+        colors["base.color"] = base_color
+        colors["inactive.base.color"] = base_color
         # Stock themes may make file managers' views see-through.
         for hack in ("transparent_dolphin_view", "transparent_pcmanfm_view",
                      "transparent_pcmanfm_sidepane"):
             settings["Hacks"][hack] = "false"
     if "highlight_color" in controls:
-        colors["highlight.color"] = controls["highlight_color"]
-        colors["inactive.highlight.color"] = controls["highlight_color"]
+        highlight_color = kvantum_color(controls["highlight_color"])
+        colors["highlight.color"] = highlight_color
+        colors["inactive.highlight.color"] = highlight_color
     if "highlight_text_color" in controls:
-        colors["highlight.text.color"] = controls["highlight_text_color"]
+        colors["highlight.text.color"] = kvantum_color(controls["highlight_text_color"])
 
     button = controls.get("button")
     if button is not None:
@@ -309,7 +321,7 @@ def write_kvantum_theme(theme, theme_directory, output_directory):
         for side in ("top", "bottom", "left", "right"):
             section[f"text.margin.{side}"] = "0"
         for state in ("normal", "focus", "press", "toggle"):
-            section[f"text.{state}.color"] = controls.get("text_color", "#000000")
+            section[f"text.{state}.color"] = kvantum_color(controls.get("text_color", "#000000"))
         section["frame.expansion"] = "0"
 
         # Kvantum marks the default button with bold text (the hack turns it
@@ -341,7 +353,7 @@ def write_kvantum_theme(theme, theme_directory, output_directory):
             for side in ("top", "bottom", "left", "right"):
                 section[f"text.margin.{side}"] = "0"
             for state in ("normal", "focus", "press", "toggle"):
-                section[f"text.{state}.color"] = controls.get("text_color", "#000000")
+                section[f"text.{state}.color"] = kvantum_color(controls.get("text_color", "#000000"))
 
     for kind, kvantum_name in (("checkbox", "checkbox"), ("radio", "radio")):
         indicator = controls.get(kind)
@@ -384,10 +396,10 @@ def write_kvantum_theme(theme, theme_directory, output_directory):
         use_stretching_picture(section, KVANTUM_TAB_ELEMENT, tabs["slice"])
         for side in ("top", "bottom"):
             section[f"text.margin.{side}"] = "0"
-        text_color = controls.get("text_color", "#000000")
+        text_color = kvantum_color(controls.get("text_color", "#000000"))
         for state in ("normal", "focus", "press"):
             section[f"text.{state}.color"] = text_color
-        section["text.toggle.color"] = tabs.get("selected_text_color", text_color)
+        section["text.toggle.color"] = kvantum_color(tabs.get("selected_text_color", controls.get("text_color", "#000000")))
         section["text.bold"] = "false"
 
         general = settings["%General"]
@@ -422,7 +434,7 @@ def write_kvantum_theme(theme, theme_directory, output_directory):
         if "text_inset" in popup_button:
             section["text.margin.left"] = str(max(0, popup_button["text_inset"] - left_strip))
         for state in ("normal", "focus", "press", "toggle"):
-            section[f"text.{state}.color"] = controls.get("text_color", "#000000")
+            section[f"text.{state}.color"] = kvantum_color(controls.get("text_color", "#000000"))
 
         if popup_button.get("includes_arrows", False):
             # The picture has the arrows; hide Kvantum's with an empty picture
@@ -498,8 +510,9 @@ def write_kvantum_theme(theme, theme_directory, output_directory):
         section["frame.right"] = "0"
         # A stock theme with a dark bar has light text and icons on it.
         if "text_color" in controls:
+            text_color = kvantum_color(controls["text_color"])
             for state in ("normal", "focus", "press", "toggle"):
-                section[f"text.{state}.color"] = controls["text_color"]
+                section[f"text.{state}.color"] = text_color
         # A menu bar inside the window is not part of the tool bar's fill.
         settings["%General"]["merge_menubar_with_toolbar"] = "false"
 
@@ -526,8 +539,9 @@ def write_kvantum_theme(theme, theme_directory, output_directory):
         section["frame.left"] = str(left)
         section["frame.expansion"] = "0"
         if "text_color" in selected_item:
+            selected_text_color = kvantum_color(selected_item["text_color"])
             for state in ("toggle", "press", "toggle.inactive"):
-                section[f"text.{state}.color"] = selected_item["text_color"]
+                section[f"text.{state}.color"] = selected_text_color
 
     if "checkbox" in controls:
         # Checkboxes and radio buttons are drawn at this size.
@@ -561,11 +575,10 @@ GTK_DARK_BASE_IMPORT = {
 }
 
 # How each toolkit version writes "this picture, or that one on a dense screen".
+# Both GTK 3 and GTK 4 parse `-gtk-scaled(...)` (GTK 4 does not support CSS `image-set`).
 def gtk_picture(version, file_name):
     stem, dot, extension = file_name.rpartition(".")
-    if version == "gtk-3.0":
-        return f'-gtk-scaled(url("assets/{file_name}"), url("assets/{stem}@2x.{extension}"))'
-    return f'image-set(url("assets/{file_name}") 1x, url("assets/{stem}@2x.{extension}") 2x)'
+    return f'-gtk-scaled(url("assets/{file_name}"), url("assets/{stem}@2x.{extension}"))'
 
 
 def middle_name(file_name):
@@ -603,8 +616,9 @@ def gtk_css(theme, theme_directory, version):
     ]
 
     if "window_color" in controls:
+        text_rule = f" color: {controls['text_color']};" if "text_color" in controls else ""
         lines += [
-            f"window, dialog, .background {{ background-color: {controls['window_color']}; }}",
+            f"window, dialog, .background {{ background-color: {controls['window_color']};{text_rule} }}",
             "",
         ]
 
@@ -614,6 +628,31 @@ def gtk_css(theme, theme_directory, version):
             f"selection, *:selected {{ background-color: {controls['highlight_color']}; color: {selected_text}; }}",
             "",
         ]
+
+    # Libadwaita (GTK 4) reads named @define-color tokens rather than GTK 3's
+    # theme_bg_color / theme_fg_color, so provide them from [controls].
+    if version == "gtk-4.0":
+        adw_colors = []
+        if "window_color" in controls:
+            tool_bar = controls.get("tool_bar")
+            header_bg = tool_bar["fill"][0] if tool_bar and tool_bar.get("fill") else controls["window_color"]
+            adw_colors.append(f"@define-color window_bg_color {controls['window_color']};")
+            adw_colors.append(f"@define-color headerbar_bg_color {header_bg};")
+            adw_colors.append(f"@define-color sidebar_bg_color {controls['window_color']};")
+        if "text_color" in controls:
+            adw_colors.append(f"@define-color window_fg_color {controls['text_color']};")
+            adw_colors.append(f"@define-color view_fg_color {controls['text_color']};")
+            adw_colors.append(f"@define-color headerbar_fg_color {controls['text_color']};")
+            adw_colors.append(f"@define-color sidebar_fg_color {controls['text_color']};")
+        if "base_color" in controls:
+            adw_colors.append(f"@define-color view_bg_color {controls['base_color']};")
+        if "highlight_color" in controls:
+            selected_text = controls.get("highlight_text_color", "#ffffff")
+            adw_colors.append(f"@define-color accent_bg_color {controls['highlight_color']};")
+            adw_colors.append(f"@define-color accent_fg_color {selected_text};")
+            adw_colors.append(f"@define-color accent_color {controls['highlight_color']};")
+        if adw_colors:
+            lines += adw_colors + [""]
 
     def stretching_rule(selector, file_name, slice_edges, more=()):
         """A rule that draws a node as a picture with fixed edge strips.
@@ -803,6 +842,124 @@ def gtk_css(theme, theme_directory, version):
             lines += indicator_rule(f"{node}{pseudo_class}:disabled", states, "disabled")
         lines.append("")
 
+    # Client-side window controls (GTK 3 titlebuttons and GTK 4 / libadwaita
+    # windowcontrols) styled with the theme's [window.buttons] traffic lights.
+    window_buttons = theme.get("window", {}).get("buttons", {})
+    if any(kind in window_buttons for kind in ("close", "minimize", "maximize")):
+        btn_w, btn_h = window_buttons.get("size", [16, 16])
+        spacing = window_buttons.get("spacing", 4)
+        hover_together = window_buttons.get("hover_together", False)
+
+        if version == "gtk-4.0":
+            # Match libadwaita's 5-class selector specificity on windowcontrols > button
+            # (...:not(.raised):not(.suggested-action):not(.destructive-action):not(.opaque).image-button)
+            # without !important (unsupported in GTK CSS).
+            wc_btn = (
+                "windowcontrols > button.image-button"
+                ":not(.raised):not(.suggested-action):not(.destructive-action):not(.opaque)"
+            )
+            hb_tb = "headerbar button.titlebutton:not(.appmenu)"
+            lines += [
+                f"headerbar windowcontrols, windowcontrols {{ border-spacing: {spacing}px; }}",
+                f"headerbar.default-decoration windowcontrols > button, headerbar {wc_btn}, {wc_btn}, {hb_tb}, .titlebar button.titlebutton:not(.appmenu) {{",
+                f"  min-width: {btn_w}px;",
+                f"  min-height: {btn_h}px;",
+                "  padding: 0;",
+                "  margin: 0;",
+                "  border: none;",
+                "  border-image: none;",
+                "  border-radius: 0;",
+                "  box-shadow: none;",
+                "}",
+                "headerbar.default-decoration windowcontrols > button > image, headerbar windowcontrols > button > image, windowcontrols > button > image, headerbar button.titlebutton image, .titlebar button.titlebutton image {",
+                "  opacity: 0;",
+                "  min-width: 0;",
+                "  min-height: 0;",
+                "  padding: 0;",
+                "  margin: 0;",
+                "  background: none;",
+                "  box-shadow: none;",
+                "}",
+                "",
+            ]
+        else:
+            half_gap = spacing / 2
+            gap_str = f"{int(half_gap)}" if half_gap == int(half_gap) else f"{half_gap:g}"
+            lines += [
+                "headerbar.default-decoration button.titlebutton, .titlebar.default-decoration button.titlebutton, headerbar button.titlebutton:not(.appmenu), .titlebar button.titlebutton:not(.appmenu) {",
+                f"  min-width: {btn_w}px;",
+                f"  min-height: {btn_h}px;",
+                "  padding: 0;",
+                f"  margin: 0 {gap_str}px;",
+                "  border: none;",
+                "  border-image: none;",
+                "  border-radius: 0;",
+                "  box-shadow: none;",
+                "}",
+                "headerbar button.titlebutton image, .titlebar button.titlebutton image {",
+                "  opacity: 0;",
+                "  min-width: 0;",
+                "  min-height: 0;",
+                "  padding: 0;",
+                "  margin: 0;",
+                "  background: none;",
+                "}",
+                "",
+            ]
+
+        for kind in ("close", "minimize", "maximize"):
+            kind_table = window_buttons.get(kind)
+            if not isinstance(kind_table, dict):
+                continue
+
+            def btn_rule(selectors, state_key):
+                spec = kind_table.get(state_key)
+                if not isinstance(spec, dict) or "image" not in spec:
+                    return []
+                img_name = Path(spec["image"]).name
+                return [
+                    f"{', '.join(selectors)} {{",
+                    f"  background: {gtk_picture(version, img_name)} center / {btn_w}px {btn_h}px no-repeat;",
+                    "}",
+                ]
+
+            if version == "gtk-4.0":
+                bases = [
+                    f"headerbar windowcontrols > button.image-button.{kind}:not(.raised):not(.suggested-action):not(.destructive-action):not(.opaque)",
+                    f"windowcontrols > button.image-button.{kind}:not(.raised):not(.suggested-action):not(.destructive-action):not(.opaque)",
+                    f"headerbar button.titlebutton.{kind}:not(.appmenu)",
+                ]
+                hover_sels = (
+                    [
+                        f"headerbar windowcontrols:hover > button.image-button.{kind}:not(.raised):not(.suggested-action):not(.destructive-action):not(.opaque)",
+                        f"windowcontrols:hover > button.image-button.{kind}:not(.raised):not(.suggested-action):not(.destructive-action):not(.opaque)",
+                    ]
+                    if hover_together
+                    else []
+                ) + [f"{b}:hover" for b in bases]
+                hover_backdrop = (
+                    [
+                        f"headerbar windowcontrols:hover > button.image-button.{kind}:not(.raised):not(.suggested-action):not(.destructive-action):not(.opaque):backdrop",
+                        f"windowcontrols:hover > button.image-button.{kind}:not(.raised):not(.suggested-action):not(.destructive-action):not(.opaque):backdrop",
+                    ]
+                    if hover_together
+                    else []
+                ) + [f"{b}:backdrop:hover" for b in bases]
+            else:
+                bases = [
+                    f"headerbar button.titlebutton.{kind}:not(.appmenu)",
+                    f".titlebar button.titlebutton.{kind}:not(.appmenu)",
+                ]
+                hover_sels = [f"{b}:hover" for b in bases]
+                hover_backdrop = [f"{b}:backdrop:hover" for b in bases]
+
+            lines += btn_rule(bases, "normal")
+            lines += btn_rule([f"{b}:backdrop" for b in bases], "inactive")
+            lines += btn_rule(hover_sels + hover_backdrop, "hover")
+            lines += btn_rule([f"{b}:active" for b in bases] + [f"{b}:active:backdrop" for b in bases], "pressed")
+            lines += btn_rule([f"{b}:disabled" for b in bases] + [f"{b}:disabled:backdrop" for b in bases], "disabled")
+            lines.append("")
+
     return "\n".join(lines) + "\n", middles
 
 
@@ -832,14 +989,22 @@ def write_kde_settings(theme, output_directory):
         # this file (an XDG_CONFIG_DIRS one) and KDE programs alone show
         # other icons. Only this session lists the file, so Plasma keeps its own.
         lines += ["[Icons][$i]", f"Theme={icon_theme}", ""]
+    sound_pack = theme.get("sounds", {}).get("pack")
+    if sound_pack is not None:
+        lines += ["[Sounds][$i]", "Enable=true", f"Theme={sound_pack}", ""]
 
     text = controls.get("text_color")
+    tool_bar = controls.get("tool_bar")
+    header_bg = tool_bar["fill"][0] if tool_bar and tool_bar.get("fill") else controls.get("window_color")
+    header_inactive_bg = (
+        tool_bar["fill_inactive"][0] if tool_bar and tool_bar.get("fill_inactive") else header_bg
+    )
     # KDE colour set, background, foreground.
     sets = [
         ("Window", controls.get("window_color"), text),
         ("View", controls.get("base_color"), text),
         ("Button", controls.get("window_color"), text),
-        ("Header", controls.get("window_color"), text),
+        ("Header", header_bg, text),
         ("Tooltip", controls.get("window_color"), text),
         ("Selection", controls.get("highlight_color"), controls.get("highlight_text_color")),
     ]
@@ -853,6 +1018,21 @@ def write_kde_settings(theme, output_directory):
             f"ForegroundNormal={kde_color(foreground)}",
             # Secondary text: halfway between text and background.
             f"ForegroundInactive={kde_color(mixed(foreground, background))}",
+            "",
+        ]
+    if header_bg is not None and text is not None:
+        lines += [
+            "[Colors:Header][Inactive]",
+            f"BackgroundNormal={kde_color(header_inactive_bg)}",
+            f"BackgroundAlternate={kde_color(header_inactive_bg)}",
+            f"ForegroundNormal={kde_color(mixed(text, header_inactive_bg))}",
+            f"ForegroundInactive={kde_color(mixed(text, header_inactive_bg))}",
+            "",
+            "[WM]",
+            f"activeBackground={kde_color(header_bg)}",
+            f"activeForeground={kde_color(text)}",
+            f"inactiveBackground={kde_color(header_inactive_bg)}",
+            f"inactiveForeground={kde_color(mixed(text, header_inactive_bg))}",
             "",
         ]
     if not lines:
@@ -890,6 +1070,10 @@ def write_gtk_settings(theme, output_directory):
     icon_theme = theme.get("icons", {}).get("theme")
     if icon_theme is not None:
         lines.append(f"gtk-icon-theme-name={icon_theme}")
+    sound_pack = theme.get("sounds", {}).get("pack")
+    if sound_pack is not None:
+        lines.append(f"gtk-sound-theme-name={sound_pack}")
+        lines.append("gtk-enable-event-sounds=true")
     interface = wanted_interface_values(theme)
     for key, setting in (("font-name", "gtk-font-name"), ("cursor-theme", "gtk-cursor-theme-name"),
                          ("cursor-size", "gtk-cursor-theme-size")):
@@ -916,6 +1100,21 @@ def write_gtk_themes(theme, theme_directory, output_directory):
         if controls_pictures.is_dir():
             for picture in controls_pictures.glob("*.png"):
                 shutil.copyfile(picture, assets_directory / picture.name)
+
+        # Copy [window.buttons] traffic-light images (1x and @2x) for CSD apps.
+        window_buttons = theme.get("window", {}).get("buttons", {})
+        for kind in ("close", "minimize", "maximize"):
+            kind_table = window_buttons.get(kind)
+            if not isinstance(kind_table, dict):
+                continue
+            for state_spec in kind_table.values():
+                if not isinstance(state_spec, dict) or "image" not in state_spec:
+                    continue
+                rel = Path(state_spec["image"])
+                for suffix in ("", "@2x"):
+                    src = theme_directory / rel.parent / f"{rel.stem}{suffix}{rel.suffix}"
+                    if src.is_file():
+                        shutil.copyfile(src, assets_directory / src.name)
 
         text, middles = gtk_css(theme, theme_directory, version)
         (gtk_directory / "gtk.css").write_text(text)

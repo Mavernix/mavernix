@@ -338,9 +338,15 @@ Item {
 
     DropArea {
         anchors.fill: parent
+        onEntered: drag => {
+            if (!DroppedFiles.canDrop(drag)) {
+                drag.accepted = false
+            }
+        }
         onDropped: drop => {
             const paths = DroppedFiles.paths(drop)
             if (paths.length === 0) {
+                drop.accepted = false
                 return
             }
             // The desktop's own icon dropped here is placed; other files are moved in.
@@ -479,7 +485,7 @@ Item {
                 anchors.fill: parent
                 // An icon dragged over itself is left to the desktop, which places it.
                 onEntered: drag => {
-                    if (icons.carriedPath !== "" && fileItem.picked) {
+                    if ((icons.carriedPath !== "" && fileItem.picked) || !DroppedFiles.canDrop(drag)) {
                         drag.accepted = false
                     }
                 }
@@ -487,6 +493,7 @@ Item {
                     const paths = DroppedFiles.paths(drop)
                         .filter(path => path !== fileItem.modelData.path)
                     if (paths.length === 0) {
+                        drop.accepted = false
                         return
                     }
                     if (fileItem.modelData.isLauncher) {

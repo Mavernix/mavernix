@@ -19,7 +19,11 @@ struct picture_t
 /**
  * The given part of `source`, fitted into a square of `largest_side` pixels
  * (never enlarged). `source` is premultiplied, as the compositor keeps it;
- * the result is not, as PNG wants it.
+ * with `unpremultiply` true (for PNG), the result has straight alpha.
  */
-picture_t shrink_part(const picture_t& source, int left, int top, int part_width, int part_height, int largest_side);
+picture_t shrink_part(const picture_t& source, int left, int top, int part_width, int part_height, int largest_side,
+    bool unpremultiply = true);
+
+/** Converts premultiplied RGBA8888 pixels in-place to straight alpha for PNG. */
+void unpremultiply_rgba(picture_t& picture);
 } // namespace window_pictures

@@ -33,26 +33,17 @@ Item {
         ? (looks.open_image_size ?? folderGrid.iconSize) * folderGrid.cellScale
         : folderGrid.shownIconSize
 
-    Image {
+    FolderEntryVisual {
         anchors.horizontalCenter: parent.horizontalCenter
         y: (cell.folderGrid.shownIconSize - cell.pictureSize) / 2
         width: cell.pictureSize
         height: cell.pictureSize
-        sourceSize: Qt.size(width, height)
-        // Decoded off the shell's main thread: a folder of a hundred programs
-        // would otherwise hold the shell still for the best part of a second
-        // before it could open. Not Quickshell's stand-in icons
-        // ("image://icon/"), whose loader is not known to be thread-safe.
-        asynchronous: !source.toString().startsWith("image://icon/")
-        source: {
-            if (cell.hasOwnPicture) {
-                return "file://" + cell.folderGrid.themeDirectory + "/" + cell.looks.open_image
-            }
-            if (cell.file === null) {
-                return cell.icons.path("folder-open")
-            }
-            return cell.icons.forFolderEntry(cell.file)
-        }
+        file: cell.file
+        icons: cell.icons
+        ownPicture: cell.hasOwnPicture ? ("file://" + cell.folderGrid.themeDirectory + "/" + cell.looks.open_image) : ""
+        previewFrame: cell.folderGrid.previewFrame
+        showPhotoPreview: true
+        drawnSize: cell.pictureSize
         opacity: press.pressed ? 0.6 : 1
     }
 

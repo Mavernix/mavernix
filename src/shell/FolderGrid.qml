@@ -42,6 +42,7 @@ Item {
 
     readonly property var looks: settings.theme.dock.folder?.grid ?? ({})
     readonly property var font: settings.theme.fonts.dock_folder ?? settings.theme.fonts.interface
+    readonly property var previewFrame: settings.theme.desktop?.icons?.preview_frame ?? null
     readonly property string themeDirectory: settings.theme_directory
 
     readonly property real cellWidth: looks.cell_width ?? 112
@@ -266,6 +267,12 @@ Item {
         clip: true
         onMovementEnded: grid.snapToRow()
 
+        TrackpadScroll {
+            id: trackpadScroll
+            onScrollStarted: snap.stop()
+            onScrollSettled: grid.snapToRow()
+        }
+
         // The fade at the top and bottom: the cells drawn through fadeMask.
         layer.enabled: grid.fadeLength > 0
         layer.effect: MultiEffect {
@@ -301,6 +308,6 @@ Item {
     FolderScrollBar {
         folderGrid: grid
         view: cells
-        settling: snap.running
+        settling: snap.running || trackpadScroll.scrolling
     }
 }

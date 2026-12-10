@@ -63,7 +63,7 @@ TITLE_COLOR = "#000000"
 TITLE_INACTIVE_OPACITY = 0.63
 
 # The system's interface face in LucidaGrande.ttc.
-TITLE_FONT_FAMILY = ".Lucida Grande UI"
+TITLE_FONT_FAMILY = "Lucida Grande"
 
 # The App Store, as OS X 10.9.5's draws it (measured from its window): a grey
 # toolbar that carries on the title bar (sea-lion.toml joins the two), a
@@ -1667,6 +1667,7 @@ Up = "\u2191"
 Right = "\u2192"
 Down = "\u2193"
 Backspace = "\u232b"
+Escape = "\u238b"
 
 {MENU_CLOSE_TABLE}
 [dock]
@@ -1833,7 +1834,7 @@ open_image = "images/dock-folder-open.png"
 icon_size = 64
 pitch = 64
 turn_per_entry = 1.5
-most_entries = 8
+most_entries = 16
 label_gap = 5
 label_lift = 2
 label_width = 240
@@ -2048,13 +2049,15 @@ close_duration_ms = 220
 
 [animation.dock_folder]
 kind = "grow"
-duration_ms = 180
-close_duration_ms = 110
+duration_ms = 220
+close_duration_ms = 150
+curve = "ease-out-cubic"
 
 [animation.dock_folder_fan]
 kind = "rise"
-duration_ms = 300
-close_duration_ms = 160
+duration_ms = 210
+close_duration_ms = 150
+curve = "ease-out-quart"
 
 [animation.app_grid_page]
 kind = "slide"

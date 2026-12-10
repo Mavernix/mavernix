@@ -161,6 +161,7 @@ Item {
 
                 RectangularShadow {
                     visible: box.boxLooks.shadow !== undefined
+                        && (box.boxLooks.fill?.color ?? "") !== "#00000000"
                     anchors.fill: parent
                     radius: box.boxLooks.fill?.radius ?? 0
                     color: ThemeValues.color(box.boxLooks.shadow?.color)
@@ -207,6 +208,15 @@ Item {
                 }
 
                 Text {
+                    visible: lockScreen.looks.text_shadow_color !== undefined
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    y: lockName.y + 1
+                    text: lockName.text
+                    color: ThemeValues.color(lockScreen.looks.text_shadow_color ?? "#00000000")
+                    font: lockName.font
+                }
+                Text {
+                    id: lockName
                     anchors.horizontalCenter: parent.horizontalCenter
                     y: (lockScreen.looks.name_baseline ?? 140) - baselineOffset
                     text: lockScreen.user.full_name || lockScreen.user.name || ""

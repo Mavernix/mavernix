@@ -1,0 +1,18 @@
+name = "Mojave"
+description = "The flat translucent light and dark looks of macOS 10.14 Mojave, with slide-over Notification Center."
+source = "macOS 10.14 Mojave"
+drop_hint = "macOS 10.14 Mojave installer (an .iso, InstallESD.dmg or Install macOS Mojave.app)"
+licence_note = "The themes keep Apple's artwork, fonts, sounds, and wallpapers on your computer and never share them."
+
+themes = ["mojave", "mojave-dark"]
+desktops = ["mojave", "mojave-dark"]
+
+recognise = ["Packages/Core.pkg"]
+recognise_hints = ["mojave", "10.14"]
+wrapped_in = "InstallESD.dmg"
+inside_program = "Contents/SharedSupport/InstallESD.dmg"
+
+part_order = ["Core"]
+
+[parts]
+Core = "Packages/Core.pkg"

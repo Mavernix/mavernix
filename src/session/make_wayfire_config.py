@@ -52,10 +52,22 @@ BASE_PLUGINS = [
     "desktop-focus",
     "desktop-aside",
     "window-attention",
+    "scroll-momentum",
     "game-keys",
     "x11-settings",
     "x11-windows",
 ]
+
+
+OVERLAY_BLUR_SURFACES = (
+    "desktop-menu",
+    "desktop-search",
+    "desktop-volume-display",
+    "desktop-notifications",
+    "desktop-banner",
+    "desktop-folder",
+    "desktop-program-switcher",
+)
 
 
 def blur_section(config, theme):
@@ -71,6 +83,8 @@ def blur_section(config, theme):
               "dock": looks.get("dock_shelf", False)}
     surfaces = [name for key, name in (("panel", "desktop-panel"), ("dock", dock_surface))
                 if looks.get(key, False) and wanted[key]]
+    if looks.get("overlays", False):
+        surfaces.extend(OVERLAY_BLUR_SURFACES)
     if not surfaces:
         return [], []
     matcher = " | ".join(f'app_id is "{name}"' for name in surfaces)
@@ -248,10 +262,11 @@ def resize_animation_section(animations):
 
 
 # Actions of the shell's run() (shell.qml).
-SHELL_ACTIONS = ["app_grid", "volume_up", "volume_down", "volume_mute", "lock", "notification_list", "search",
-                 "switch_program", "switch_program_back", "quit_app"]
+SHELL_ACTIONS = ["app_grid", "volume_up", "volume_down", "volume_mute", "brightness_up", "brightness_down",
+                 "media_play_pause", "media_next", "media_previous", "lock", "notification_list", "search",
+                 "switch_program", "switch_program_back", "quit_app", "force_quit"]
 # Repeated while the key is held.
-REPEATING_ACTIONS = ["volume_up", "volume_down"]
+REPEATING_ACTIONS = ["volume_up", "volume_down", "brightness_up", "brightness_down"]
 
 # [shortcuts] action -> (plugin, option) that takes the key.
 COMPOSITOR_ACTIONS = {
@@ -1138,6 +1153,10 @@ def desktop_sections(config, theme, key_lines):
             "enable_horizontal = true",
             # Vertical swipes belong to [gestures].
             "enable_vertical = false",
+            "enable_free_movement = true",
+            "enable_smooth_transition = true",
+            "speed_factor = 420.0",
+            "duration = 170ms",
             f"gap = {gap}",
             f"background = {gap_color}",
         ])

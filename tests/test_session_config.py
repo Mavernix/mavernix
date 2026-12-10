@@ -820,6 +820,38 @@ class TestGtkSettingsFile(SessionTestCase):
         self.assertIn("gtk-cursor-theme-name=Aqua", written)
         self.assertIn("gtk-cursor-theme-size=32", written)
 
+    def test_gtk_csd_window_buttons_and_scaled_syntax(self):
+        sys.path[:0] = [self.folder.name, str(SESSION_SOURCE_DIR)]
+        try:
+            import make_app_theme
+        finally:
+            del sys.path[:2]
+        theme = {
+            "controls": {"window_color": "#ededed", "text_color": "#000000"},
+            "window": {
+                "buttons": {
+                    "size": [16, 16],
+                    "spacing": 4,
+                    "hover_together": True,
+                    "close": {"normal": {"image": "images/close-normal.png"},
+                              "hover": {"image": "images/close-hover.png"}},
+                }
+            },
+        }
+        for version in ("gtk-3.0", "gtk-4.0"):
+            css, _ = make_app_theme.gtk_css(theme, self.home, version)
+            with self.subTest(version=version):
+                self.assertNotIn("!important", css)
+                self.assertNotIn("image-set(", css)
+                self.assertIn('-gtk-scaled(url("assets/close-normal.png")', css)
+                self.assertIn("min-width: 16px;", css)
+                if version == "gtk-4.0":
+                    self.assertIn("border-spacing: 4px;", css)
+                    self.assertIn("windowcontrols:hover > button.image-button.close", css)
+                else:
+                    self.assertIn("margin: 0 2px;", css)
+                    self.assertIn("headerbar button.titlebutton.close:not(.appmenu)", css)
+
 
 class TestGameSettings(SessionTestCase):
     def setUp(self):
@@ -1022,8 +1054,39 @@ class TestShellBlur(SessionTestCase):
             with self.subTest(key=key, value=value), self.assertRaises(SystemExit):
                 self.generator.blur_section({"blur": {"panel": True, key: value, **self.WANTED}, **self.SWITCHED_ON}, {})
 
+    def test_overlay_blur_is_opt_in(self):
+        self.assertEqual(self.generator.blur_section({}, {"blur": {"overlays": False}}), ([], []))
+        lines, plugins = self.generator.blur_section({}, {"blur": {"overlays": True}})
+        self.assertEqual(plugins, ["blur"])
+        matcher = next(line for line in lines if line.startswith("blur_by_default"))
+        for surface in ("desktop-menu", "desktop-search", "desktop-volume-display",
+                        "desktop-notifications", "desktop-banner", "desktop-folder",
+                        "desktop-program-switcher"):
+            self.assertIn(f'app_id is "{surface}"', matcher)
+
+    def test_mojave_blur_avoids_full_res_passes(self):
+        mojave_blur = tomllib.loads((LOOKS_DIR / "mojave" / "mojave.toml").read_text())["blur"]
+        self.assertGreaterEqual(mojave_blur["degrade"], 2)
+        self.assertLessEqual(mojave_blur["iterations"], 2)
+
+    def test_folder_overlay_does_not_blur_kept_made_fullscreen_surface(self):
+        qml_dir = SESSION_SOURCE_DIR.parent / "shell"
+        folder_overlay = (qml_dir / "FolderOverlay.qml").read_text()
+        ns_pos = folder_overlay.index('WlrLayershell.namespace: "desktop-folder"')
+        kept_pos = folder_overlay.index("keptMade")
+        # The root full-screen window keeps keptMade; desktop-folder must live on gridWindow below it.
+        self.assertLess(kept_pos, ns_pos)
+        grid_block = folder_overlay[ns_pos:ns_pos + 300]
+        self.assertIn('visible: overlay.showing && overlay.view === "grid"', grid_block)
+        self.assertNotIn("keptMade", grid_block)
+
 
 class TestKdeColours(SessionTestCase):
+    def test_kvantum_color_converts_rrggbbaa_to_qt_order(self):
+        import make_app_theme
+        self.assertEqual(make_app_theme.kvantum_color("#323232ff"), "#323232")
+        self.assertEqual(make_app_theme.kvantum_color("#ffffff19"), "#19ffffff")
+        self.assertEqual(make_app_theme.kvantum_color("#0a84ff"), "#0a84ff")
     def test_default_scheme_is_the_themes(self):
         # A KDE program set to "Default" takes Breeze's scheme by its file
         # name; the session's own copy of that name must hold the theme's.
@@ -1144,6 +1207,313 @@ class TestStartProgram(unittest.TestCase):
         self.assertEqual(module.unit_part("google-chrome"), "google\\x2dchrome")
         self.assertEqual(module.how_long(7500), "2 h 5 min")
         self.assertEqual(module.exec_word('my$app "50%" \\'), '"my$$app \\"50%%\\" \\\\"')
+
+
+class TestMojaveTheme(SessionTestCase):
+    """macOS 10.14 Mojave theme generation, archive decoders, and schema checks."""
+
+    def test_apple_lzfse_decodes_raw_and_lzvn(self):
+        sys.path.insert(0, str(LOOKS_DIR.parent))
+        self.addCleanup(sys.path.remove, str(LOOKS_DIR.parent))
+        import apple_lzfse
+
+        payload = b"Mojave-CoreUI-Test"
+        # bvx- uncompressed block (magic, raw_size u32, raw_bytes, bvx$)
+        raw_stream = b"bvx-" + len(payload).to_bytes(4, "little") + payload + b"bvx$"
+        self.assertEqual(apple_lzfse.decode(raw_stream), payload)
+
+        # bvxn LZVN block: sml_l literals (0xE1..0xEF), lrg_m repeat match (0xF0 + len-16), and sml_m (0xF1..0xFF).
+        # Build "AppleMojave!AAAA" + 20x 'A' using sml_l + sml_d(dist=1, len=4) + lrg_m(len=16) + eos
+        short = b"AppleMojave!"
+        lzvn_body = bytes([0xE0 | len(short)]) + short + b"\x48\x01A" + b"\xf0\x00" + b"\x06"
+        expected = short + (b"A" * (1 + 4 + 16))
+        lzvn_stream = b"bvxn" + len(expected).to_bytes(4, "little") + len(lzvn_body).to_bytes(4, "little") + lzvn_body + b"bvx$"
+        self.assertEqual(apple_lzfse.decode(lzvn_stream), expected)
+
+    def test_pbzx_streaming_mixed_chunks(self):
+        import io
+        import lzma
+
+        sys.path.insert(0, str(LOOKS_DIR.parent))
+        self.addCleanup(sys.path.remove, str(LOOKS_DIR.parent))
+        import installer_image
+
+        part1 = b"chunk-one-xz-" * 20
+        part2 = b"chunk-two-raw-" * 10
+        comp1 = lzma.compress(part1)
+        pbzx_bytes = (
+            b"pbzx"
+            + (0).to_bytes(8, "big")
+            + (0).to_bytes(8, "big") + len(comp1).to_bytes(8, "big") + comp1
+            + (0).to_bytes(8, "big") + len(part2).to_bytes(8, "big") + part2
+            + (0).to_bytes(8, "big") + (0).to_bytes(8, "big")
+        )
+        src = io.BytesIO(pbzx_bytes)
+        first = src.read(64)
+        out = io.BytesIO()
+
+        class SilentReport:
+            def fraction(self, _value):
+                pass
+
+        installer_image._stream_pbzx(first, src, out, len(pbzx_bytes), SilentReport())
+        self.assertEqual(out.getvalue(), part1 + part2)
+
+    def test_identify_distinguishes_sea_lion_and_mojave(self):
+        sys.path.insert(0, str(LOOKS_DIR.parent))
+        self.addCleanup(sys.path.remove, str(LOOKS_DIR.parent))
+        import import_theme
+        import installer_image
+
+        listings = {
+            "mavericks.dmg": [
+                installer_image.Member("BaseSystem.dmg", 10),
+                installer_image.Member("Packages/Essentials.pkg", 20),
+            ],
+            "mojave-esd.dmg": [
+                installer_image.Member("Packages/Core.pkg", 30),
+            ],
+            "Install-Mojave.iso": [
+                installer_image.Member("Install macOS Mojave.app/Contents/SharedSupport/InstallESD.dmg", 40),
+            ],
+            "not-macos.iso": [
+                installer_image.Member("README.txt", 5),
+            ],
+        }
+
+        def fake_list(path):
+            return listings[Path(path).name]
+
+        dummy_dir = Path(self.folder.name) / "imgs"
+        dummy_dir.mkdir(exist_ok=True)
+        for name in listings:
+            (dummy_dir / name).write_bytes(b"stub")
+
+        self.assertEqual(import_theme.identify(dummy_dir / "mavericks.dmg", list_image=fake_list), "sea-lion")
+        self.assertEqual(import_theme.identify(dummy_dir / "mojave-esd.dmg", list_image=fake_list), "mojave")
+        self.assertEqual(import_theme.identify(dummy_dir / "Install-Mojave.iso", list_image=fake_list), "mojave")
+        with self.assertRaises(installer_image.InstallerProblem):
+            import_theme.identify(dummy_dir / "not-macos.iso", list_image=fake_list)
+
+    def test_generated_mojave_themes_pass_check_theme(self):
+        from PIL import Image
+
+        work = Path(self.folder.name) / "mojave-work"
+        root = work / "root"
+        (root / "Library/Desktop Pictures").mkdir(parents=True)
+        (root / "System/Library/Fonts").mkdir(parents=True)
+        (root / "System/Library/Sounds").mkdir(parents=True)
+        (root / "System/Library/CoreServices/CoreTypes.bundle/Contents/Resources").mkdir(parents=True)
+
+        # Synthetic wallpaper + alert sound (only testing theme generator output + schema)
+        Image.new("RGB", (64, 36), (180, 200, 220)).save(root / "Library/Desktop Pictures/Mojave.jpg")
+        Image.new("RGBA", (12, 12), (255, 95, 87, 255)).save(
+            root / "System/Library/CoreServices/CoreTypes.bundle/Contents/Resources/TrashIcon.png"
+        )
+        for car_dir in ("system-appearance", "dark-appearance"):
+            d = work / "artwork" / car_dir / "assets"
+            d.mkdir(parents=True)
+            Image.new("RGBA", (12, 12), (255, 95, 87, 255)).save(d / "close.png")
+            (work / "artwork" / car_dir / "index.json").write_text(json.dumps([{
+                "name": "close", "source_name": "titlebar_close",
+                "width": 12, "height": 12, "scale": 1,
+                "theme_state": 0, "theme_presentation_state": 0,
+                "file": "assets/close.png",
+            }]))
+            (work / "artwork" / car_dir / "colors.json").write_text(json.dumps({
+                "controlAccentColor": "#0a60ff",
+                "windowBackgroundColor": "#ececec" if car_dir == "system-appearance" else "#323232",
+            }))
+
+        light_out = Path(self.folder.name) / "themes" / "mojave"
+        dark_out = Path(self.folder.name) / "themes" / "mojave-dark"
+        backend = LOOKS_DIR.parent
+        subprocess.run([sys.executable, str(backend / "make_mojave_theme.py"), str(work), str(light_out),
+                        "--variant", "light"], check=True)
+        subprocess.run([sys.executable, str(backend / "make_mojave_theme.py"), str(work), str(dark_out),
+                        "--variant", "dark", "--light-theme", str(light_out)], check=True)
+
+        for out in (light_out, dark_out):
+            with self.subTest(theme=out.name):
+                check = self.run_script("check_theme.py", out, may_fail=True)
+                self.assertEqual((check.returncode, check.stdout, check.stderr), (0, "", ""))
+
+        light_cfg = tomllib.loads((light_out / "theme.toml").read_text())
+        dark_cfg = tomllib.loads((dark_out / "theme.toml").read_text())
+        self.assertEqual(light_cfg["animation"]["notification_list"]["kind"], "slide")
+        self.assertEqual(dark_cfg["animation"]["notification_list"]["kind"], "slide")
+        self.assertEqual(light_cfg["dock"]["shelf"]["shape"], "box")
+        self.assertEqual(dark_cfg["dock"]["shelf"]["shape"], "box")
+        self.assertTrue(light_cfg["dock"]["shelf"]["flat_bottom"])
+        for cfg in (light_cfg, dark_cfg):
+            self.assertEqual(cfg["search"]["placement"], "centered")
+            self.assertEqual(cfg["search"]["headings"], "above")
+            self.assertEqual(cfg["search"]["header_background"], {"color": "#00000000"})
+            self.assertEqual(cfg["search"]["box"]["corner_radius"], 12)
+        self.assertEqual(light_cfg["dock"]["shelf"]["background"]["radius"], 5)
+        for cfg in (light_cfg, dark_cfg):
+            self.assertIsInstance(cfg["dock"]["base"], list)
+            self.assertIsInstance(cfg["dock"]["end_padding"], list)
+            self.assertIsInstance(cfg["dock"]["magnification_ramp_ms"], list)
+            self.assertLessEqual(cfg["dock"]["magnification_reach"], 10)
+        self.assertEqual(light_cfg["controls"]["kvantum_base"], "KvMojaveLight")
+        self.assertEqual(dark_cfg["controls"]["kvantum_base"], "KvMojave")
+        self.assertTrue(dark_cfg["controls"]["dark"])
+        self.assertEqual(light_cfg["controls"]["tool_button"]["slice"], [5, 5, 5, 5])
+        for cfg in (light_cfg, dark_cfg):
+            self.assertRegex(cfg["controls"]["window_color"], r"^#[0-9a-f]{6}$")
+            self.assertRegex(cfg["controls"]["text_color"], r"^#[0-9a-f]{6}$")
+            self.assertRegex(cfg["controls"]["highlight_color"], r"^#[0-9a-f]{6}$")
+            self.assertRegex(cfg["settings"]["overview"]["stripe"], r"^#[0-9a-f]{6}$")
+            for line_c in cfg["settings"]["overview"]["line_colors"]:
+                self.assertRegex(line_c, r"^#[0-9a-f]{6}$")
+            ov = cfg["window_overview"]
+            self.assertEqual(ov["stage_scale"], 1.0)
+            self.assertEqual(ov["stage_top_share"], 0.0)
+            self.assertGreater(ov["stage_blur"], 0)
+            self.assertIn("stage_veil", ov)
+            self.assertIn("background", ov["strip"])
+            self.assertIs(ov["close_button"], False)
+            self.assertEqual(ov["selection"]["border"]["color"], "#2e8bf7eb")
+            self.assertEqual(ov["selection_reach"], 4)
+            self.assertEqual(ov["hover_label"]["background"]["radius"], 5)
+            self.assertEqual(cfg["notifications"]["banner"]["heights"], [52, 58, 70])
+            self.assertEqual(cfg["panel"]["height"], 24)
+            self.assertEqual(len(cfg["panel"]["separator"]), 1)
+            self.assertNotEqual(cfg["window"]["frame"]["rim"][0][1:7], "ffffff")
+            self.assertEqual(cfg["dock"]["end_padding"], [0.0, 3])
+            self.assertEqual(cfg["dock"]["base"], [0.0, 5])
+            self.assertEqual(cfg["dock"]["headroom"], 1)
+            self.assertEqual(cfg["volume_display"]["segments"]["width"], 9)
+            self.assertIn("track_color", cfg["volume_display"]["segments"])
+            self.assertEqual(cfg["lock"]["backdrop_veil"], {"color": "#00000000"})
+            self.assertEqual(cfg["lock"]["box"]["fill"], {"color": "#00000000"})
+            self.assertEqual(cfg["dock"]["shelf"]["height_above_base"], [1.0, 1])
+            self.assertEqual(cfg["dock"]["indicator"]["center_height"], 3)
+
+        # Look desktop configs validate via mojave.toml + mojave-dark.toml
+        look_mojave = tomllib.loads((LOOKS_DIR / "mojave" / "mojave.toml").read_text())
+        look_dark = tomllib.loads((LOOKS_DIR / "mojave" / "mojave-dark.toml").read_text())
+        look_sealion = tomllib.loads((LOOKS_DIR / "sea-lion" / "sea-lion.toml").read_text())
+        self.assertEqual(look_mojave["theme"], "mojave")
+        self.assertEqual(look_dark["based_on"], "mojave")
+        self.assertEqual(look_dark["theme"], "mojave-dark")
+        self.assertIs(look_mojave["window_overview"]["show_group_icons"], False)
+        self.assertIsNot(look_sealion["window_overview"].get("show_group_icons"), False)
+
+        # Every control 1x/@2x slice leaves positive middle crop box for make_app_theme.cut_middles.
+        for cfg, td in ((light_cfg, light_out), (dark_cfg, dark_out)):
+            for sec, img_k, sl_k in (
+                ("button", "normal", "slice"),
+                ("text_field", "normal", "slice"),
+                ("progress_bar", "track", "track_slice"),
+                ("tabs", "normal", "slice"),
+                ("tabs", "pane", "pane_slice"),
+                ("popup_button", "normal", "slice"),
+                ("tool_button", "normal", "slice"),
+                ("slider", "track", "track_slice"),
+            ):
+                top, right, bottom, left = cfg["controls"][sec][sl_k]
+                p1 = td / cfg["controls"][sec][img_k]
+                p2 = p1.parent / f"{p1.stem}@2x{p1.suffix}"
+                for d, p in ((1, p1), (2, p2)):
+                    with Image.open(p) as im:
+                        w, h = im.size
+                    self.assertGreater(w - right * d, left * d)
+                    self.assertGreater(h - bottom * d, top * d)
+                with Image.open(p1) as im1, Image.open(p2) as im2:
+                    self.assertEqual(im2.size, (im1.width * 2, im1.height * 2))
+
+            app_out = Path(self.folder.name) / f"app-theme-{td.name}"
+            self.run_script("make_app_theme.py", td, app_out)
+            self.assertTrue((app_out / "share/themes/DesktopTheme/gtk-3.0/gtk.css").is_file())
+            self.assertTrue((app_out / "share/themes/DesktopTheme/gtk-4.0/gtk.css").is_file())
+            self.assertTrue((app_out / "xdg/kdeglobals").is_file())
+            if Path("/usr/share/Kvantum").is_dir():
+                self.assertTrue((app_out / "share/themes/DesktopTheme/Kvantum/DesktopTheme.kvconfig").is_file())
+
+    def test_carfile_unpremultiplies_ga8_grayscale_alpha(self):
+        sys.path.insert(0, str(LOOKS_DIR.parent))
+        import carfile
+        img = carfile.to_picture(bytes([41, 41]), 1, 1, b" 8AG")
+        self.assertEqual(img.getpixel((0, 0)), (255, 255, 255, 41))
+
+    def test_cursor_asset_skips_32_byte_bitmap_header_without_breaking_kcgx(self):
+        import struct
+        from types import SimpleNamespace
+        sys.path.insert(0, str(LOOKS_DIR.parent))
+        import make_cursors
+
+        class FakeBinary:
+            def __init__(self, symbols, buf):
+                self.path = Path("CursorAsset")
+                self.symbols = symbols
+                self._buf = buf
+
+            def bytes_at(self, address, count):
+                return bytes(self._buf[address:address + count])
+
+        buf = bytearray(4096)
+
+        # CursorAsset layout: _cursors -> (cid=1, entry_ptr) -> entry -> bmp_ptr -> 32-byte header + pixels
+        cursors_addr = 64
+        entry_ptr = 128
+        bmp_ptr = 256
+        struct.pack_into("<QQQQ", buf, cursors_addr, 1, entry_ptr, 0, 0)
+        struct.pack_into("<4dQfIQ", buf, entry_ptr, 9.0, 18.0, 4.0, 9.0, 1, 0.0, 0, 1)
+        struct.pack_into("<Q", buf, entry_ptr + 56, bmp_ptr)
+        struct.pack_into("<QQdd", buf, bmp_ptr, 9, 18, 4.0, 9.0)
+        pixels = bytearray(9 * 18 * 4)
+        pixels[0:4] = bytes([10, 20, 30, 255])       # (0, 0) BGRA -> RGBA (30, 20, 10, 255)
+        pixels[8 * 4:8 * 4 + 4] = bytes([40, 50, 60, 255])  # (8, 0) BGRA -> RGBA (60, 50, 40, 255)
+        buf[bmp_ptr + 32:bmp_ptr + 32 + len(pixels)] = pixels
+
+        ca_cursor = make_cursors.core_graphics_cursor(
+            FakeBinary([SimpleNamespace(name="_cursors", address=cursors_addr)], buf),
+            "IBeam",
+        )
+        ca_img = ca_cursor["bitmaps"][0][1][0]
+        self.assertEqual(ca_img.size, (9, 18))
+        self.assertEqual(ca_img.getpixel((0, 0)), (30, 20, 10, 255))
+        self.assertEqual(ca_img.getpixel((8, 0)), (60, 50, 40, 255))
+
+        # Sea Lion _kCGXIBeamCursor layout: 8-byte (<II) header + pixels
+        cg_ptr = 1280
+        cg_bmp_ptr = 1408
+        struct.pack_into("<4d", buf, cg_ptr, 9.0, 18.0, 4.0, 9.0)
+        struct.pack_into("<IfQ", buf, cg_ptr + 32, 1, 0.0, 1)
+        struct.pack_into("<Q", buf, cg_ptr + 48, cg_bmp_ptr)
+        struct.pack_into("<II", buf, cg_bmp_ptr, 9, 18)
+        cg_pixels = bytearray(9 * 18 * 4)
+        cg_pixels[0:4] = bytes([70, 80, 90, 255])
+        buf[cg_bmp_ptr + 8:cg_bmp_ptr + 8 + len(cg_pixels)] = cg_pixels
+
+        cg_cursor = make_cursors.core_graphics_cursor(
+            FakeBinary([SimpleNamespace(name="_kCGXIBeamCursor", address=cg_ptr)], buf),
+            "IBeam",
+        )
+        cg_img = cg_cursor["bitmaps"][0][1][0]
+        self.assertEqual(cg_img.size, (9, 18))
+        self.assertEqual(cg_img.getpixel((0, 0)), (90, 80, 70, 255))
+
+    def test_backlight_and_media_keys_bind_to_shell_actions(self):
+        sys.path.insert(0, str(SESSION_SOURCE_DIR))
+        import make_wayfire_config
+        plain = tomllib.loads((CONFIG_DIR / "plain.toml").read_text())
+        for action, key in (
+            ("brightness_up", "KEY_BRIGHTNESSUP"),
+            ("brightness_down", "KEY_BRIGHTNESSDOWN"),
+            ("media_play_pause", "KEY_PLAYPAUSE"),
+            ("media_next", "KEY_NEXTSONG"),
+            ("media_previous", "KEY_PREVIOUSSONG"),
+        ):
+            self.assertEqual(plain["shortcuts"][action], key)
+        lines = make_wayfire_config.shortcut_section(plain, {})
+        self.assertIn("repeatable_binding_brightness_up = KEY_BRIGHTNESSUP", lines)
+        self.assertIn("repeatable_binding_brightness_down = KEY_BRIGHTNESSDOWN", lines)
+        self.assertIn("binding_media_play_pause = KEY_PLAYPAUSE", lines)
+        self.assertIn("binding_media_next = KEY_NEXTSONG", lines)
+        self.assertIn("binding_media_previous = KEY_PREVIOUSSONG", lines)
 
 
 if __name__ == "__main__":

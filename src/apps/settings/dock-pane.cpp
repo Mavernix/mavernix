@@ -69,12 +69,17 @@ DockPane::DockPane(Choices& choices, QWidget* parent) : QWidget(parent), choices
         with_end_words(magnified_size, word("dock_magnification_min", "Min"), word("dock_magnification_max", "Max")));
     form->addRow(QString(), hides);
 
-    auto* click_minimizes =
+    click_minimizes =
         new QCheckBox(word("dock_click_minimizes", "Click the front program's icon to minimize its window"));
-    click_minimizes->setChecked(choices.value(QStringLiteral("dock"), QStringLiteral("click_minimizes")).toBool());
     connect(click_minimizes, &QCheckBox::toggled, this,
         [this](bool on) { this->choices.set(QStringLiteral("dock"), QStringLiteral("click_minimizes"), on); });
     form->addRow(QString(), click_minimizes);
+
+    minimize_into_icon =
+        new QCheckBox(word("dock_minimize_into_app_icon", "Minimize windows into application icon"));
+    connect(minimize_into_icon, &QCheckBox::toggled, this,
+        [this](bool on) { this->choices.set(QStringLiteral("dock"), QStringLiteral("minimize_into_app_icon"), on); });
+    form->addRow(QString(), minimize_into_icon);
 
     // Effects the original didn't have, or had otherwise; all off at first.
     // The compositor follows at once (the shell restarts for them).
@@ -235,6 +240,8 @@ void DockPane::showCurrent()
     const QSignalBlocker magnification_blocker(magnification);
     const QSignalBlocker magnified_size_blocker(magnified_size);
     const QSignalBlocker hides_blocker(hides);
+    const QSignalBlocker click_minimizes_blocker(click_minimizes);
+    const QSignalBlocker minimize_into_icon_blocker(minimize_into_icon);
 
     size->setValue(currentIconSize());
     magnification->setChecked(choices.current(QStringLiteral("dock"), QStringLiteral("magnification")).toBool());
@@ -245,6 +252,9 @@ void DockPane::showCurrent()
         magnified_size->setValue(chosen_largest.toInt());
     }
     hides->setChecked(choices.current(QStringLiteral("dock"), QStringLiteral("autohide")).toBool());
+    click_minimizes->setChecked(choices.current(QStringLiteral("dock"), QStringLiteral("click_minimizes")).toBool());
+    const QVariant min_into_icon = choices.current(QStringLiteral("dock"), QStringLiteral("minimize_into_app_icon"));
+    minimize_into_icon->setChecked(min_into_icon.isValid() && min_into_icon.toBool());
 }
 
 int DockPane::currentIconSize() const

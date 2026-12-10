@@ -13,6 +13,7 @@ import Shell.Native
 import "ApplicationEntry.js" as ApplicationEntry
 import "DockLayout.js" as DockLayout
 import "DroppedFiles.js" as DroppedFiles
+import "StartProgram.js" as StartProgram
 import "ThemeValues.js" as ThemeValues
 
 PanelWindow {
@@ -59,6 +60,7 @@ PanelWindow {
     readonly property var looks: settings.theme.dock
     readonly property var config: settings.config.dock
     readonly property string themeDirectory: settings.theme_directory
+    readonly property var previewFrame: settings.theme.desktop?.icons?.preview_frame ?? null
 
 
     // Publish shelf geometry as its size, screen or visibility changes.
@@ -243,7 +245,9 @@ PanelWindow {
     }
 
     function endDrag() {
-        if (dragged === null) {
+        if (dragged === null || dragged.listedAs === null || dragged.listedAs === undefined
+                || dragged.listedAs === "__pending_drop__") {
+            giveUpDrag()
             return
         }
         const result = shownGroups
@@ -293,6 +297,9 @@ PanelWindow {
         for (const ids of shownGroups) {
             const group = []
             for (const id of ids) {
+                if (id === null || id === undefined) {
+                    continue
+                }
                 // A table instead of an ID is a custom tile of the config's making.
                 if (typeof id !== "string") {
                     group.push({ isSeparator: false, entry: null, window: null, isTrash: false,
@@ -327,6 +334,14 @@ PanelWindow {
                 listedAppIds.push(window.appId)
             }
         }
+        for (const id of Object.keys(launchingEntries)) {
+            const entry = installed.find(candidate => candidate.id === id)
+            if (entry !== undefined && !listed.includes(entry)) {
+                groups[0].push({ isSeparator: false, entry: entry, window: null, isTrash: false,
+                                 kept: false, listedAs: entry.id })
+                listed.push(entry)
+            }
+        }
 
         // last_group_at_end: the config's last group stands with the minimised
         // windows and the trash.
@@ -346,13 +361,19 @@ PanelWindow {
         }
 
         const lastGroup = endGroup
-        for (const window of minimizedWindows) {
-            lastGroup.push({
-                isSeparator: false,
-                entry: ApplicationEntry.of(DesktopEntries, window.appId),
-                window: window,
-                isTrash: false
-            })
+        // When minimize_into_app_icon is off, minimised windows get their own
+        // tile next to the trash (the original behaviour). When it is on (the
+        // default, matching macOS Mavericks), they fold into the application's
+        // existing icon instead, so no extra tile is added here.
+        if (!minimizeIntoAppIcon) {
+            for (const window of minimizedWindows) {
+                lastGroup.push({
+                    isSeparator: false,
+                    entry: ApplicationEntry.of(DesktopEntries, window.appId),
+                    window: window,
+                    isTrash: false
+                })
+            }
         }
         if (showsTrash) {
             lastGroup.push({ isSeparator: false, entry: null, window: null, isTrash: true })
@@ -403,7 +424,10 @@ PanelWindow {
         minimizeOrder.splice(0, minimizeOrder.length, ...minimizedWindows)
     }
     onMinimizedWindowsChanged: keepMinimizeOrder()
-    Component.onCompleted: keepMinimizeOrder()
+    Component.onCompleted: {
+        keepMinimizeOrder()
+        StartProgram.onStarted(launchListener)
+    }
 
     // --- Minimised windows' pictures ---------------------------------------------
     // With dock.minimized.shows = "picture", a minimised window's tile shows a
@@ -588,20 +612,25 @@ PanelWindow {
         anchors.fill: parent
         // No `keys`: with them a drag from another program is never let in.
 
-        // While one file is held over the dock, the tiles part where it would
-        // land, as for a tile dragged along the dock. Several files go to the
-        // end of the last group, as before.
-        function follow(drag) {
+        // While files are held over the dock, part the tiles if dropped onto the
+        // dock body (outside the trash). Never call DroppedFiles.paths() here:
+        // reading drag data on every move over Wayland can freeze the source app.
+        function follow(drag, onEnter) {
+            if (!DroppedFiles.canDrop(drag)) {
+                if (onEnter) {
+                    drag.accepted = false
+                }
+                return
+            }
             dock.dropOverTrash = dock.overTrash(drag.x)
-            const paths = DroppedFiles.paths(drag)
-            if (dock.dropOverTrash || paths.length !== 1) {
+            if (dock.dropOverTrash) {
                 if (dock.dragged?.dropped ?? false) {
                     dock.giveUpDrag()
                 }
                 return
             }
             if (dock.dragged === null) {
-                dock.dragged = { listedAs: dock.droppedEntry(paths[0]), iconSource: "", fromOutside: true,
+                dock.dragged = { listedAs: "__pending_drop__", iconSource: "", fromOutside: true,
                                  dropped: true }
             }
             if (dock.dragged.dropped ?? false) {
@@ -609,8 +638,8 @@ PanelWindow {
             }
         }
 
-        onEntered: drag => follow(drag)
-        onPositionChanged: drag => follow(drag)
+        onEntered: drag => follow(drag, true)
+        onPositionChanged: drag => follow(drag, false)
         onExited: {
             dock.dropOverTrash = false
             if (dock.dragged?.dropped ?? false) {
@@ -621,13 +650,18 @@ PanelWindow {
             dock.dropOverTrash = false
             const paths = DroppedFiles.paths(drop)
             if (paths.length === 0) {
+                if (dock.dragged?.dropped ?? false) {
+                    dock.giveUpDrag()
+                }
+                drop.accepted = false
                 return
             }
             // Onto the trash, files go there; anywhere else they are kept.
             if (dock.overTrash(drop.x)) {
                 dock.trashDropped(paths)
                 drop.accept(Qt.MoveAction)
-            } else if ((dock.dragged?.dropped ?? false) && !dock.draggedOut) {
+            } else if ((dock.dragged?.dropped ?? false) && !dock.draggedOut && paths.length === 1) {
+                dock.dragged.listedAs = dock.droppedEntry(paths[0])
                 dock.endDrag()
                 drop.accept(Qt.LinkAction)
             } else {
@@ -662,6 +696,11 @@ PanelWindow {
 
     // --- The trash ----------------------------------------------------------------
     readonly property bool showsTrash: config.trash ?? false
+    // [dock] minimize_into_app_icon: minimised windows disappear into their
+    // application's icon instead of becoming their own tile next to the trash.
+    // Off by default, as on macOS ("Minimize windows into application icon").
+    readonly property bool minimizeIntoAppIcon:
+        choices?.value("dock", "minimize_into_app_icon") ?? (config.minimize_into_app_icon ?? false)
 
     readonly property string trashFolder:
         (Quickshell.env("XDG_DATA_HOME") || (Quickshell.env("HOME") + "/.local/share")) + "/Trash/files"
@@ -698,7 +737,7 @@ PanelWindow {
     // index. A separator comes with it if the last group does not exist yet.
     readonly property var rowWithOneMore: {
         const widths = placeWidths.slice()
-        const lastGroupExists = minimizedWindows.length > 0 || showsTrash || endGroupSize > 0
+        const lastGroupExists = minimizedWindows.length > 0 && !minimizeIntoAppIcon || showsTrash || endGroupSize > 0
         const insertAt = showsTrash ? widths.length - 1 : widths.length
         if (!lastGroupExists && widths.length > 0) {
             widths.push(looks.separator.width)
@@ -722,8 +761,25 @@ PanelWindow {
         const futureTile = futureRow.tiles[rowWithOneMore.newTile]
 
         for (const window of ToplevelManager.toplevels.values) {
-            const index = places.findIndex(place => place.window === window)
-            const tile = index >= 0 ? row.tiles[index] : futureTile
+            let tile = undefined
+            if (minimizeIntoAppIcon) {
+                // The compositor reads the minimize hint the moment the Genie
+                // animation fires — before QML reacts to window.minimized
+                // changing. So the hint must be pre-set to the app's icon for
+                // every window, not only after it is already minimised.
+                const appEntry = ApplicationEntry.of(DesktopEntries, window.appId)
+                const appIndex = places.findIndex(place =>
+                    !place.isSeparator && !place.isTrash && place.window === null &&
+                    ((appEntry !== null && place.entry === appEntry) ||
+                     (appEntry === null && window.appId !== "" && (place.appId ?? "") === window.appId)))
+                if (appIndex >= 0) {
+                    tile = row.tiles[appIndex]
+                }
+            }
+            if (tile === undefined) {
+                const index = places.findIndex(place => place.window === window)
+                tile = index >= 0 ? row.tiles[index] : futureTile
+            }
             if (tile === undefined) {
                 continue
             }
@@ -751,6 +807,7 @@ PanelWindow {
     // Later, everything has settled. callLater also folds many changes into one call.
     onRowChanged: Qt.callLater(dock.tellWindowPlaces)
     onWindowCountChanged: Qt.callLater(dock.tellWindowPlaces)
+    onMinimizeIntoAppIconChanged: Qt.callLater(dock.tellWindowPlaces)
 
     // --- Sizes ------------------------------------------------------------------
 
@@ -916,7 +973,7 @@ PanelWindow {
         ? looks.label.gap + looks.label.pointer_height + looks.label.height : 0
     // The base line rises a little with tile size; the largest tile's is taken.
     readonly property real roomBase: DockLayout.sized(looks.base, tallestTile)
-    implicitHeight: roomBase + tallestTile + Math.max(bounceRoom, labelRoom) + looks.headroom
+    implicitHeight: roomBase + tallestTile + bounceRoom + labelRoom + looks.headroom
 
     // Windows keep clear of the resting dock only, and during a resize by
     // hand they keep the height from its start.
@@ -1054,6 +1111,9 @@ PanelWindow {
 
             visible: !place.isSeparator && dock.looks.icon_shadow !== undefined
             iconSource: tile?.iconSource ?? ""
+            stackEntries: tile?.shownStackEntries ?? []
+            icons: themeIcons
+            previewFrame: dock.previewFrame
             tint: dock.looks.icon_shadow?.color ?? "#00000000"
             opacity: tile?.shownShare ?? 1
             blurRadius: dock.looks.icon_shadow?.blur ?? 0
@@ -1086,7 +1146,7 @@ PanelWindow {
         id: glassWindow
         screen: dock.screen
         anchors { left: true; right: true; bottom: true }
-        implicitHeight: dock.height
+        implicitHeight: dock.looks.icon_shadow !== undefined ? dock.height : dock.shelfHeight
         exclusionMode: ExclusionMode.Ignore
         WlrLayershell.namespace: "mavernix-dock-shelf"
         WlrLayershell.layer: WlrLayer.Overlay
@@ -1111,6 +1171,9 @@ PanelWindow {
 
                 visible: !place.isSeparator && dock.looks.icon_shadow !== undefined
                 iconSource: tile?.iconSource ?? ""
+                stackEntries: tile?.shownStackEntries ?? []
+                icons: themeIcons
+                previewFrame: dock.previewFrame
                 tint: dock.looks.icon_shadow?.color ?? "#00000000"
                 opacity: tile?.shownShare ?? 1
                 blurRadius: dock.looks.icon_shadow?.blur ?? 0
@@ -1142,9 +1205,15 @@ PanelWindow {
 
     Component {
         id: boxShelf
-        Fill {
-            fill: dock.looks.shelf.background
-            themeDirectory: dock.themeDirectory
+        Item {
+            readonly property bool flatBottom: dock.looks.shelf.flat_bottom ?? false
+            clip: flatBottom
+            Fill {
+                anchors.fill: parent
+                anchors.bottomMargin: flatBottom ? -(dock.looks.shelf.background?.radius ?? 0) : 0
+                fill: dock.looks.shelf.background
+                themeDirectory: dock.themeDirectory
+            }
         }
     }
 
@@ -1238,6 +1307,9 @@ PanelWindow {
 
                 visible: !place.isSeparator
                 iconSource: tile?.iconSource ?? ""
+                stackEntries: tile?.shownStackEntries ?? []
+                icons: themeIcons
+                previewFrame: dock.previewFrame
                 upsideDown: true
                 blurRadius: reflections.looks.blur * width
                 contrast: reflections.looks.contrast
@@ -1267,6 +1339,9 @@ PanelWindow {
 
             visible: !place.isSeparator
             iconSource: tile?.iconSource ?? ""
+            stackEntries: tile?.shownStackEntries ?? []
+            icons: themeIcons
+            previewFrame: dock.previewFrame
             tint: dock.looks.floor_shadow.color
             opacity: tile?.shownShare ?? 1
             blurRadius: dock.looks.floor_shadow.blur * iconSize
@@ -1330,9 +1405,12 @@ PanelWindow {
             foreignIconFill: dock.looks.foreign_icon_fill ?? 0.9
             choices: dock.choices
             minimizedWindow: place.window
-            readonly property var custom: place.custom ?? null
+            custom: place.custom ?? null
+            dockFolders: folders
+            previewFrame: dock.previewFrame
             readonly property bool showsOpenFolder:
                 index === dock.folderIndex && dock.looks.folder?.open_image !== undefined
+            folderOpen: showsOpenFolder
             // A minimised window's tile is empty while its picture is being made.
             pictureComing: place.window !== null && dock.showsWindowPictures
                 && dock.windowPictureComing(place.window)
@@ -1369,6 +1447,7 @@ PanelWindow {
             // window, which shows that window, not the program.
             wantsAttention: minimizedWindow === null && !windows.some(window => window.activated)
                             && windows.some(window => attention.asks(window.appId, attention.revision))
+            externallyLaunching: place.entry !== null && dock.launchingEntries[place.entry.id] !== undefined
             onMenuDragged: (windowX, windowY) => placeMenu.markAt(windowX, dock.toScreenY(windowY))
             onMenuReleased: (windowX, windowY) => placeMenu.chooseAt(windowX, dock.toScreenY(windowY))
             onMenuGivenUp: dock.closeMenu()
@@ -1415,6 +1494,57 @@ PanelWindow {
         }
     }
 
+    // Programs launched anywhere in the shell (Launchpad, Spotlight, folders,
+    // menu bar) bounce on the dock until their first window opens.
+    property var launchingEntries: ({})
+    function markLaunching(entry) {
+        if (!entry || !entry.id) {
+            return
+        }
+        for (const window of ToplevelManager.toplevels.values) {
+            if (ApplicationEntry.of(DesktopEntries, window.appId) === entry) {
+                return
+            }
+        }
+        const next = Object.assign({}, launchingEntries)
+        next[entry.id] = Date.now() + (looks.launch_bounce?.longest_ms ?? 10000)
+        launchingEntries = next
+    }
+    function pruneLaunching() {
+        const ids = Object.keys(launchingEntries)
+        if (ids.length === 0) {
+            return
+        }
+        const now = Date.now()
+        const runningIds = {}
+        for (const window of ToplevelManager.toplevels.values) {
+            const entry = ApplicationEntry.of(DesktopEntries, window.appId)
+            if (entry !== null) {
+                runningIds[entry.id] = true
+            }
+        }
+        let changed = false
+        const next = {}
+        for (const id of ids) {
+            if (runningIds[id] || launchingEntries[id] <= now) {
+                changed = true
+            } else {
+                next[id] = launchingEntries[id]
+            }
+        }
+        if (changed) {
+            launchingEntries = next
+        }
+    }
+    Timer {
+        interval: 500
+        repeat: true
+        running: Object.keys(dock.launchingEntries).length > 0
+        onTriggered: dock.pruneLaunching()
+    }
+    readonly property var launchListener: function (entry) { dock.markLaunching(entry) }
+    Component.onDestruction: StartProgram.offStarted(launchListener)
+
     // Programs whose windows ask for the user's attention bounce (DockTile),
     // until the user turns to them.
     WindowAttention {
@@ -1427,6 +1557,12 @@ PanelWindow {
             if (appId !== "") {
                 attention.answered(appId)
             }
+        }
+    }
+    Connections {
+        target: ToplevelManager.toplevels
+        function onValuesChanged() {
+            dock.pruneLaunching()
         }
     }
 
@@ -1446,6 +1582,7 @@ PanelWindow {
         words: dock.words
         dockFolders: folders
         magnificationWanted: dock.magnificationWanted
+        minimizeIntoAppIcon: dock.minimizeIntoAppIcon
         trashIsEmpty: dock.trashIsEmpty
         addableFolders: dock.addableFolders
         resizedByUser: (dock.choices.changed.dock ?? ({})).icon_size !== undefined
@@ -1508,6 +1645,9 @@ PanelWindow {
             folders.openEntry(place.custom, listedFiles[id - menus.fileBaseId].path)
         } else if (id === menus.openFolderId) {
             folders.openWhole(place.custom)
+        } else if (id >= menus.displayBaseId) {
+            const changed = Object.assign({}, place.custom, { display: folders.displays[id - menus.displayBaseId] })
+            choices.set("dock", "groups", groupsReplacing(place.listedAs, changed))
         } else if (id >= menus.addFolderBaseId) {
             addFolder(addableFolders[id - menus.addFolderBaseId].place)
         } else if (id >= menus.actionBaseId) {
@@ -1537,13 +1677,22 @@ PanelWindow {
             emptyTrash()
         } else if (id === menus.magnificationId) {
             choices.set("dock", "magnification", !magnificationWanted)
+        } else if (id === menus.minimizeIntoIconId) {
+            choices.set("dock", "minimize_into_app_icon", !minimizeIntoAppIcon)
         } else if (id === menus.originalSizeId) {
             // Left out of the user's file, the size is the desktop's again.
             choices.set("dock", "icon_size", undefined)
         } else if (id === menus.settingsId) {
             Quickshell.execDetached(config.settings_command)
         } else if (id >= menus.windowBaseId) {
-            tile.windows[id - menus.windowBaseId]?.activate()
+            const window = tile.windows[id - menus.windowBaseId]
+            if (window !== undefined) {
+                if (window.minimized) {
+                    dock.bringBack(window)
+                } else {
+                    window.activate()
+                }
+            }
         }
     }
 

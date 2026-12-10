@@ -105,8 +105,20 @@ about_button  = { family = "DejaVu Sans", size = 12 }
 about_footer  = { family = "DejaVu Sans", size = 11 }                # the closing lines
 
 [about]
+layout = "tabs"                  # optional: "tabs" for Yosemite-Catalina tabbed layout
 width = 380
+height = 354                     # optional; used when layout = "tabs"
 background = "#f4f4f4"
+toolbar_bg = "#ececec"           # optional; tabbed toolbar background
+separator_color = "#c8c8c8"      # optional; tabbed toolbar/card separator
+tab_bg = "#e0e0e0"               # optional; segmented control background
+tab_active_bg = "#ffffff"        # optional; active segment background
+tab_border = "#bdbdbd"           # optional; segmented control border
+tab_text_color = "#505050"       # optional; inactive segment text
+tab_active_text_color = "#202020" # optional; active segment text
+circle_border = "#ffffff"        # optional; ring around the overview badge
+card_bg = "#eaeaea"              # optional; Storage / Support / Service card fill
+accent_color = "#2478d8"         # optional; storage bar / display accent
 text_color = "#202020"
 version_color = "#707070"        # optional; text_color if left out
 footer_color = "#707070"         # optional; text_color if left out

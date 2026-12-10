@@ -69,8 +69,7 @@ Recommends:     upower
 Recommends:     grim
 Recommends:     slurp
 Recommends:     wl-clipboard
-Recommends:     brightnessctl
-Recommends:     playerctl
+Recommends:     libheif-tools
 Recommends:     dex-autostart
 Recommends:     hwdata
 Recommends:     xdg-desktop-portal-gtk

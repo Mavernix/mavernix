@@ -34,8 +34,13 @@ from macho import MachO
 CURSOR_THEME_NAME = "SeaLion"
 
 CORE_GRAPHICS = "System/Library/Frameworks/CoreGraphics.framework/Versions/A/CoreGraphics"
+SKYLIGHT = "System/Library/PrivateFrameworks/SkyLight.framework/Versions/A/SkyLight"
+CURSOR_ASSET = "System/Library/PrivateFrameworks/SkyLight.framework/Versions/A/Resources/CursorAsset"
 HISERVICES_CURSORS = ("System/Library/Frameworks/ApplicationServices.framework/Versions/A/Frameworks/"
                       "HIServices.framework/Versions/A/Resources/cursors")
+
+# CursorAsset _cursors table IDs for macOS 10.12+.
+CURSOR_ASSET_IDS = {"Arrow": 0, "IBeam": 1, "Wait": 7}
 
 # The sizes written into each file. Programs ask for their size times the
 # screen's scale (24 at 1, 36 at 1.5, 48 at 2) and get the nearest one. A
@@ -141,26 +146,17 @@ def with_shadow(picture, hot_x, hot_y, shadow, factor):
     return canvas, hot_x + margin, hot_y + margin
 
 
-def core_graphics_cursor(binary, symbol_name):
-    """{"width", "height", "hot_x", "hot_y", "frames", "interval_s", "bitmaps"}
-    for _kCGX<NAME>Cursor, its bitmaps as (scale, [straight RGBA frames])."""
-    symbols = {symbol.name: symbol.address for symbol in binary.symbols}
-    address = symbols.get(f"_kCGX{symbol_name}Cursor")
-    if address is None:
-        fail(f"CoreGraphics has no _kCGX{symbol_name}Cursor; is this OS X 10.9's?")
-    # Four doubles (size and hot spot in points), the frame count, the time
-    # per frame (a float, for animations), the number of pictures, and
-    # pointers to them.
-    width, height, hot_x, hot_y = struct.unpack("<4d", binary.bytes_at(address, 32))
-    frames, interval_s, count = struct.unpack("<IfQ", binary.bytes_at(address + 32, 16))
-    pointers = struct.unpack(f"<{count}Q", binary.bytes_at(address + 48, 8 * count))
+def _cursor_from_pointers(binary, width, height, hot_x, hot_y, frames, interval_s,
+                          pointers, bitmap_header_fmt, label):
+    """Reads pointer-referenced premultiplied BGRA cursor bitmap frames."""
+    hdr_size = struct.calcsize(bitmap_header_fmt)
     bitmaps = []
     for pointer in pointers:
-        bitmap_width, bitmap_height = struct.unpack("<II", binary.bytes_at(pointer, 8))
+        bitmap_width, bitmap_height = struct.unpack(bitmap_header_fmt, binary.bytes_at(pointer, hdr_size))
         frame_bytes = bitmap_width * bitmap_height * 4
-        pixels = binary.bytes_at(pointer + 8, frame_bytes * frames)
+        pixels = binary.bytes_at(pointer + hdr_size, frame_bytes * frames)
         if len(pixels) != frame_bytes * frames:
-            fail(f"_kCGX{symbol_name}Cursor's pictures are cut short")
+            fail(f"{label}'s pictures are cut short")
         pictures = [Image.frombytes("RGBa", (bitmap_width, bitmap_height),
                                     pixels[number * frame_bytes:(number + 1) * frame_bytes], "raw", "BGRa")
                     .convert("RGBA") for number in range(frames)]
@@ -168,6 +164,39 @@ def core_graphics_cursor(binary, symbol_name):
     return {"width": width, "height": height, "hot_x": hot_x, "hot_y": hot_y,
             "frames": frames, "interval_s": interval_s if frames > 1 else 0,
             "bitmaps": sorted(bitmaps, key=lambda bitmap: bitmap[0])}
+
+
+def core_graphics_cursor(binary, symbol_name):
+    """{"width", "height", "hot_x", "hot_y", "frames", "interval_s", "bitmaps"}
+    for _kCGX<NAME>Cursor, or SkyLight CursorAsset `_cursors` entry."""
+    symbols = {symbol.name: symbol.address for symbol in binary.symbols}
+    address = symbols.get(f"_kCGX{symbol_name}Cursor")
+    if address is not None:
+        width, height, hot_x, hot_y = struct.unpack("<4d", binary.bytes_at(address, 32))
+        frames, interval_s, count = struct.unpack("<IfQ", binary.bytes_at(address + 32, 16))
+        pointers = struct.unpack(f"<{count}Q", binary.bytes_at(address + 48, 8 * count))
+        return _cursor_from_pointers(binary, width, height, hot_x, hot_y, frames, interval_s,
+                                     pointers, "<II", f"_kCGX{symbol_name}Cursor")
+
+    cursors_addr = symbols.get("_cursors")
+    wanted_id = CURSOR_ASSET_IDS.get(symbol_name)
+    if cursors_addr is not None and wanted_id is not None:
+        offset = 0
+        while True:
+            cid, ptr = struct.unpack("<QQ", binary.bytes_at(cursors_addr + offset, 16))
+            if ptr == 0:
+                break
+            if cid == wanted_id:
+                width, height, hot_x, hot_y, frames, interval_s, _pad, count = struct.unpack(
+                    "<4dQfIQ", binary.bytes_at(ptr, 56))
+                pointers = struct.unpack(f"<{count}Q", binary.bytes_at(ptr + 56, 8 * count))
+                # CursorAsset bitmaps start with a 32-byte header:
+                # uint64 width, uint64 height, double hot_x, double hot_y (in bitmap pixels).
+                return _cursor_from_pointers(binary, width, height, hot_x, hot_y, frames, interval_s,
+                                             pointers, "<QQ16x", f"CursorAsset[{symbol_name}]")
+            offset += 16
+
+    fail(f"{binary.path.name} has no _kCGX{symbol_name}Cursor; is this macOS?")
 
 
 def frames_from_core_graphics(cursor, factor, shadow):
@@ -257,17 +286,38 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     parser.add_argument("work", type=Path)
     parser.add_argument("theme", type=Path)
+    parser.add_argument("--theme-name", default=CURSOR_THEME_NAME,
+                        help=f"icon theme directory name (default: {CURSOR_THEME_NAME})")
+    parser.add_argument("--allow-missing", action="store_true",
+                        help="skip cursors whose installer source files or symbols are absent")
     arguments = parser.parse_args()
 
     root = arguments.work / "root"
-    icon_theme = arguments.theme / "share" / "icons" / CURSOR_THEME_NAME
+    icon_theme = arguments.theme / "share" / "icons" / arguments.theme_name
     if not (icon_theme / "index.theme").is_file():
         fail(f"{icon_theme}/index.theme is missing; run make_icons.py first")
-    binary_path = root / CORE_GRAPHICS
-    if not binary_path.is_file():
-        fail(f"{binary_path} is missing; has the installer image been unpacked?")
-    binary = MachO(binary_path)
+
+    binaries = []
+    for rel in (CURSOR_ASSET, CORE_GRAPHICS, SKYLIGHT):
+        candidate = root / rel
+        if candidate.is_file():
+            try:
+                binaries.append(MachO(candidate))
+            except Exception:
+                if not arguments.allow_missing:
+                    raise
+    if not binaries and not arguments.allow_missing:
+        fail(f"{root / CORE_GRAPHICS} is missing; has the installer image been unpacked?")
+
     drawings = root / HISERVICES_CURSORS
+
+    def find_cg_cursor(symbol_name):
+        for binary in binaries:
+            try:
+                return core_graphics_cursor(binary, symbol_name)
+            except SystemExit:
+                continue
+        return None
 
     target = icon_theme / "cursors"
     target.mkdir(parents=True, exist_ok=True)
@@ -275,13 +325,23 @@ def main():
         for name, names in NAMES.items():
             sized = {}
             if name in CORE_GRAPHICS_CURSORS:
-                cursor = core_graphics_cursor(binary, CORE_GRAPHICS_CURSORS[name])
-                shadow = SYSTEM_SHADOW if name in SHADOWED_CORE_GRAPHICS_CURSORS else None
-                for size in NOMINAL_SIZES:
-                    sized[size] = frames_from_core_graphics(cursor, size / POINTS_AT_NOMINAL, shadow)
+                cursor = find_cg_cursor(CORE_GRAPHICS_CURSORS[name])
+                if cursor is not None:
+                    shadow = SYSTEM_SHADOW if name in SHADOWED_CORE_GRAPHICS_CURSORS else None
+                    for size in NOMINAL_SIZES:
+                        sized[size] = frames_from_core_graphics(cursor, size / POINTS_AT_NOMINAL, shadow)
+                elif (drawings / name / "cursor.pdf").is_file():
+                    for size in NOMINAL_SIZES:
+                        sized[size] = frames_from_drawing(drawings / name, size / POINTS_AT_NOMINAL, Path(scratch))
+                elif arguments.allow_missing:
+                    continue
+                else:
+                    fail(f"CoreGraphics has no _kCGX{CORE_GRAPHICS_CURSORS[name]}Cursor; is this OS X 10.9's?")
             else:
                 folder = drawings / name
                 if not (folder / "cursor.pdf").is_file():
+                    if arguments.allow_missing:
+                        continue
                     fail(f"{folder}/cursor.pdf is missing; has the installer image been unpacked?")
                 for size in NOMINAL_SIZES:
                     sized[size] = frames_from_drawing(folder, size / POINTS_AT_NOMINAL, Path(scratch))

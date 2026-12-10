@@ -22,6 +22,7 @@ import sys
 
 INTERFACE_SCHEMA = "org.gnome.desktop.interface"
 WINDOW_BUTTONS_SCHEMA = "org.gnome.desktop.wm.preferences"
+SOUND_SCHEMA = "org.gnome.desktop.sound"
 
 BUTTON_SIDES = ("left", "right")
 
@@ -86,6 +87,19 @@ def wanted_interface_values(theme):
 RESET_WHEN_UNSET = ["cursor-theme", "cursor-size"]
 
 
+def wanted_sound_values(theme):
+    """The org.gnome.desktop.sound values the theme decides: its sound pack, if any."""
+    pack = theme.get("sounds", {}).get("pack")
+    if not pack:
+        return {}
+    return {"theme-name": pack, "event-sounds": "true"}
+
+
+# The sound keys belong to the theme too: a theme without a pack resets
+# them, so the last theme's pack does not stay.
+SOUND_KEYS = ["theme-name", "event-sounds"]
+
+
 def reset_values(schema, keys):
     for key in keys:
         try:
@@ -127,6 +141,10 @@ def main():
         if not write_values(INTERFACE_SCHEMA, wanted):
             return
         reset_values(INTERFACE_SCHEMA, [key for key in RESET_WHEN_UNSET if key not in wanted])
+        sounds = wanted_sound_values(settings["theme"])
+        if not write_values(SOUND_SCHEMA, sounds):
+            return
+        reset_values(SOUND_SCHEMA, [key for key in SOUND_KEYS if key not in sounds])
     write_values(WINDOW_BUTTONS_SCHEMA, wanted_window_button_values(settings["config"]))
 
 

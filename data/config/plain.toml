@@ -264,6 +264,11 @@ lock = "<super> KEY_L"
 volume_up = "KEY_VOLUMEUP"
 volume_down = "KEY_VOLUMEDOWN"
 volume_mute = "KEY_MUTE"
+brightness_up = "KEY_BRIGHTNESSUP"
+brightness_down = "KEY_BRIGHTNESSDOWN"
+media_play_pause = "KEY_PLAYPAUSE"
+media_next = "KEY_NEXTSONG"
+media_previous = "KEY_PREVIOUSSONG"
 
 # Arrow-key snapping, stepping from where the window is: left/right to a
 # half, then up/down to a quarter; up maximizes, down restores or minimizes.
@@ -377,6 +382,10 @@ actions_when_closed = true
 # A click on the icon of the program in front minimizes its front window.
 click_minimizes = false
 
+# Minimised windows fold into their application's icon instead of becoming
+# a separate tile next to the trash. Off by default, as on macOS.
+minimize_into_app_icon = false
+
 [dock.trash_empty]
 command = ["gio", "trash", "--empty"]
 confirm = { title = "Delete everything in the wastebasket for good?", text = "This cannot be undone.", button = "Delete", cancel = "Cancel", icon = "user-trash-full" }
@@ -393,6 +402,7 @@ empty_trash = "Empty wastebasket"
 magnification_on = "Enlarge icons under the pointer"
 magnification_off = "Do not enlarge icons"
 original_size = "Reset to Original Size"
+minimize_into_app_icon = "Minimize windows into application icon"
 settings = "Dock settings…"
 sort_by = "Sort by"
 sort_name = "Name"
@@ -562,6 +572,8 @@ desktops_swipe_off = "Off"
 desktops_swipe_three = "Three fingers"
 desktops_swipe_four = "Four fingers"
 desktops_drag_to_edge = "A window held at the screen's side goes to the next desktop"
+desktops_show_group_icons = "Show application icons under windows"
+desktops_show_group_icons_note = "When turned off, window names appear when you point at a window."
 windows_title = "Windows"
 windows_snap = "Windows snap to the screen's sides"
 windows_snap_note = "Dragging a window to a side, a corner or the top resizes it, so it fills that half, quarter or the whole screen."
@@ -634,6 +646,7 @@ dock_size_large = "Large"
 dock_magnification = "Enlarge under the pointer:"
 dock_autohide = "Hide the dock until the pointer is at the screen's edge"
 dock_click_minimizes = "Click the front program's icon to minimize its window"
+dock_minimize_into_app_icon = "Minimize windows into application icon"
 dock_window_reflections = "Reflect windows in the Dock's glass"
 dock_reflection_strength = "Reflections:"
 dock_reflection_faint = "Faint"
@@ -923,12 +936,6 @@ note_session_ends = true
 # the shell does not. end_session ends it without asking.
 terminal = { key = "<super> KEY_ENTER", run = ["foot"] }
 end_session = { key = "<ctrl> <alt> KEY_BACKSPACE", run = ["sh", "-c", "kill \"$DESKTOP_SESSION_PID\""] }
-# Brightness (needs `brightnessctl`) and media keys (needs `playerctl`).
-brightness_up = { key = "KEY_BRIGHTNESSUP", run = ["brightnessctl", "set", "+5%"], repeat = true }
-brightness_down = { key = "KEY_BRIGHTNESSDOWN", run = ["brightnessctl", "set", "5%-"], repeat = true }
-play_pause = { key = "KEY_PLAYPAUSE", run = ["playerctl", "play-pause"] }
-next_track = { key = "KEY_NEXTSONG", run = ["playerctl", "next"] }
-previous_track = { key = "KEY_PREVIOUSSONG", run = ["playerctl", "previous"] }
 # Screenshots to the desktop and the clipboard (needs `grim`, `slurp` for a
 # part and `wl-clipboard` for the clipboard).
 screenshot = { key = "KEY_SYSRQ", run = ["sh", "-c", "f=\"$HOME/Desktop/Screenshot $(date +'%Y-%m-%d at %H.%M.%S').png\"; grim \"$f\" && { wl-copy --type image/png < \"$f\"; mavernix-sound screen-capture; }"] }

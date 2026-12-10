@@ -12,6 +12,12 @@ button_order = ["close", "minimize", "maximize"]
 joined_tool_bar_apps = ["mavernix-settings", "mavernix-app-store", "bandstand", "org.kde.dolphin", "org.kde.konsole"]
 quick_open_close_ms = 120
 
+# GTK header bars draw the same traffic lights, so they go where the
+# compositor's do, not where plain.toml's [gtk] puts them.
+[gtk]
+button_side = "left"
+button_order = ["close", "minimize", "maximize"]
+
 [panel]
 left = ["logo", "app_name", "menus"]
 right = ["tray", "bluetooth", "volume", "network", "battery", "clock", "search", "notifications"]
@@ -20,13 +26,20 @@ logo_menu = [
     { label = "About This PC", command = ["mavernix-about"] },
     { separator = true },
     { label = "System Preferences…", command = ["mavernix-settings"] },
+    { label = "App Store…", command = ["mavernix-app-store"] },
+    { separator = true },
+    { label = "Dock", special = "dock" },
+    { separator = true },
+    { label = "Recent Items", special = "recent_items" },
+    { separator = true },
+    { label = "Force Quit…", action = "force_quit", shortcut = ["Alt", "Super", "⎋"] },
     { separator = true },
     { label = "Sleep", command = ["systemctl", "suspend"] },
     { label = "Restart…", command = ["systemctl", "reboot"], confirm = { title = "Are you sure you want to restart your computer now?", text = "If you do nothing, the computer will restart automatically in %1 seconds.", button = "Restart", cancel = "Cancel", icon = "system-reboot", seconds = 60 } },
     { label = "Shut Down…", command = ["systemctl", "poweroff"], confirm = { title = "Are you sure you want to shut down your computer now?", text = "If you do nothing, the computer will shut down automatically in %1 seconds.", button = "Shut Down", cancel = "Cancel", icon = "system-shutdown", seconds = 60 } },
     { separator = true },
-    { label = "Lock Screen", action = "lock" },
-    { label = "Log Out…", command = ["sh", "-c", "kill \"$DESKTOP_SESSION_PID\""], confirm = { title = "Are you sure you want to quit all applications and log out now?", text = "If you do nothing, you will be logged out automatically in %1 seconds.", button = "Log Out", cancel = "Cancel", icon = "system-log-out", seconds = 60 } },
+    { label = "Lock Screen", action = "lock", shortcut = ["Control", "Super", "Q"] },
+    { label = "Log Out {user}…", command = ["sh", "-c", "kill \"$DESKTOP_SESSION_PID\""], shortcut = ["Shift", "Super", "Q"], confirm = { title = "Are you sure you want to quit all applications and log out now?", text = "If you do nothing, you will be logged out automatically in %1 seconds.", button = "Log Out", cancel = "Cancel", icon = "system-log-out", seconds = 60 } },
 ]
 clock_format = "ddd h:mm AP"
 clock_menu_date_format = "dddd, MMMM d, yyyy"
@@ -78,6 +91,7 @@ close_window = "<super> KEY_Q"
 switch_window = "<super> KEY_GRAVE"
 minimize_window = "<super> KEY_M"
 fullscreen_window = "<ctrl> <super> KEY_F"
+force_quit = "<alt> <super> KEY_ESC"
 lock = "<ctrl> <super> KEY_L"
 tile_top_left = "<ctrl> <alt> KEY_U"
 tile_top_right = "<ctrl> <alt> KEY_I"
@@ -144,6 +158,9 @@ trash_label = "Trash"
 new_folder_view = "fan"
 # A program's own menu entries only while it runs, as on the original.
 actions_when_closed = false
+# Minimised windows get their own tile next to the trash, as on OS X
+# ("Minimize windows into application icon" is off by default).
+minimize_into_app_icon = false
 
 [dock.trash_empty.confirm]
 title = "Are you sure you want to permanently erase the items in the Trash?"
@@ -157,10 +174,14 @@ open_named = "Open “%1”"
 empty_trash = "Empty Trash"
 magnification_on = "Turn Magnification On"
 magnification_off = "Turn Magnification Off"
+minimize_into_app_icon = "Minimize windows into application icon"
 settings = "Dock Preferences…"
 sort_added = "Date Added"
 sort_modified = "Date Modified"
 sort_created = "Date Created"
+display_as = "Display as"
+display_stack = "Stack"
+display_folder = "Folder"
 view_as = "View content as"
 view_fan = "Fan"
 programs_folder = "Applications"
@@ -225,6 +246,7 @@ shortcut_search = "Show search"
 shortcut_switch_window = "Move focus to next window"
 shortcut_switch_program = "Switch to the next application"
 shortcut_switch_program_back = "Switch to the previous application"
+shortcut_force_quit = "Force Quit Applications"
 shortcut_notification_list = "Show notifications"
 shortcut_lock = "Lock Screen"
 shortcut_mod_ctrl = "⌃"
@@ -266,6 +288,7 @@ defaults_title = "Default\nApps"
 defaults_intro = "Choose the program that opens each kind of file or web address."
 defaults_web = "Default web browser:"
 defaults_mail = "Default email reader:"
+dock_minimize_into_app_icon = "Minimize windows into application icon"
 show_all = "Show All"
 search = ""
 menu_view = "View"

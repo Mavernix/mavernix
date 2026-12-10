@@ -5,6 +5,7 @@
 import QtQuick
 import Quickshell
 import Quickshell.Io
+import Quickshell.Services.Mpris
 import Quickshell.Wayland
 import Shell.Native
 
@@ -89,6 +90,13 @@ ShellRoot {
         }
     }
 
+    ForceQuitDialog {
+        screen: shell.mainScreen
+        id: forceQuitDialog
+        settings: shell.settings
+        choices: userChoices
+    }
+
     Banners {
         id: banners
         screen: shell.mainScreen
@@ -154,6 +162,11 @@ ShellRoot {
         sounds: sounds
         playsFeedback: userChoices.value("sounds", "volume_feedback") ?? true
         onChangedHere: volumeDisplay.show()
+    }
+
+    Backlight {
+        id: backlight
+        onChanged: level => volumeDisplay.showBrightness(level)
     }
 
     VolumeDisplay {
@@ -239,6 +252,12 @@ ShellRoot {
             outputVolume.changeBy(-volumeStep)
         } else if (action === "volume_mute") {
             outputVolume.toggleMute()
+        } else if (action === "brightness_up") {
+            backlight.changeBy(1 / 16)
+        } else if (action === "brightness_down") {
+            backlight.changeBy(-1 / 16)
+        } else if (action === "media_play_pause" || action === "media_next" || action === "media_previous") {
+            controlMedia(action)
         } else if (action === "lock") {
             lockScreen.lock()
         } else if (action === "notification_list") {
@@ -255,10 +274,31 @@ ShellRoot {
             dock.emptyTrash()
         } else if (action === "quit_app") {
             quitActiveApp()
+        } else if (action === "force_quit") {
+            forceQuitDialog.showDialog()
         } else {
             console.warn("shell: the config asks for an action the shell does not have:", action,
-                         "- known: app_grid, volume_up, volume_down, volume_mute, lock, notification_list,",
-                         "search, window_overview, switch_program, switch_program_back, empty_trash, quit_app")
+                         "- known: app_grid, volume_up, volume_down, volume_mute, brightness_up, brightness_down,",
+                         "media_play_pause, media_next, media_previous, lock, notification_list, search,",
+                         "window_overview, switch_program, switch_program_back, empty_trash, quit_app, force_quit")
+        }
+    }
+
+    function controlMedia(action) {
+        const players = Mpris.players.values
+        const player = players.find(p => p.isPlaying)
+            ?? players.find(p => p.canControl)
+            ?? players[0]
+            ?? null
+        if (player === null) {
+            return
+        }
+        if (action === "media_play_pause" && player.canTogglePlaying) {
+            player.togglePlaying()
+        } else if (action === "media_next" && player.canGoNext) {
+            player.next()
+        } else if (action === "media_previous" && player.canGoPrevious) {
+            player.previous()
         }
     }
 

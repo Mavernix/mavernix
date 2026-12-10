@@ -34,10 +34,17 @@ QtObject {
     property var listedFolder: null
 
     readonly property var orders: ["name", "added", "modified", "created", "kind"]
+    readonly property var displays: ["stack", "folder"]
     readonly property var views: ["fan", "grid", "list"]
 
     function isProgramFolder(folder) {
         return folder?.programs === true
+    }
+
+    // How the folder tile looks in the dock: "stack" (preview of contents) or "folder".
+    function displayOf(folder) {
+        const display = folder?.display ?? "stack"
+        return displays.includes(display) ? display : "stack"
     }
 
     // How the folder shows its entries: its `view`, if it is one of `views`.

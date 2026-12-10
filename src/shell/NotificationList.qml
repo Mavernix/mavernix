@@ -87,6 +87,7 @@ PanelWindow {
     margins.top: theme.panel?.height ?? 0
     implicitWidth: looks.width ?? 300
     exclusionMode: ExclusionMode.Ignore
+    WlrLayershell.namespace: "desktop-notifications"
     WlrLayershell.layer: WlrLayer.Top
     WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
     color: "transparent"
@@ -163,6 +164,8 @@ PanelWindow {
                 contentHeight: column.height
                 clip: true
                 visible: list.sections.length > 0
+
+                TrackpadScroll {}
 
                 Column {
                     id: column

@@ -21,6 +21,7 @@
 #include <wayfire/plugins/ipc/ipc-helpers.hpp>
 #include <wayfire/plugins/ipc/ipc-method-repository.hpp>
 #include <wayfire/render.hpp>
+#include <wayfire/scene-render.hpp>
 #include <wayfire/toplevel-view.hpp>
 #include <wayfire/view.hpp>
 
@@ -31,7 +32,7 @@ namespace window_pictures
 const std::string WRITE_METHOD = "window-pictures/write";
 const std::string PNG_FILE_ENDING = ".png";
 const std::string PLAIN_FILE_ENDING = ".rgba";
-const std::string PLAIN_FILE_WORD = "WINDOWPICTURE";
+const std::string PLAIN_FILE_WORD = "WINDOWPICTURE_P";
 
 static bool ends_with(const std::string& text, const std::string& ending)
 {
@@ -47,40 +48,166 @@ static bool write_plain(const std::string& path, const picture_t& picture)
     return file.good();
 }
 
-/** The window's contents at its output's density; empty if it has none. */
-static picture_t contents_of(wayfire_view view)
+/** Reads premultiplied RGBA8888 pixels from an auxilliary buffer. */
+static picture_t read_buffer_pixels(wf::auxilliary_buffer_t& buf)
 {
-    picture_t contents;
-    // Wayfire's take_snapshot() needs the window's output, which a window
-    // being taken away, or one on no screen, does not have.
+    picture_t result;
+    const auto size = buf.get_size();
+    if ((size.width <= 0) || (size.height <= 0))
+    {
+        return result;
+    }
+    wlr_texture* tex = buf.get_texture();
+    if (tex == nullptr)
+    {
+        return result;
+    }
+
+    result.width = size.width;
+    result.height = size.height;
+    result.pixels.resize(size_t(size.width) * size.height * 4);
+
+    // Bytes R, G, B, A: DRM names formats from the least significant byte.
+    wlr_texture_read_pixels_options options{};
+    options.data = result.pixels.data();
+    options.format = DRM_FORMAT_ABGR8888;
+    options.stride = uint32_t(size.width) * 4;
+    if (!wlr_texture_read_pixels(tex, &options))
+    {
+        return picture_t{};
+    }
+    return result;
+}
+
+/**
+ * Crops [left, top, part_w, part_h] from `snapshot` and downscales progressively
+ * on the GPU so wlr_texture_read_pixels only reads the small output texture.
+ * Falls back to CPU shrink_part() if offscreen buffer allocation fails.
+ */
+static picture_t capture_scaled(wayfire_view view, int largest_side, bool unpremultiply)
+{
+    picture_t empty;
     if (!view->is_mapped() || (view->get_output() == nullptr))
     {
-        return contents;
+        return empty;
     }
 
     wf::auxilliary_buffer_t snapshot;
     view->take_snapshot(snapshot);
     const auto size = snapshot.get_size();
-    if ((size.width <= 0) || (size.height <= 0))
+    if ((size.width <= 0) || (size.height <= 0) || (snapshot.get_texture() == nullptr))
     {
-        return contents;
+        return empty;
     }
 
-    contents.width = size.width;
-    contents.height = size.height;
-    contents.pixels.resize(size_t(size.width) * size.height * 4);
-
-    // Bytes R, G, B, A: DRM names formats from the least significant byte.
-    wlr_texture_read_pixels_options options{};
-    options.data = contents.pixels.data();
-    options.format = DRM_FORMAT_ABGR8888;
-    options.stride = uint32_t(size.width) * 4;
-    if (!wlr_texture_read_pixels(snapshot.get_texture(), &options))
+    // Cut away the shadow. The rectangles are in points, the contents in pixels.
+    const wf::geometry_t everything = view->get_surface_root_node()->get_bounding_box();
+    wf::geometry_t window = everything;
+    if (auto toplevel = wf::toplevel_cast(view))
     {
-        return picture_t{};
+        window = toplevel->get_geometry();
     }
 
-    return contents;
+    const double pixels_per_point = size.width / std::max(1.0, double(everything.width));
+    const int left = std::clamp(int((window.x - everything.x) * pixels_per_point), 0, size.width - 1);
+    const int top = std::clamp(int((window.y - everything.y) * pixels_per_point), 0, size.height - 1);
+    const int part_w = std::min(int(window.width * pixels_per_point), size.width - left);
+    const int part_h = std::min(int(window.height * pixels_per_point), size.height - top);
+    const int longer_side = std::max(part_w, part_h);
+    if (longer_side <= 0)
+    {
+        return empty;
+    }
+
+    const int divisor = std::max(longer_side, largest_side);
+    const int dst_w = std::max(1, part_w * largest_side / divisor);
+    const int dst_h = std::max(1, part_h * largest_side / divisor);
+
+    // Try GPU crop + progressive 2x bilinear downsample when cropping or shrinking.
+    const bool needs_gpu_pass = (dst_w < part_w) || (dst_h < part_h) ||
+                                (left != 0) || (top != 0) || (part_w != size.width) || (part_h != size.height);
+    if (needs_gpu_pass)
+    {
+        wf::auxilliary_buffer_t ping, pong;
+        wf::auxilliary_buffer_t* src_buf = &snapshot;
+        int cur_left = left, cur_top = top, cur_w = part_w, cur_h = part_h;
+        bool use_pong = false;
+        bool gpu_ok = true;
+
+        std::vector<wf::scene::render_instance_uptr> no_instances;
+        while ((cur_w > dst_w) || (cur_h > dst_h) || (src_buf == &snapshot))
+        {
+            const int next_w = (cur_w > dst_w * 2) ? (cur_w / 2) : dst_w;
+            const int next_h = (cur_h > dst_h * 2) ? (cur_h / 2) : dst_h;
+
+            wf::auxilliary_buffer_t* dst_buf = use_pong ? &pong : &ping;
+            if (dst_buf->allocate({next_w, next_h}) == wf::buffer_reallocation_result_t::FAILED)
+            {
+                gpu_ok = false;
+                break;
+            }
+
+            auto src_tex = wf::texture_t::from_aux(*src_buf);
+            if (!src_tex)
+            {
+                gpu_ok = false;
+                break;
+            }
+            src_tex->set_source_box(wlr_fbox{double(cur_left), double(cur_top), double(cur_w), double(cur_h)});
+            src_tex->set_filter_mode(WLR_SCALE_FILTER_BILINEAR);
+
+            wf::render_pass_params_t params;
+            params.instances = &no_instances;
+            params.target = wf::render_target_t{*dst_buf};
+            params.target.geometry = {0.0, 0.0, double(next_w), double(next_h)};
+            params.damage = wf::regionf_t{params.target.geometry};
+            params.background_color = {0.0, 0.0, 0.0, 0.0};
+            params.reference_output = view->get_output();
+            params.flags = wf::RPASS_CLEAR_BACKGROUND;
+
+            wf::render_pass_t pass{params};
+            pass.run_partial();
+            pass.add_texture(src_tex, params.target, params.target.geometry, params.damage);
+            if (!pass.submit())
+            {
+                gpu_ok = false;
+                break;
+            }
+
+            src_buf = dst_buf;
+            cur_left = 0;
+            cur_top = 0;
+            cur_w = next_w;
+            cur_h = next_h;
+            use_pong = !use_pong;
+
+            if ((cur_w == dst_w) && (cur_h == dst_h))
+            {
+                break;
+            }
+        }
+
+        if (gpu_ok)
+        {
+            picture_t small = read_buffer_pixels(*src_buf);
+            if (!small.pixels.empty())
+            {
+                if (unpremultiply)
+                {
+                    unpremultiply_rgba(small);
+                }
+                return small;
+            }
+        }
+    }
+
+    // Fallback: read full snapshot (already exact size if uncropped 1:1) and shrink on CPU.
+    const picture_t contents = read_buffer_pixels(snapshot);
+    if (contents.pixels.empty())
+    {
+        return empty;
+    }
+    return shrink_part(contents, left, top, part_w, part_h, largest_side, unpremultiply);
 }
 
 class plugin_t : public wf::plugin_interface_t
@@ -99,31 +226,10 @@ class plugin_t : public wf::plugin_interface_t
                 "window-pictures/write needs a path ending in .png or .rgba and a largest_side above 0");
         }
 
-        const picture_t contents = contents_of(view);
-        if (contents.pixels.empty())
-        {
-            return wf::ipc::json_error("the window has no contents to take a picture of");
-        }
-
-        // Cut away the shadow. The rectangles are in points, the contents in
-        // pixels.
-        const wf::geometry_t everything = view->get_surface_root_node()->get_bounding_box();
-        wf::geometry_t window = everything;
-        if (auto toplevel = wf::toplevel_cast(view))
-        {
-            window = toplevel->get_geometry();
-        }
-
-        const double pixels_per_point = contents.width / std::max(1.0, double(everything.width));
-        const int left = std::clamp(int((window.x - everything.x) * pixels_per_point), 0, contents.width - 1);
-        const int top = std::clamp(int((window.y - everything.y) * pixels_per_point), 0, contents.height - 1);
-        const int width = std::min(int(window.width * pixels_per_point), contents.width - left);
-        const int height = std::min(int(window.height * pixels_per_point), contents.height - top);
-
-        picture_t small = shrink_part(contents, left, top, width, height, largest_side);
+        picture_t small = capture_scaled(view, largest_side, !as_plain_pixels);
         if (small.pixels.empty())
         {
-            return wf::ipc::json_error("the window is empty");
+            return wf::ipc::json_error("the window has no contents to take a picture of");
         }
 
         if (as_plain_pixels)

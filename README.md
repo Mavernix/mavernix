@@ -5,7 +5,7 @@
 <h1 align="center">Mavernix</h1>
 
 <p align="center">
-  <b>Turns your desktop more… lickable.</b><br>
+  <b>Turns your desktop more… lickable. now more polished and with added themes!</b><br>
   <a href="docs/building.md">Install</a> · <a href="docs/usage.md">Use</a> · <a href="docs/themes/README.md">Themes</a> · <a href="CONTRIBUTING.md">Contribute</a>
 </p>
 
@@ -19,6 +19,7 @@ On a fresh install it looks pretty plain, and that's on purpose. The fun starts 
 
 | Your installer | Turns into | Status |
 |---|---|---|
+| macOS 10.14 Mojave | Mojave, light and dark | supported |
 | OS X 10.9.5 Mavericks | Sea Lion, light and dark | supported |
 | Mac OS X 10.3 Panther | | soon |
 | Mac OS 9 | | maybe.. |
@@ -51,6 +52,6 @@ Bug reports, themes and docs fixes are all welcome, and you don't need to know a
 
 ## License
 
-GPL-3.0-or-later, see [LICENSE](LICENSE). Two compositor plugins are based on Wayfire's and keep its MIT license too (`src/compositor/*/LICENSE-wayfire`).
+GPL-3.0-or-later, see [LICENSE](LICENSE). Two compositor plugins are based on Wayfire's and keep its MIT license too (`src/compositor/*/LICENSE-wayfire`). The Theme Installer's LZFSE decoder is a port of Apple's [lzfse](https://github.com/lzfse/lzfse) and keeps its BSD-3-Clause license too (at the top of `src/apps/theme-installer/backend/apple_lzfse.py`).
 
-Mavernix is not affiliated with or endorsed by Apple Inc. Mac and OS X are trademarks of Apple Inc.
+Mavernix is not affiliated with or endorsed by Apple Inc. Mac, macOS and OS X are trademarks of Apple Inc.

@@ -24,6 +24,9 @@ Item {
     property string moreLabel: "%1"
     // How far the fan has risen out of its tile, from 0 to 1.
     property real shown: 1
+    property real freeHeight: 800
+    property real freeWidth: 1280
+    property real anchorScreenX: 640
 
     signal fileChosen(string path)
     signal folderChosen()
@@ -31,17 +34,45 @@ Item {
     readonly property var looks: settings.theme.dock.folder?.fan ?? ({})
     readonly property var labelLooks: looks.label ?? settings.theme.dock.label
     readonly property var font: settings.theme.fonts.dock_folder ?? settings.theme.fonts.interface
+    readonly property var previewFrame: settings.theme.desktop?.icons?.preview_frame ?? null
     readonly property string themeDirectory: settings.theme_directory
 
-    readonly property real iconSize: looks.icon_size ?? 48
-    readonly property real pitch: looks.pitch ?? (iconSize + 4)
-    // In degrees; 0 gives a straight column.
-    readonly property real turnPerEntry: looks.turn_per_entry ?? 0
-
-    // The folder entry included.
-    readonly property int mostEntries: looks.most_entries ?? 8
-    readonly property int shownFiles: Math.min(entries.length, mostEntries - 1)
+    readonly property real baseIconSize: looks.icon_size ?? 64
+    readonly property real basePitch: looks.pitch ?? (baseIconSize + 4)
+    readonly property real minFitScale: 0.72
+    // Allow at least 16 entries (or higher if theme requests) fitted within freeHeight.
+    readonly property int hardCap: Math.max(looks.most_entries ?? 16, 16)
+    readonly property int wantedEntries: Math.min(entries.length + 1, hardCap)
+    readonly property int maxFitting: freeHeight > 0
+        ? Math.max(2, Math.floor((freeHeight - 16) / (basePitch * minFitScale)))
+        : hardCap
+    readonly property int totalShownEntries: Math.max(1, Math.min(wantedEntries, maxFitting))
+    readonly property int shownFiles: Math.max(0, Math.min(entries.length, totalShownEntries - 1))
     readonly property int hiddenFiles: entries.length - shownFiles
+
+    readonly property real fanScale: freeHeight > 0 && totalShownEntries > 0
+        ? Math.max(minFitScale, Math.min(1.0, (freeHeight - 16) / (totalShownEntries * basePitch)))
+        : 1.0
+    readonly property real iconSize: baseIconSize * fanScale
+    readonly property real pitch: basePitch * fanScale
+
+    // In degrees; 0 gives a straight column. Bend left if too close to right screen edge.
+    readonly property real rawTurnPerEntry: looks.turn_per_entry ?? 0
+    readonly property real turnPerEntry: {
+        if (rawTurnPerEntry === 0) {
+            return 0
+        }
+        const totalAngle = (totalShownEntries - 1) * Math.abs(rawTurnPerEntry) * Math.PI / 180
+        const radius = pitch / Math.sin(Math.abs(rawTurnPerEntry) * Math.PI / 180)
+        const reachX = radius * (1 - Math.cos(totalAngle))
+        if (anchorScreenX + reachX + iconSize / 2 > freeWidth - 16) {
+            return -rawTurnPerEntry
+        }
+        return rawTurnPerEntry
+    }
+    readonly property real maxLabelWidth: looks.label_width ?? 240
+    readonly property real labelGap: looks.label_gap ?? 5
+    readonly property bool labelsOnRight: anchorScreenX - iconSize / 2 - labelGap - maxLabelWidth < 16
 
     // The middle and turn of the entry at a place along the fan (fractional
     // while it rises). The entries lie on an arc, like spokes of a circle.
@@ -72,26 +103,26 @@ Item {
             x: place.x
             y: place.y
             rotation: place.turn
-            opacity: fan.shown
+            antialiasing: true
+            scale: 0.75 + 0.25 * fan.shown
+            // Become solid promptly after leaving the dock to prevent translucent smearing.
+            opacity: Math.min(1, fan.shown * 3.5)
 
             readonly property bool hasOwnPicture: file === null && fan.looks.open_image !== undefined
             readonly property real pictureSize:
-                hasOwnPicture ? (fan.looks.open_image_size ?? fan.iconSize) : fan.iconSize
-            Image {
+                (hasOwnPicture ? (fan.looks.open_image_size ?? fan.baseIconSize) * fan.fanScale : fan.iconSize)
+
+            FolderEntryVisual {
                 x: -width / 2
                 y: -height / 2
                 width: entry.pictureSize
                 height: entry.pictureSize
-                sourceSize: Qt.size(width, height)
-                source: {
-                    if (entry.hasOwnPicture) {
-                        return "file://" + fan.themeDirectory + "/" + fan.looks.open_image
-                    }
-                    if (entry.file === null) {
-                        return themeIcons.path("folder-open")
-                    }
-                    return themeIcons.forFolderEntry(entry.file)
-                }
+                file: entry.file
+                icons: themeIcons
+                ownPicture: entry.hasOwnPicture ? ("file://" + fan.themeDirectory + "/" + fan.looks.open_image) : ""
+                previewFrame: fan.previewFrame
+                showPhotoPreview: true
+                drawnSize: entry.pictureSize
                 opacity: press.pressed ? 0.6 : 1
             }
 
@@ -101,13 +132,16 @@ Item {
                 height: fan.labelLooks.height ?? 20
                 radius: height / 2
                 color: ThemeValues.color(fan.labelLooks.background)
-                x: -fan.iconSize / 2 - (fan.looks.label_gap ?? 4) - width
+                x: fan.labelsOnRight
+                    ? (fan.iconSize / 2 + fan.labelGap)
+                    : (-fan.iconSize / 2 - fan.labelGap - width)
                 y: -height / 2 - (fan.looks.label_lift ?? 0)
+                opacity: Math.max(0, Math.min(1, (fan.shown - 0.2) / 0.55))
 
                 Text {
                     id: name
                     anchors.centerIn: parent
-                    width: Math.min(implicitWidth, fan.looks.label_width ?? 240)
+                    width: Math.min(implicitWidth, fan.maxLabelWidth)
                     elide: Text.ElideMiddle
                     text: {
                         if (entry.file !== null) {
@@ -124,9 +158,9 @@ Item {
 
             MouseArea {
                 id: press
-                x: bubble.x
+                x: Math.min(-fan.iconSize / 2, bubble.x)
                 y: -fan.iconSize / 2
-                width: fan.iconSize / 2 - bubble.x
+                width: Math.max(fan.iconSize / 2, bubble.x + bubble.width) - x
                 height: fan.iconSize
                 onClicked: {
                     if (entry.file !== null) {

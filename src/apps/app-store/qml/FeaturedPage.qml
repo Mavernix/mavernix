@@ -22,6 +22,8 @@ Flickable {
     clip: true
     boundsBehavior: Flickable.StopAtBounds
 
+    TrackpadScroll {}
+
     component TileGrid: Flow {
         required property var tiles
         width: parent.width

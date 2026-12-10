@@ -1,0 +1,4 @@
+# The Mojave Dark desktop. Everything else is shared with mojave.toml.
+
+based_on = "mojave"
+theme = "mojave-dark"

@@ -45,6 +45,7 @@ height_above_base = [1.0, -4]  # the shelf's height is the base plus this
 [dock.shelf]
 shape = "box"
 height_above_base = [1.0, -4]
+flat_bottom = false       # optional: true keeps bottom corners square and flush with the screen's edge
 background = { color = "#2b3138e6", radius = 10 }
 ```
 
@@ -99,6 +100,7 @@ full_icon = "user-trash-full"
 background = "#1e1e1e99"  # a bubble with fully round ends
 text_color = "#ffffff"
 height = 20
+corner_radius = 5         # optional; height / 2 (round ends) if left out
 padding = 11              # space beside the text
 pointer_width = 12        # a triangle under the bubble's middle; 0 for none
 pointer_height = 6
@@ -170,7 +172,7 @@ open_image = "images/folder-open-tile.png"   # optional: the tile's picture whil
 icon_size = 40
 pitch = 46                # from one entry to the next
 turn_per_entry = 0        # degrees each entry turns past the one below it, which bends the fan's line into an arc; 0 is a straight column
-most_entries = 8          # the most entries the fan shows, counting the last one, which opens the folder and says how many files aren't shown
+most_entries = 16         # the most entries the fan shows, counting the last one, which opens the folder and says how many files aren't shown (also bounded by screen height)
 label_gap = 6             # between a name's bubble and its icon
 label_lift = 0            # optional: how far the bubble's middle stands above the icon's
 label_width = 220         # longer names get cut in the middle

@@ -1,0 +1,1017 @@
+# Corrections applied to previously imported Mojave themes at login.
+
+[[update]]
+revision = 1
+
+[[update.corrections]]
+table = "dock"
+key = "base"
+was = 4
+now = [0.06, 4]
+
+[[update.corrections]]
+table = "dock"
+key = "end_padding"
+was = 8
+now = [0.15, 4]
+
+[[update.corrections]]
+table = "dock"
+key = "magnification_reach"
+was = 85
+now = 3
+
+[[update.corrections]]
+table = "dock"
+key = "magnification_ramp_ms"
+was = 150
+now = [1, 42]
+
+[[update.corrections]]
+table = "dock.shelf"
+key = "height_above_base"
+was = [1.0, 2]
+now = [1.0, 0]
+
+[[update]]
+revision = 2
+
+[[update.corrections]]
+table = "controls.popup_button"
+key = "slice"
+was = [5, 8, 5, 16]
+now = [5, 8, 5, 12]
+
+[[update]]
+revision = 3
+
+[update.settings."dock.shelf"]
+flat_bottom = true
+
+[[update.corrections]]
+table = "dock"
+key = "base"
+was = [0.06, 4]
+now = [0.08, 4]
+
+[[update.corrections]]
+table = "dock"
+key = "end_padding"
+was = [0.15, 4]
+now = [0.16, 4]
+
+[[update.corrections]]
+table = "dock.shelf"
+key = "height_above_base"
+was = [1.0, 0]
+now = [1.0, 2]
+
+[[update.corrections]]
+table = "dock.separator"
+key = "bottom"
+was = 10
+now = 8
+
+[[update.corrections]]
+table = "dock.separator"
+key = "top_gap"
+was = 10
+now = 8
+
+[[update.corrections]]
+table = "dock.shelf"
+key = "background"
+was = { color = "#f0f0f299", radius = 14, border = { color = "#ffffff66", width = 1 } }
+now = { color = "#f0f0f299", radius = 5, border = { color = "#ffffff66", width = 1 } }
+themes = ["mojave"]
+
+[[update.corrections]]
+table = "dock.shelf"
+key = "background"
+was = { color = "#1e1e20a8", radius = 14, border = { color = "#ffffff29", width = 1 } }
+now = { color = "#1e1e20a8", radius = 5, border = { color = "#ffffff29", width = 1 } }
+themes = ["mojave-dark"]
+
+[[update]]
+revision = 4
+
+[[update.corrections]]
+table = "dock"
+key = "base"
+was = [0.08, 4]
+now = [0.0, 9]
+
+[[update.corrections]]
+table = "dock.shelf"
+key = "height_above_base"
+was = [1.0, 2]
+now = [1.0, -2]
+
+[[update.corrections]]
+table = "dock.separator"
+key = "top_gap"
+was = 8
+now = 6
+
+# Sea Lion's icon proportions: tiles hardly wider than their icons.
+[[update]]
+revision = 5
+
+[[update.corrections]]
+table = "dock"
+key = "icon_size"
+was = 54
+now = 64
+
+[[update.corrections]]
+table = "dock"
+key = "compact_icon_size"
+was = 38
+now = 52
+
+[[update.corrections]]
+table = "dock"
+key = "compact_up_to_height"
+was = 600
+now = 800
+
+[[update.corrections]]
+table = "dock"
+key = "tile_margin"
+was = 5
+now = 1
+
+[[update.corrections]]
+table = "dock"
+key = "base"
+was = [0.0, 9]
+now = [0.0, 6]
+
+[[update.corrections]]
+table = "dock"
+key = "end_padding"
+was = [0.16, 4]
+now = [0.0, 8]
+
+[[update.corrections]]
+table = "dock"
+key = "largest_icon_size"
+was = 110
+now = 128
+
+[[update.corrections]]
+table = "dock"
+key = "pressed_darken"
+was = 0.45
+now = 0.4
+
+[[update.corrections]]
+table = "dock.shelf"
+key = "height_above_base"
+was = [1.0, -2]
+now = [1.0, 4]
+
+[[update.corrections]]
+table = "dock.separator"
+key = "width"
+was = 0.4
+now = 0.5
+
+[[update.corrections]]
+table = "dock.separator"
+key = "bottom"
+was = 8
+now = 6
+
+[[update.corrections]]
+table = "dock.separator"
+key = "top_gap"
+was = 6
+now = 4
+
+# Spotlight as since OS X 10.10: a wide bar in the upper middle of the screen,
+# with the kinds' names over their results.
+[[update]]
+revision = 6
+
+[update.settings.search]
+placement = "centered"
+top_share = 0.27
+headings = "above"
+heading_row_height = 24
+field_font_size = 20
+field_icon_size = 22
+field_icon_inset = 12
+
+[update.settings."search.box"]
+corner_radius = 12
+
+[[update.corrections]]
+table = "search"
+key = "width"
+was = 520
+now = 680
+
+[[update.corrections]]
+table = "search"
+key = "header_height"
+was = 44
+now = 56
+
+[[update.corrections]]
+table = "search"
+key = "field_inset"
+was = 10
+now = 8
+
+[[update.corrections]]
+table = "search"
+key = "field_right"
+was = 10
+now = 8
+
+[[update.corrections]]
+table = "search"
+key = "field_height"
+was = 28
+now = 40
+
+[[update.corrections]]
+table = "search"
+key = "field_text_baseline_row"
+was = 19
+now = 27
+
+[[update.corrections]]
+table = "search"
+key = "field_text_inset"
+was = 10
+now = 42
+
+[[update.corrections]]
+table = "search"
+key = "row_height"
+was = 22
+now = 24
+
+[[update.corrections]]
+table = "search"
+key = "row_gap"
+was = 2
+now = 0
+
+[[update.corrections]]
+table = "search"
+key = "kind_gap"
+was = 8
+now = 0
+
+[[update.corrections]]
+table = "search"
+key = "icon_size"
+was = 16
+now = 20
+
+[[update.corrections]]
+table = "search"
+key = "icon_inset"
+was = 10
+now = 14
+
+[[update.corrections]]
+table = "search"
+key = "name_inset"
+was = 34
+now = 44
+
+[[update.corrections]]
+table = "search"
+key = "field"
+was = { color = "#ffffffff", radius = 6, border = { width = 1, color = "#ccccccff" } }
+now = { color = "#00000000", radius = 0 }
+themes = ["mojave"]
+
+[[update.corrections]]
+table = "search"
+key = "field"
+was = { color = "#1e1e1eff", radius = 6, border = { width = 1, color = "#ffffff19" } }
+now = { color = "#00000000", radius = 0 }
+themes = ["mojave-dark"]
+
+# Keep the floating Spotlight bar seamless across its rounded corners, with
+# a deeper floating shadow and room between result sections.
+[[update]]
+revision = 7
+
+[update.settings."search.box"]
+shadow = { color = "#00000066", offset = [0, 14], blur = 28 }
+
+[[update.corrections]]
+table = "search"
+key = "header_background"
+was = { color = "#f4f4f6eb" }
+now = { color = "#00000000" }
+themes = ["mojave"]
+
+[[update.corrections]]
+table = "search"
+key = "header_background"
+was = { color = "#28282aeb" }
+now = { color = "#00000000" }
+themes = ["mojave-dark"]
+
+[[update.corrections]]
+table = "search"
+key = "kind_gap"
+was = 0
+now = 8
+
+# Fix #RRGGBBAA colours in System Preferences and Kvantum, translucent vibrancy
+# across overlays, clean toolbar button slices, and extract full Mojave icons.
+[[update]]
+revision = 8
+import_brings = [
+    "All Mojave menu bar status icons (Wi-Fi, Bluetooth, Volume, Battery, Spotlight, Notifications)",
+    "Mojave Volume HUD speaker artwork and power/logout dialog icons",
+    "Clean toolbar buttons and System Preferences pane icons (Theme, Extensions, Windows, Spotlight)",
+]
+
+[[update.corrections]]
+table = "controls.tool_button"
+key = "slice"
+was = [5, 8, 5, 8]
+now = [5, 5, 5, 5]
+
+[[update.corrections]]
+table = "controls"
+key = "window_color"
+was = "#ecececff"
+now = "#ececec"
+themes = ["mojave"]
+
+[[update.corrections]]
+table = "controls"
+key = "window_color"
+was = "#323232ff"
+now = "#323232"
+themes = ["mojave-dark"]
+
+[[update.corrections]]
+table = "controls"
+key = "base_color"
+was = "#ffffffff"
+now = "#ffffff"
+themes = ["mojave"]
+
+[[update.corrections]]
+table = "controls"
+key = "base_color"
+was = "#1e1e1eff"
+now = "#1e1e1e"
+themes = ["mojave-dark"]
+
+[[update.corrections]]
+table = "controls"
+key = "text_color"
+was = "#000000d8"
+now = "#242424"
+themes = ["mojave"]
+
+[[update.corrections]]
+table = "controls"
+key = "text_color"
+was = "#ffffffd8"
+now = "#e0e0e0"
+themes = ["mojave-dark"]
+
+[[update.corrections]]
+table = "controls"
+key = "highlight_color"
+was = "#3b99fcff"
+now = "#007aff"
+themes = ["mojave"]
+
+[[update.corrections]]
+table = "controls"
+key = "highlight_color"
+was = "#25adff7f"
+now = "#0a84ff"
+themes = ["mojave-dark"]
+
+[[update.corrections]]
+table = "settings.overview"
+key = "stripe"
+was = "#ecececff"
+now = "#ececec"
+themes = ["mojave"]
+
+[[update.corrections]]
+table = "settings.overview"
+key = "stripe"
+was = "#323232ff"
+now = "#323232"
+themes = ["mojave-dark"]
+
+[[update.corrections]]
+table = "settings.overview"
+key = "line_colors"
+was = ["#ccccccff", "#ccccccff"]
+now = ["#cccccc", "#cccccc"]
+themes = ["mojave"]
+
+[[update.corrections]]
+table = "settings.overview"
+key = "line_colors"
+was = ["#ffffff19", "#ffffff19"]
+now = ["#464646", "#464646"]
+themes = ["mojave-dark"]
+
+[[update.corrections]]
+table = "settings.overview"
+key = "light_line_colors"
+was = ["#ecececff", "#ffffff"]
+now = ["#ececec", "#ffffff"]
+themes = ["mojave"]
+
+[[update.corrections]]
+table = "settings.overview"
+key = "light_line_colors"
+was = ["#323232ff", "#1e1e20"]
+now = ["#323232", "#1e1e20"]
+themes = ["mojave-dark"]
+
+[[update.corrections]]
+table = "settings.overview"
+key = "label_color"
+was = "#000000d8"
+now = "#242424"
+themes = ["mojave"]
+
+[[update.corrections]]
+table = "settings.overview"
+key = "label_color"
+was = "#ffffffd8"
+now = "#e0e0e0"
+themes = ["mojave-dark"]
+
+[[update.corrections]]
+table = "menu"
+key = "background"
+was = "#f4f4f6eb"
+now = "#f4f4f6cc"
+themes = ["mojave"]
+
+[[update.corrections]]
+table = "menu"
+key = "background"
+was = "#28282aeb"
+now = "#28282acc"
+themes = ["mojave-dark"]
+
+[[update.corrections]]
+table = "search.box"
+key = "background"
+was = "#f4f4f6eb"
+now = "#f4f4f6cc"
+themes = ["mojave"]
+
+[[update.corrections]]
+table = "search.box"
+key = "background"
+was = "#28282aeb"
+now = "#28282acc"
+themes = ["mojave-dark"]
+
+[[update.corrections]]
+table = "dock.menu"
+key = "background"
+was = "#f4f4f6eb"
+now = "#f4f4f6cc"
+themes = ["mojave"]
+
+[[update.corrections]]
+table = "dock.menu"
+key = "background"
+was = "#28282aeb"
+now = "#28282acc"
+themes = ["mojave-dark"]
+
+# Fix premultiplied GA8 artwork, tab pane slice for Qt/GTK, and dark sidebar icon tint.
+[[update]]
+revision = 9
+import_brings = [
+    "Visible inactive traffic-light buttons and properly decoded dark-mode CoreUI controls",
+    "Light-tinted sidebar icons in Mojave Dark (Dolphin Places)",
+]
+
+[[update.corrections]]
+table = "controls.tabs"
+key = "pane_slice"
+was = [6, 6, 6, 6]
+now = [3, 3, 3, 3]
+
+# Exact 2:1 control pairs, trimmed transparent bezels, and proper popup right cap slice.
+[[update]]
+revision = 10
+import_brings = [
+    "Trimmed 2:1 button, dropdown, and slider control images for crisp Qt/GTK rendering",
+]
+
+[[update.corrections]]
+table = "controls.button"
+key = "slice"
+was = [5, 8, 5, 8]
+now = [5, 5, 5, 5]
+
+[[update.corrections]]
+table = "controls.popup_button"
+key = "slice"
+was = [5, 8, 5, 12]
+now = [5, 18, 5, 6]
+
+[[update]]
+revision = 11
+import_brings = [
+    "Properly aligned Arrow, I-beam, and spinning wait cursors from SkyLight CursorAsset",
+]
+
+# Yosemite-Mojave Mission Control: full-screen wallpaper in place with cached
+# blur/veil and translucent Spaces strip.
+[[update]]
+revision = 12
+
+[update.settings."window_overview"]
+stage_blur = 14
+
+[update.settings."window_overview.strip"]
+bottom_padding = 38
+
+[[update.corrections]]
+table = "window_overview"
+key = "stage_scale"
+was = 0.697
+now = 1.0
+
+[[update.corrections]]
+table = "window_overview"
+key = "stage_top_share"
+was = 0.1775
+now = 0.0
+
+[[update.corrections]]
+table = "window_overview"
+key = "windows_top_share"
+was = 0.206
+now = 0.19
+
+[[update.corrections]]
+table = "window_overview"
+key = "windows_bottom_share"
+was = 0.769
+now = 0.85
+
+[[update.corrections]]
+table = "window_overview"
+key = "windows_side_margin"
+was = 28
+now = 36
+
+[[update]]
+revision = 13
+themes = ["mojave"]
+
+[update.settings."window_overview"]
+stage_veil = "#0000002e"
+
+[update.settings."window_overview.strip"]
+background = { color = "#f5f5f738" }
+separator = "#ffffff33"
+
+[[update]]
+revision = 14
+themes = ["mojave-dark"]
+
+[update.settings."window_overview"]
+stage_veil = "#0000004d"
+
+[update.settings."window_overview.strip"]
+background = { color = "#1c1c1e66" }
+separator = "#ffffff1f"
+
+# Yosemite-Catalina Mission Control hover look: blue border, square-ish translucent
+# title label on hover, and no close button over hovered windows.
+[[update]]
+revision = 15
+
+[update.settings."window_overview"]
+close_button = false
+hover_label = { background = { color = "#dcdce0d6", radius = 5, border = { color = "#00000026", width = 1 } }, text_color = "#1d1d1f", padding = 10, height = 24 }
+
+[[update.corrections]]
+table = "window_overview"
+key = "selection"
+was = { color = "#00000000", radius = 10, border = { color = "#ffffffb0", width = 4 } }
+now = { color = "#00000000", radius = 6, border = { color = "#2e8bf7eb", width = 4 } }
+
+[[update.corrections]]
+table = "window_overview"
+key = "selection_reach"
+was = 7
+now = 4
+
+# Remove excessive bottom padding on Mojave notification banners.
+[[update]]
+revision = 16
+
+[[update.corrections]]
+table = "notifications.banner"
+key = "heights"
+was = [64, 80, 96]
+now = [52, 58, 70]
+
+[[update.corrections]]
+table = "notifications.banner"
+key = "icon_inset"
+was = [12, 12]
+now = [12, 10]
+
+[[update.corrections]]
+table = "notifications.banner"
+key = "title_baseline_row"
+was = 24
+now = 23
+
+[[update.corrections]]
+table = "notifications.banner"
+key = "text_baseline_row"
+was = 40
+now = 39
+
+# Match Mojave 24 px menu bar height, smaller Spotlight glyph, and tighter Dock padding.
+[[update]]
+revision = 17
+
+[[update.corrections]]
+table = "panel"
+key = "height"
+was = 22
+now = 24
+
+[[update.corrections]]
+table = "dock"
+key = "base"
+was = [0.0, 6]
+now = [0.0, 5]
+
+[[update.corrections]]
+table = "dock"
+key = "end_padding"
+was = [0.0, 8]
+now = [0.0, 3]
+
+[[update.corrections]]
+table = "dock.shelf"
+key = "height_above_base"
+was = [1.0, 4]
+now = [1.0, 1]
+
+[[update.corrections]]
+table = "dock.indicator"
+key = "center_height"
+was = 4
+now = 3
+
+[[update.corrections]]
+table = "dock.separator"
+key = "bottom"
+was = 6
+now = 5
+
+# An opaque menu bar base (translucency comes from the setting), a solid line
+# under it, and a dark hairline above windows instead of a pale one.
+[[update]]
+revision = 18
+
+[[update.corrections]]
+table = "panel"
+key = "separator"
+was = ["#0000001c"]
+now = ["#b4b4b8"]
+themes = ["mojave"]
+
+[[update.corrections]]
+table = "panel"
+key = "separator"
+was = ["#ffffff14"]
+now = ["#0a0a0b"]
+themes = ["mojave-dark"]
+
+[[update.corrections]]
+table = "window.frame"
+key = "rim"
+was = ["#ffffff66", "#00000042", "#00000054"]
+now = ["#00000026", "#00000042", "#00000054"]
+themes = ["mojave"]
+
+[[update.corrections]]
+table = "window.frame"
+key = "rim"
+was = ["#ffffff29", "#00000042", "#00000054"]
+now = ["#00000059", "#00000042", "#00000054"]
+themes = ["mojave-dark"]
+
+[[update.corrections]]
+table = "window.titlebar"
+key = "highlight"
+was = ["#ffffff22"]
+now = ["#ffffff14"]
+themes = ["mojave-dark"]
+
+# Flush maximized windows against the top of the Mojave Dock shelf.
+[[update]]
+revision = 19
+
+[[update.corrections]]
+table = "dock"
+key = "headroom"
+was = 6
+now = 1
+
+# Post-Yosemite recessed segment track for the Mojave volume HUD.
+[[update]]
+revision = 20
+
+[update.settings."volume_display.segments"]
+track_padding = 1
+track_radius = 2
+
+[[update.corrections]]
+table = "volume_display.segments"
+key = "width"
+was = 7
+now = 9
+
+[[update.corrections]]
+table = "volume_display.segments"
+key = "height"
+was = 9
+now = 6
+
+[[update.corrections]]
+table = "volume_display.segments"
+key = "pitch"
+was = 9
+now = 10
+
+[[update.corrections]]
+table = "volume_display.segments"
+key = "left"
+was = 29
+now = 20
+
+[[update.corrections]]
+table = "volume_display.segments"
+key = "top"
+was = 164
+now = 168
+
+[[update]]
+revision = 21
+themes = ["mojave"]
+
+[update.settings."volume_display.segments"]
+track_color = "#00000028"
+
+[[update.corrections]]
+table = "volume_display.segments"
+key = "color"
+was = "#1d1d1f"
+now = "#3c3c40cc"
+
+[[update.corrections]]
+table = "volume_display.segments"
+key = "empty_color"
+was = "#00000018"
+now = "#00000000"
+
+[[update]]
+revision = 22
+themes = ["mojave-dark"]
+
+[update.settings."volume_display.segments"]
+track_color = "#00000080"
+
+[[update.corrections]]
+table = "volume_display.segments"
+key = "color"
+was = "#ffffffeb"
+now = "#ffffffa6"
+
+[[update.corrections]]
+table = "volume_display.segments"
+key = "empty_color"
+was = "#ffffff1c"
+now = "#00000000"
+
+# Yosemite-Mojave lock screen: clear desktop wallpaper, floating avatar/name/glass field, no grey square.
+[[update]]
+revision = 23
+
+[update.settings.lock]
+text_shadow_color = "#00000080"
+
+[[update.corrections]]
+table = "fonts"
+key = "lock_name"
+was = { family = "System Font", size = 13, bold = true }
+now = { family = "System Font", size = 20 }
+
+[[update.corrections]]
+table = "lock"
+key = "backdrop_veil"
+was = { gradient = ["#00000099", "#000000c2"] }
+now = { color = "#00000000" }
+
+[[update.corrections]]
+table = "lock"
+key = "name_baseline"
+was = 145
+now = 146
+
+[[update.corrections]]
+table = "lock.box"
+key = "width"
+was = 240
+now = 280
+
+[[update.corrections]]
+table = "lock.box"
+key = "height"
+was = 240
+now = 220
+
+[[update.corrections]]
+table = "lock.box"
+key = "center_y"
+was = 0.40
+now = 0.46
+
+[[update.corrections]]
+table = "lock.picture"
+key = "size"
+was = 84
+now = 96
+
+[[update.corrections]]
+table = "lock.picture"
+key = "top"
+was = 38
+now = 20
+
+[[update.corrections]]
+table = "lock.field"
+key = "top"
+was = 184
+now = 166
+
+[[update.corrections]]
+table = "lock.field"
+key = "width"
+was = 164
+now = 190
+
+[[update.corrections]]
+table = "lock.field"
+key = "height"
+was = 22
+now = 24
+
+[[update.corrections]]
+table = "lock.field"
+key = "text_inset"
+was = 6
+now = 10
+
+[[update.corrections]]
+table = "lock.field"
+key = "focus_rings"
+was = ["#007aff"]
+now = []
+
+[[update.corrections]]
+table = "lock.field"
+key = "focus_rings"
+was = ["#0a84ff"]
+now = []
+
+[[update.corrections]]
+table = "lock.field"
+key = "fill"
+was = { color = "#ffffff", radius = 4, border = { width = 1, color = "#c6c6c8" } }
+now = { color = "#ffffff38", radius = 5, border = { width = 1, color = "#ffffff4d" } }
+
+[[update.corrections]]
+table = "lock.field"
+key = "fill"
+was = { color = "#1e1e1e", radius = 4, border = { width = 1, color = "#48484a" } }
+now = { color = "#ffffff38", radius = 5, border = { width = 1, color = "#ffffff4d" } }
+
+[[update.corrections]]
+table = "lock.field"
+key = "placeholder_color"
+was = "#6e6e73"
+now = "#ffffffa6"
+
+[[update.corrections]]
+table = "lock.field"
+key = "placeholder_color"
+was = "#98989d"
+now = "#ffffffa6"
+
+[[update.corrections]]
+table = "lock.clock"
+key = "color"
+was = "#ffffff99"
+now = "#ffffffd8"
+
+[[update]]
+revision = 24
+themes = ["mojave"]
+
+[[update.corrections]]
+table = "lock"
+key = "text_color"
+was = "#1d1d1f"
+now = "#ffffff"
+
+[[update.corrections]]
+table = "lock.box"
+key = "fill"
+was = { color = "#f2f3f5", radius = 8 }
+now = { color = "#00000000" }
+
+[[update.corrections]]
+table = "lock.box"
+key = "fill"
+was = { gradient = ["#f2f3f5", "#e5e6e8"], radius = 8 }
+now = { color = "#00000000" }
+
+[[update]]
+revision = 25
+themes = ["mojave-dark"]
+
+[[update.corrections]]
+table = "lock"
+key = "text_color"
+was = "#ffffffeb"
+now = "#ffffff"
+
+[[update.corrections]]
+table = "lock.box"
+key = "fill"
+was = { gradient = ["#2c2c2e", "#232325"], radius = 8 }
+now = { color = "#00000000" }
+
+[[update]]
+revision = 26
+themes = ["mojave"]
+
+[[update.corrections]]
+table = "lock"
+key = "text_color"
+was = "#000000d8"
+now = "#ffffff"
+
+[[update.corrections]]
+table = "lock.field"
+key = "fill"
+was = { color = "#ffffff", radius = 4, border = { width = 1, color = "#ccccccff" } }
+now = { color = "#ffffff38", radius = 5, border = { width = 1, color = "#ffffff4d" } }
+
+[[update.corrections]]
+table = "lock.field"
+key = "placeholder_color"
+was = "#0000007f"
+now = "#ffffffa6"
+
+[[update]]
+revision = 27
+themes = ["mojave-dark"]
+
+[[update.corrections]]
+table = "lock"
+key = "text_color"
+was = "#ffffffd8"
+now = "#ffffff"
+
+[[update.corrections]]
+table = "lock.field"
+key = "fill"
+was = { color = "#1e1e1e", radius = 4, border = { width = 1, color = "#ffffff19" } }
+now = { color = "#ffffff38", radius = 5, border = { width = 1, color = "#ffffff4d" } }
+
+[[update.corrections]]
+table = "lock.field"
+key = "placeholder_color"
+was = "#ffffff8c"
+now = "#ffffffa6"
