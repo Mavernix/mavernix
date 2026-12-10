@@ -359,8 +359,9 @@ restores the original material and keeps the blur choice for later. The
 Dock's blur doesn't depend on the menu bar's translucency.
 `blur.panel` and `blur.dock` only say that a surface can blur; on their own
 they blur nothing, so older imports that set them stay unblurred.
-It uses Wayfire's `blur` plugin with an explicit matcher for `desktop-panel`
-and/or `mavernix-dock`; ordinary windows are excluded.
+The Dock uses Wayfire's `blur` plugin and the menu bar uses the separate
+`panel-dual-blur` instance. Each matches only its own shell surface.
+Dock & Menu Bar has a strength slider for each surface.
 
 ```toml
 [blur]
@@ -374,7 +375,10 @@ dock_opacity = 1.0
 method = "gaussian" # kawase, gaussian, box or bokeh
 iterations = 2 # whole number, 0..10
 degrade = 1 # whole number, 1..10
-offset = 1.5 # 0..25
+offset = 1.5 # default for both surfaces, 0..25
+# Per-surface overrides are optional and use the same range.
+# dock_offset = 1.5
+# menu_bar_offset = 0.7
 saturation = 1.0 # 0..3
 alpha_threshold = 0.5 # 0.01..1
 ```
@@ -384,5 +388,5 @@ Only the shelf/background opacity changes; text, icons, highlights and the
 shelf geometry remain sharp. The compositor uses surface alpha to blend the
 blurred background, including the shaped shelf's edges. Blur requires Wayfire's
 GLES renderer and its matching `blur` plugin. It adds GPU work; switching it off
-for both surfaces unloads the plugin. Changing a blur preference briefly restarts
+for both surfaces unloads their blur plugins. Changing a blur preference briefly restarts
 the desktop shell to remap the surfaces with the new matcher.

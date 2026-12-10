@@ -376,6 +376,7 @@ actions_when_closed = true
 
 # A click on the icon of the program in front minimizes its front window.
 click_minimizes = false
+minimize_into_app = false
 
 [dock.trash_empty]
 command = ["gio", "trash", "--empty"]
