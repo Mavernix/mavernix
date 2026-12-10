@@ -52,6 +52,6 @@ Bug reports, themes and docs fixes are all welcome, and you don't need to know a
 
 ## License
 
-GPL-3.0-or-later, see [LICENSE](LICENSE). Two compositor plugins are based on Wayfire's and keep its MIT license too (`src/compositor/*/LICENSE-wayfire`).
+GPL-3.0-or-later, see [LICENSE](LICENSE). Two compositor plugins are based on Wayfire's and keep its MIT license too (`src/compositor/*/LICENSE-wayfire`). The Theme Installer's LZFSE decoder is a port of Apple's [lzfse](https://github.com/lzfse/lzfse) and keeps its BSD-3-Clause license too (at the top of `src/apps/theme-installer/backend/apple_lzfse.py`).
 
 Mavernix is not affiliated with or endorsed by Apple Inc. Mac, macOS and OS X are trademarks of Apple Inc.
