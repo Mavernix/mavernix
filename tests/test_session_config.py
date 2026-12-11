@@ -1084,6 +1084,16 @@ class TestShellBlur(SessionTestCase):
                         "desktop-program-switcher"):
             self.assertIn(f'app_id is "{surface}"', matcher)
 
+    def test_overlay_blur_shares_one_plugin_section_with_the_dock(self):
+        config = {"blur": {"panel": True, "dock": True, "overlays": True, **self.WANTED}, **self.SWITCHED_ON}
+        lines, plugins = self.generator.blur_section(config, {})
+        self.assertEqual(plugins, ["panel-dual-blur", "blur"])
+        self.assertEqual(lines.count("[blur]"), 1)
+        dock_matcher = lines[lines.index("[blur]") + 1]
+        self.assertIn('app_id is "mavernix-dock"', dock_matcher)
+        self.assertIn('app_id is "desktop-menu"', dock_matcher)
+        self.assertNotIn('app_id is "desktop-panel"', dock_matcher)
+
     def test_mojave_blur_avoids_full_res_passes(self):
         mojave_blur = tomllib.loads((LOOKS_DIR / "mojave" / "mojave.toml").read_text())["blur"]
         self.assertGreaterEqual(mojave_blur["degrade"], 2)

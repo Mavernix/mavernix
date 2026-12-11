@@ -105,8 +105,8 @@ def blur_section(config, theme):
     panel = [surface for surface in surfaces if surface == "desktop-panel"]
     dock_and_overlays = [surface for surface in surfaces if surface != "desktop-panel"]
     for group, heading, plugin, setting in (
-        (dock_and_overlays, "blur", "blur", "dock_offset" if dock_surface in surfaces else "offset"),
         (panel, "panel-blur", "panel-dual-blur", "menu_bar_offset"),
+        (dock_and_overlays, "blur", "blur", "dock_offset" if dock_surface in surfaces else "offset"),
     ):
         if not group:
             continue
