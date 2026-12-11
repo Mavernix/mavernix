@@ -27,6 +27,7 @@ Item {
     // For a running program that has no desktop entry: its windows' app ID.
     property string appId: ""
     property var minimizedWindow: null
+    property int notificationCount: 0
     // For a tile that is neither an application nor a window.
     property string picture: ""
     property bool pictureComing: false
@@ -182,6 +183,29 @@ Item {
         layer.effect: MultiEffect {
             colorization: 1 - tile.pressedDarken
             colorizationColor: "black"
+        }
+    }
+
+    Rectangle {
+        id: notificationBadge
+        visible: tile.notificationCount > 0 && icon.visible
+        anchors.right: icon.right
+        anchors.top: icon.top
+        height: Math.max(16, Math.round(tile.iconSize * 0.27))
+        width: Math.max(height, badgeText.implicitWidth + Math.round(height * 0.42))
+        radius: height / 2
+        color: "#b52338"
+        border.width: 1
+        border.color: "#ddffffff"
+        opacity: tile.shownShare
+
+        Text {
+            id: badgeText
+            anchors.centerIn: parent
+            text: tile.notificationCount > 99 ? "99+" : String(tile.notificationCount)
+            color: "#ffffff"
+            font.bold: true
+            font.pixelSize: Math.round(notificationBadge.height * 0.66)
         }
     }
 

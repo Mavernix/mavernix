@@ -319,6 +319,7 @@ ShellRoot {
         choices: userChoices
         sounds: sounds
         confirmDialog: confirmDialog
+        notifications: banners.showing.concat(banners.kept)
         // In front of overlays that reach down behind it.
         raised: appGrid.open || notificationList.showing || windowOverview.showing
     }

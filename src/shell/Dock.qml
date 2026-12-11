@@ -284,6 +284,55 @@ PanelWindow {
         pointY: dock.dragScreenY
     }
 
+    LauncherBadges {
+        id: launcherBadges
+    }
+
+    function badgeCount(place, windows) {
+        if (place.window !== null) {
+            return 0
+        }
+        const count = launcherBadges.counts
+        const appId = place.entry?.id ?? place.appId ?? ""
+        const reported = count[appId.toLowerCase()]
+            ?? windows.map(window => count[window.appId.toLowerCase()]).find(value => value > 0)
+        return reported ?? notificationCounts.get(place.key) ?? 0
+    }
+
+    property var notifications: []
+    readonly property var notificationCounts: {
+        const counts = new Map()
+        const appTiles = new Map()
+        for (const place of places) {
+            if (place.window === null && (place.entry !== null || place.appId)) {
+                appTiles.set(place.key.toLowerCase(), place.key)
+            }
+        }
+
+        // A banner can briefly be in both lists while moving to the history.
+        for (const notification of new Set(notifications)) {
+            if (!notification || notification.fromShell) {
+                continue
+            }
+            // Some clients use a desktop filename or path, and generic
+            // launchers can supply a hint that doesn't identify a Dock app.
+            for (const hint of [notification.desktopEntry, notification.appName]) {
+                const origin = (hint ?? "").trim().split("/").pop().replace(/\.desktop$/i, "")
+                if (!origin) {
+                    continue
+                }
+                const entry = ApplicationEntry.of(DesktopEntries, origin)
+                const id = entry !== null ? "entry " + entry.id : "program " + origin
+                const key = appTiles.get(id.toLowerCase())
+                if (key !== undefined) {
+                    counts.set(key, (counts.get(key) ?? 0) + 1)
+                    break
+                }
+            }
+        }
+        return counts
+    }
+
     readonly property bool minimizeIntoApp: choices.value("dock", "minimize_into_app") ?? false
 
     readonly property var places: {
@@ -1360,6 +1409,7 @@ PanelWindow {
             foreignIconFill: dock.looks.foreign_icon_fill ?? 0.9
             choices: dock.choices
             minimizedWindow: place.window
+            notificationCount: dock.badgeCount(place, windows)
             readonly property var custom: place.custom ?? null
             readonly property bool showsOpenFolder:
                 index === dock.folderIndex && dock.looks.folder?.open_image !== undefined
