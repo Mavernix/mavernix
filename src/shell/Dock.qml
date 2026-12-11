@@ -30,6 +30,7 @@ PanelWindow {
     property var shell: null
     // While raised the dock is above everything, the application grid included.
     property bool raised: false
+    signal tapped()
     // With window reflections the glass is a surface of its own in the
     // overlay layer, and the icons must stay above it there.
     //
@@ -287,6 +288,56 @@ PanelWindow {
         pointY: dock.dragScreenY
     }
 
+    LauncherBadges {
+        id: launcherBadges
+    }
+
+    function badgeCount(place, windows) {
+        if (place.window !== null) {
+            return 0
+        }
+        const count = launcherBadges.counts
+        const appId = place.entry?.id ?? place.appId ?? ""
+        const reported = count[appId.toLowerCase()]
+            ?? windows.map(window => count[window.appId.toLowerCase()]).find(value => value > 0)
+        return reported ?? notificationCounts.get(place.key) ?? 0
+    }
+
+    property var notifications: []
+    readonly property var notificationCounts: {
+        const counts = new Map()
+        const appTiles = new Map()
+        for (const place of places) {
+            if (place.window === null && (place.entry !== null || place.appId)) {
+                appTiles.set(place.key.toLowerCase(), place.key)
+            }
+        }
+
+        // A banner can briefly be in both lists while moving to the history.
+        for (const notification of new Set(notifications)) {
+            if (!notification || notification.fromShell) {
+                continue
+            }
+            // Some clients use a desktop filename or path, and generic
+            // launchers can supply a hint that doesn't identify a Dock app.
+            for (const hint of [notification.desktopEntry, notification.appName]) {
+                const origin = (hint ?? "").trim().split("/").pop().replace(/\.desktop$/i, "")
+                if (!origin) {
+                    continue
+                }
+                const entry = ApplicationEntry.of(DesktopEntries, origin)
+                const id = entry !== null ? "entry " + entry.id : "program " + origin
+                const key = appTiles.get(id.toLowerCase())
+                if (key !== undefined) {
+                    counts.set(key, (counts.get(key) ?? 0) + 1)
+                    break
+                }
+            }
+        }
+        return counts
+    }
+
+
     readonly property var places: {
         const installed = DesktopEntries.applications.values
 
@@ -361,19 +412,13 @@ PanelWindow {
         }
 
         const lastGroup = endGroup
-        // When minimize_into_app_icon is off, minimised windows get their own
-        // tile next to the trash (the original behaviour). When it is on (the
-        // default, matching macOS Mavericks), they fold into the application's
-        // existing icon instead, so no extra tile is added here.
-        if (!minimizeIntoAppIcon) {
-            for (const window of minimizedWindows) {
-                lastGroup.push({
-                    isSeparator: false,
-                    entry: ApplicationEntry.of(DesktopEntries, window.appId),
-                    window: window,
-                    isTrash: false
-                })
-            }
+        for (const window of separateMinimizedWindows) {
+            lastGroup.push({
+                isSeparator: false,
+                entry: ApplicationEntry.of(DesktopEntries, window.appId),
+                window: window,
+                isTrash: false
+            })
         }
         if (showsTrash) {
             lastGroup.push({ isSeparator: false, entry: null, window: null, isTrash: true })
@@ -417,6 +462,9 @@ PanelWindow {
         return minimizeOrder.filter(window => now.includes(window))
             .concat(now.filter(window => !minimizeOrder.includes(window)))
     }
+    // A window without an app ID has no application tile to return to.
+    readonly property var separateMinimizedWindows:
+        minimizeIntoAppIcon ? minimizedWindows.filter(window => !window.appId) : minimizedWindows
     // The order so far. Changed in place, so that it does not compute the row
     // again: the windows' own changes already do.
     readonly property var minimizeOrder: []
@@ -737,7 +785,7 @@ PanelWindow {
     // index. A separator comes with it if the last group does not exist yet.
     readonly property var rowWithOneMore: {
         const widths = placeWidths.slice()
-        const lastGroupExists = minimizedWindows.length > 0 && !minimizeIntoAppIcon || showsTrash || endGroupSize > 0
+        const lastGroupExists = separateMinimizedWindows.length > 0 || showsTrash || endGroupSize > 0
         const insertAt = showsTrash ? widths.length - 1 : widths.length
         if (!lastGroupExists && widths.length > 0) {
             widths.push(looks.separator.width)
@@ -754,6 +802,15 @@ PanelWindow {
         return Qt.rect(left + tileMargin, fromBottom(base, size), size, size)
     }
 
+    function appPlaceIndex(window) {
+        if (!window.appId) {
+            return -1
+        }
+        const entry = ApplicationEntry.of(DesktopEntries, window.appId)
+        return places.findIndex(place => place.window === null
+            && (entry !== null ? place.entry === entry : place.appId === window.appId))
+    }
+
     function tellWindowPlaces() {
         const units = rowWithOneMore.widths.reduce((sum, width) => sum + width, 0)
         const futureTileSize = DockLayout.fittingTileSize(looks, wantedTileSize, units, width)
@@ -761,25 +818,9 @@ PanelWindow {
         const futureTile = futureRow.tiles[rowWithOneMore.newTile]
 
         for (const window of ToplevelManager.toplevels.values) {
-            let tile = undefined
-            if (minimizeIntoAppIcon) {
-                // The compositor reads the minimize hint the moment the Genie
-                // animation fires — before QML reacts to window.minimized
-                // changing. So the hint must be pre-set to the app's icon for
-                // every window, not only after it is already minimised.
-                const appEntry = ApplicationEntry.of(DesktopEntries, window.appId)
-                const appIndex = places.findIndex(place =>
-                    !place.isSeparator && !place.isTrash && place.window === null &&
-                    ((appEntry !== null && place.entry === appEntry) ||
-                     (appEntry === null && window.appId !== "" && (place.appId ?? "") === window.appId)))
-                if (appIndex >= 0) {
-                    tile = row.tiles[appIndex]
-                }
-            }
-            if (tile === undefined) {
-                const index = places.findIndex(place => place.window === window)
-                tile = index >= 0 ? row.tiles[index] : futureTile
-            }
+            const index = minimizeIntoAppIcon ? appPlaceIndex(window) : -1
+            const target = index >= 0 ? index : places.findIndex(place => place.window === window)
+            const tile = target >= 0 ? row.tiles[target] : futureTile
             if (tile === undefined) {
                 continue
             }
@@ -1098,6 +1139,17 @@ PanelWindow {
         }
     }
 
+    // A click on bare glass counts too. Tiles and the divider are above
+    // this area and continue to handle their own clicks and drags.
+    MouseArea {
+        enabled: dock.raised
+        x: dock.shelfEdges.left
+        width: dock.shelfEdges.right - x
+        height: dock.restingHeight
+        y: parent.height - height
+        onClicked: dock.tapped()
+    }
+
     // --- Layers, from the lowest to the highest -----------------------------------
 
     Repeater {
@@ -1260,6 +1312,8 @@ PanelWindow {
                 onClicked: mouse => {
                     if (mouse.button === Qt.RightButton) {
                         dock.openMenu(separator.index)
+                    } else {
+                        dock.tapped()
                     }
                 }
             }
@@ -1408,6 +1462,7 @@ PanelWindow {
             custom: place.custom ?? null
             dockFolders: folders
             previewFrame: dock.previewFrame
+            notificationCount: dock.badgeCount(place, windows)
             readonly property bool showsOpenFolder:
                 index === dock.folderIndex && dock.looks.folder?.open_image !== undefined
             folderOpen: showsOpenFolder
@@ -1432,7 +1487,11 @@ PanelWindow {
             }
             opensFolder: custom?.folder !== undefined || folders.isProgramFolder(custom)
             onFolderWanted: dock.showFolder(index)
-            onMinimizedWindowWanted: window => dock.bringBack(window)
+            onMinimizedWindowWanted: window => {
+                const latest = dock.minimizeIntoAppIcon && minimizedWindow === null
+                    ? dock.minimizedWindows.slice().reverse().find(candidate => windows.includes(candidate)) : null
+                dock.bringBack(latest ?? window)
+            }
             // Read once at the largest size while icons change size by the
             // frame (magnified, or resized by hand) and scaled from that:
             // read anew at each size, they kept the shell busy decoding
@@ -1442,6 +1501,11 @@ PanelWindow {
             command: place.isTrash ? (dock.config.trash_command ?? []) : (custom?.command ?? [])
             shellAction: custom?.shell ?? ""
             onShellActionWanted: action => dock.shell?.run(action)
+            onPrimaryClicked: {
+                if (shellAction !== "app_grid") {
+                    dock.tapped()
+                }
+            }
             onMenuWanted: dock.openMenu(index)
             // Not a program in front already; nor the tile of a minimised
             // window, which shows that window, not the program.
