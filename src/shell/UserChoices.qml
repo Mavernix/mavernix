@@ -32,15 +32,17 @@ Item {
     }
 
     function set(table, key, newValue) {
+        setValues(table, { [key]: newValue })
+    }
+
+    function setValues(table, values) {
         // A new object, so bindings to `changed` re-evaluate.
         const next = Object.assign({}, changed)
-        next[table] = Object.assign({}, next[table] ?? ({}))
-        next[table][key] = newValue
+        next[table] = Object.assign({}, next[table] ?? ({}), values)
         changed = next
 
         const kept = readFile()
-        kept[table] = Object.assign({}, kept[table] ?? ({}))
-        kept[table][key] = newValue
+        kept[table] = Object.assign({}, kept[table] ?? ({}), values)
         file.setText(JSON.stringify(kept, null, 1) + "\n")
         // FileView's watcher does not report our own writes (at least to a file
         // that did not exist before), so the compositor is told from here.

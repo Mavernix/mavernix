@@ -1,0 +1,151 @@
+<?xml version="1.0"?>
+<wayfire>
+	<plugin name="panel-blur">
+		<_short>Blur</_short>
+		<_long>A plugin to blur windows.</_long>
+		<category>Effects</category>
+		<!-- Mode -->
+		<option name="blur_by_default" type="string">
+			<_short>Blur by default</_short>
+			<_long>Criteria for which apps to be blurred when they are opened</_long>
+			<default>app_id is "desktop-panel"</default>
+		</option>
+		<!-- Key-bindings -->
+		<option name="toggle" type="button">
+			<_short>Toggle</_short>
+			<_long>Sets the shortcut to toggle blurring for a specific window.</_long>
+			<default>none</default>
+		</option>
+		<!-- Methods -->
+		<option name="method" type="string">
+			<_short>Method</_short>
+			<_long>Chooses a blur algorithm.</_long>
+			<default>kawase</default>
+			<desc>
+				<value>box</value>
+				<_name>Box</_name>
+			</desc>
+			<desc>
+				<value>gaussian</value>
+				<_name>Gaussian</_name>
+			</desc>
+			<desc>
+				<value>kawase</value>
+				<_name>Kawase</_name>
+			</desc>
+			<desc>
+				<value>bokeh</value>
+				<_name>Bokeh</_name>
+			</desc>
+		</option>
+		<option name="saturation" type="double">
+			<_short>Blur saturation</_short>
+			<_long>Sets the saturation of the blurred content.</_long>
+			<default>1.0</default>
+			<min>0.0</min>
+			<max>3.0</max>
+		</option>
+		<option name="alpha_threshold" type="double">
+			<_short>Blur alpha threshold</_short>
+			<_long>Pixel opacity at which background blur reaches full strength. Lower values produce stronger blur behind highly transparent content.</_long>
+			<default>0.5</default>
+			<min>0.01</min>
+			<max>1.0</max>
+		</option>
+		<option name="alpha_exponent" type="double">
+			<_short>Blur alpha exponent</_short>
+			<_long>Controls the curve of the blur transition below the alpha threshold. Lower values strengthen blur at low opacity, while higher values weaken it.</_long>
+			<default>1.0</default>
+			<min>0.1</min>
+			<max>10.0</max>
+		</option>
+		<!-- Box -->
+		<option name="box_offset" type="double">
+			<_short>Box offset</_short>
+			<_long>Sets the offset value for the box method.</_long>
+			<default>1</default>
+			<min>0</min>
+			<max>25</max>
+		</option>
+		<option name="box_degrade" type="int">
+			<_short>Box degrade</_short>
+			<_long>Sets the degrade value for the box method.</_long>
+			<default>1</default>
+			<min>1</min>
+			<max>10</max>
+		</option>
+		<option name="box_iterations" type="int">
+			<_short>Box iterations</_short>
+			<_long>Sets the iterations for the box method.</_long>
+			<default>2</default>
+			<min>0</min>
+			<max>25</max>
+		</option>
+		<!-- Gaussian -->
+		<option name="gaussian_offset" type="double">
+			<_short>Gaussian offset</_short>
+			<_long>Sets the offset value for the gaussian method.</_long>
+			<default>1</default>
+			<min>0</min>
+			<max>25</max>
+		</option>
+		<option name="gaussian_degrade" type="int">
+			<_short>Gaussian degrade</_short>
+			<_long>Sets the degrade value for the gaussian method.</_long>
+			<default>1</default>
+			<min>1</min>
+			<max>10</max>
+		</option>
+		<option name="gaussian_iterations" type="int">
+			<_short>Gaussian iterations</_short>
+			<_long>Sets the iterations for the gaussian method.</_long>
+			<default>2</default>
+			<min>0</min>
+			<max>25</max>
+		</option>
+		<!-- Kawase -->
+		<option name="kawase_offset" type="double">
+			<_short>Kawase offset</_short>
+			<_long>Sets the offset value for the kawase method.</_long>
+			<default>1.7</default>
+			<min>0</min>
+			<max>25</max>
+		</option>
+		<option name="kawase_degrade" type="int">
+			<_short>Kawase degrade</_short>
+			<_long>Sets the degrade value for the kawase method.</_long>
+			<default>3</default>
+			<min>1</min>
+			<max>10</max>
+		</option>
+		<option name="kawase_iterations" type="int">
+			<_short>Kawase iterations</_short>
+			<_long>Sets the iterations for the kawase method.</_long>
+			<default>2</default>
+			<min>0</min>
+			<max>10</max>
+		</option>
+		<!-- Bokeh -->
+		<option name="bokeh_offset" type="double">
+			<_short>Bokeh offset</_short>
+			<_long>Sets the offset value for the bokeh method.</_long>
+			<default>5</default>
+			<min>0</min>
+			<max>50</max>
+		</option>
+		<option name="bokeh_degrade" type="int">
+			<_short>Bokeh degrade</_short>
+			<_long>Sets the degrade value for the bokeh method.</_long>
+			<default>1</default>
+			<min>1</min>
+			<max>10</max>
+		</option>
+		<option name="bokeh_iterations" type="int">
+			<_short>Bokeh iterations</_short>
+			<_long>Sets the iterations for the bokeh method.</_long>
+			<default>15</default>
+			<min>0</min>
+			<max>250</max>
+		</option>
+	</plugin>
+</wayfire>
