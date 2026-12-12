@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### Added
+
+- The App Store can offer many apps from one repository, the way it offers extensions (`apps_repository` under `[app_store]`; docs/app-store.md).
+
 ## 0.7.1 (2026-12-10)
 
 ### Fixed

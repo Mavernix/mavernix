@@ -57,6 +57,31 @@ Bandstand's `packaging/make-bundle` does all of this in a Fedora 44 container, a
 
 A repository whose release lacks something is left out of the store, and the reason is written to the store's log, `~/.cache/mavernix/app-store.log`.
 
+## Many apps in one repository
+
+A family of apps can live in one repository instead of one each. The store reads the organisation's `apps_repository` under `[app_store]` (`mavernix-apps`) the way it reads the extensions repository: one release, with a list. The apps show and install like any other; there's no topic to set. Its latest release holds:
+
+| File | What it is |
+|---|---|
+| `apps.toml` | the list: a table for each app |
+| the files it names | the icons and screenshots |
+| `NAME-x86_64.tar.gz` | each app's bundle, as one folder called `NAME/`, built as above |
+
+An entry is the listing above, as a table named after the app, plus a `version` (the store offers an update when it changes):
+
+```toml
+[textedit]
+title = "TextEdit"
+summary = "Write and edit text, rich text and documents."
+version = "0.1.0"
+icon = "textedit.svg"
+command = "bin/mavernix-textedit"
+desktop_entry = "share/applications/mavernix-textedit.desktop"
+# optional: description, category, developer, license, screenshots, as above
+```
+
+The release's tag and notes are shared by all its apps, so the repository publishes one release for all of them. An app's `NAME` and `version` may hold only letters, digits, `.`, `-` and `_` (and the name no `.` first); the store leaves out an entry that doesn't, or whose bundle the release lacks, and writes the reason to its log. If two things share a name, the store keeps an app of its own repository first, then one of this repository, then an extension. If the repository can't be read, the store says so and still shows the rest. Leave `apps_repository` empty to turn it off.
+
 ## Extensions
 
 The store also offers extensions (see [extensions.md](extensions.md)). They come from one repository of the organisation, `extensions_repository` under `[app_store]` (`mavernix-extensions`), and not one repository each. Its latest release holds:

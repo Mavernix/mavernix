@@ -18,6 +18,15 @@ organisation. Its latest release brings:
     the files it names    the icons and screenshots
     NAME.tar.gz           each extension's folder, in a folder called NAME/
 
+Apps can also come from one repository of the organisation (a monorepo), the
+same way. Its latest release brings:
+
+    apps.toml             the list: a table for each app, with what a
+                          mavernix-app.toml says and a `version`; see
+                          read_app_index()
+    the files it names    the icons and screenshots
+    NAME-x86_64.tar.gz    each app's bundle, as for an app of its own repository
+
 How to publish an app is in docs/app-store.md.
 """
 
@@ -37,6 +46,7 @@ REQUIRED_KEYS = ("title", "summary", "command", "desktop_entry")
 OPTIONAL_TEXT_KEYS = ("description", "category", "developer", "license", "icon")
 
 
+APP_INDEX_FILE = "apps.toml"
 EXTENSION_INDEX_FILE = "extensions.toml"
 EXTENSION_REQUIRED_KEYS = ("title", "summary", "version")
 # An extension's name and version end up in file names, so they can't hold a
@@ -59,7 +69,12 @@ def read_listing(text, source):
         listing = tomllib.loads(text)
     except tomllib.TOMLDecodeError as error:
         raise web.StoreProblem(f"{source} isn't valid TOML: {error}.") from error
+    check_listing(listing, source)
+    return listing
 
+
+def check_listing(listing, source):
+    """Raises a StoreProblem unless `listing` (a table) says what an app's listing must."""
     for key in REQUIRED_KEYS:
         if not isinstance(listing.get(key), str) or not listing[key].strip():
             raise web.StoreProblem(f"{source} needs a `{key}`.")
@@ -74,7 +89,31 @@ def read_listing(text, source):
     for key in ("command", "desktop_entry"):
         if Path(listing[key]).is_absolute() or ".." in Path(listing[key]).parts:
             raise web.StoreProblem(f"{source}: `{key}` has to be a path inside the bundle.")
-    return listing
+
+
+def read_app_index(text, source):
+    """{name: its entry} from the list in `text` (an apps.toml), checked. An
+    entry that isn't usable is left out, with the reason on standard error."""
+    try:
+        index = tomllib.loads(text)
+    except tomllib.TOMLDecodeError as error:
+        raise web.StoreProblem(f"{source} isn't valid TOML: {error}.") from error
+
+    entries = {}
+    for name, entry in index.items():
+        try:
+            if not SAFE_NAME.fullmatch(name):
+                raise web.StoreProblem("its name has to be letters, digits, - and _")
+            if not isinstance(entry, dict):
+                raise web.StoreProblem("it has to be a table")
+            check_listing(entry, "it")
+            if not isinstance(entry.get("version"), str) or not SAFE_NAME.fullmatch(entry["version"]):
+                raise web.StoreProblem("it needs a `version` of letters, digits, . - and _")
+        except web.StoreProblem as problem:
+            print(f"app-store: leaving out the app {name}: {str(problem).rstrip('.')}.", file=sys.stderr)
+            continue
+        entries[name] = entry
+    return entries
 
 
 def read_extension_index(text, source):
@@ -110,15 +149,12 @@ def read_extension_index(text, source):
     return entries
 
 
-def find_extensions(organisation, repository_name):
-    """Every extension the organisation's extensions repository offers, sorted
-    by title, in the shape of find_apps()' apps (with "kind" set to
-    "extension", and no command or desktop entry). There are none if the
-    repository has no release yet. An extension the release can't back up is left out, with
-    the reason on standard error."""
+def latest_release_of_repository(organisation, repository_name):
+    """The latest release of the organisation's repository `repository_name`,
+    or None if it has none yet. A repository that isn't there is a StoreProblem."""
     repository = f"{organisation}/{repository_name}"
     try:
-        release = web.get_json(f"repos/{repository}/releases/latest")
+        return web.get_json(f"repos/{repository}/releases/latest")
     except web.StoreProblem as problem:
         if problem.status != 404:
             raise
@@ -127,6 +163,34 @@ def find_extensions(organisation, repository_name):
         listed = web.get_json(f"orgs/{organisation}/repos?per_page=100")
         if repository_name not in {listed_repository["name"] for listed_repository in listed}:
             raise web.StoreProblem(f"{organisation} has no repository called {repository_name}.") from problem
+        return None
+
+
+def find_extensions(organisation, repository_name):
+    """Every extension the organisation's extensions repository offers, sorted
+    by title, in the shape of find_apps()' apps (with "kind" set to
+    "extension", and no command or desktop entry). There are none if the
+    repository has no release yet. An extension the release can't back up is left out, with
+    the reason on standard error."""
+    return find_in_repository(organisation, repository_name, "extension", EXTENSION_INDEX_FILE,
+                              read_extension_index, extension_bundle_name)
+
+
+def find_apps_in_repository(organisation, repository_name):
+    """Every app the organisation's apps repository (one repository for many
+    apps) offers, sorted by title, as find_apps() gives them. There are none
+    if the repository has no release yet; an app the release can't back up is
+    left out, with the reason on standard error."""
+    return find_in_repository(organisation, repository_name, "app", APP_INDEX_FILE,
+                              read_app_index, bundle_name)
+
+
+def find_in_repository(organisation, repository_name, kind, index_file_name, read_index, bundle_file_name):
+    """What the latest release of the organisation's repository `repository_name`
+    lists, in `index_file_name`, as things of `kind` ("app" or "extension")."""
+    repository = f"{organisation}/{repository_name}"
+    release = latest_release_of_repository(organisation, repository_name)
+    if release is None:
         return []
     tag = release.get("tag_name")
     if not tag:
@@ -134,18 +198,20 @@ def find_extensions(organisation, repository_name):
     assets = {asset["name"]: asset for asset in release.get("assets", [])}
 
     # The list and the pictures are kept per release: a new release fetches them anew.
-    files = web.cache_folder() / "extensions" / web.safe_file_name(tag)
-    index_file = fetch_release_file(assets, tag, files, EXTENSION_INDEX_FILE)
-    index = read_extension_index(index_file.read_text(), f"{repository_name}'s {EXTENSION_INDEX_FILE}")
+    # (Extensions have always been kept in "extensions".)
+    kept_in = "extensions" if kind == "extension" else f"apps-from-{web.safe_file_name(repository_name)}"
+    files = web.cache_folder() / kept_in / web.safe_file_name(tag)
+    index_file = fetch_release_file(assets, tag, files, index_file_name)
+    index = read_index(index_file.read_text(), f"{repository_name}'s {index_file_name}")
 
-    extensions = []
+    found = []
     for name, entry in index.items():
         try:
-            bundle = assets.get(extension_bundle_name(name))
+            bundle = assets.get(bundle_file_name(name))
             if bundle is None:
-                raise web.StoreProblem(f"its release {tag} has no {extension_bundle_name(name)}")
-            extensions.append({
-                "kind": "extension",
+                raise web.StoreProblem(f"its release {tag} has no {bundle_file_name(name)}")
+            found.append({
+                "kind": kind,
                 "name": name,
                 "title": entry["title"],
                 "summary": entry["summary"],
@@ -153,18 +219,18 @@ def find_extensions(organisation, repository_name):
                 "category": entry.get("category", ""),
                 "developer": entry.get("developer", organisation),
                 "license": entry.get("license", ""),
-                "icon": fetch_icon(assets, tag, files, entry.get("icon", ""), f"the extension {name}"),
+                "icon": fetch_icon(assets, tag, files, entry.get("icon", ""), f"the {kind} {name}"),
                 "screenshots": [str(fetch_release_file(assets, tag, files, file_name))
                                 for file_name in entry.get("screenshots", [])],
-                "command": "",
-                "desktop_entry": "",
+                "command": entry.get("command", ""),
+                "desktop_entry": entry.get("desktop_entry", ""),
                 "version": entry["version"],
                 "repository": f"https://github.com/{repository}",
                 **release_details(release, bundle),
             })
         except (web.StoreProblem, KeyError, TypeError, ValueError, OSError) as problem:
-            print(f"app-store: leaving out the extension {name}: {problem}", file=sys.stderr)
-    return sorted(extensions, key=lambda extension: extension["title"].lower())
+            print(f"app-store: leaving out the {kind} {name}: {problem}", file=sys.stderr)
+    return sorted(found, key=lambda item: item["title"].lower())
 
 
 def find_apps(organisation, topic):
