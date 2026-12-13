@@ -1,11 +1,15 @@
 # Changelog
 
-## Unreleased
+## 0.8.0 (2026-12-13)
 
 ### Added
 
+- Ten apps made for the Sea Lion look in the App Store, by TJDownchurch (GPL-3.0-or-later, from [mavernix-apps](https://github.com/Mavernix/mavernix-apps)): TextEdit, Activity Monitor, Font Book, Stickies, Notes, iCal, Mail, Terminal, QuickTime Player and Preview. They show up once the Sea Lion theme is imported.
 - The App Store can offer many apps from one repository, the way it offers extensions (`apps_repository` under `[app_store]`; docs/app-store.md).
 - An app can say which theme it needs (`requires_theme`), and the App Store leaves it out until that theme is installed.
+- The Sea Lion themes carry Mavericks' own toolbar buttons for TextEdit, Activity Monitor, Font Book and Preview, cut from your installer. A Sea Lion theme you already have gets them with a new import, which the Theme Installer offers.
+
+Log out and back in once after updating.
 
 ## 0.7.1 (2026-12-10)
 
