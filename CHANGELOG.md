@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.8.2 (2026-12-13)
+
+### Fixed
+
+- The App Store's apps show your system's icon for their kind of program (a text editor, a terminal, a calendar ...) where the theme has no Apple icon for them, not one drawn for them.
+
+### Added
+
+- An App Store listing can name more icons to fall back on (`fallback_icon_names`; docs/app-store.md).
+- iCal (from the App Store) offers its Mountain Lion design again, with leather and torn-off pages.
+
 ## 0.8.1 (2026-12-13)
 
 ### Fixed
