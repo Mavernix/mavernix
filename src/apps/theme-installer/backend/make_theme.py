@@ -968,6 +968,38 @@ def make_music_pictures(artwork_dir, images_dir):
             picture.crop(box).save(target / f"{name}{suffix}.png")
 
 
+# Pictures that Mavernix's own apps from the App Store (the mavernix-apps
+# repository: TextEdit, Activity Monitor, Font Book and the others) draw their
+# toolbars with. They are Mavericks' own, from the shared art file, cut into
+# images/apps/APP/ with the names the app asks for. An app that finds none of
+# them draws a stand-in, so a theme without them still works.
+APP_PICTURES = {
+    # The alignment buttons of the format bar, and its list button.
+    "textedit": {"align-0": 118, "align-1": 119, "align-2": 121, "align-3": 120, "list": 142},
+    # The toolbar's Inspect and Action buttons.
+    "activity-monitor": {"mav-info": 170, "mav-gear": 169},
+    "font-book": {"ml-info": 153, "mav-info": 170},
+    # The share button.
+    "preview": {"mav-share": 298},
+}
+
+
+def make_app_pictures(artwork_dir, images_dir):
+    """Writes images/apps/APP/: APP_PICTURES, at the densities Apple drew."""
+    for app, pictures in APP_PICTURES.items():
+        target = images_dir / "apps" / app
+        target.mkdir(parents=True, exist_ok=True)
+        for name, entry in pictures.items():
+            one = artwork_dir / "sartfile" / f"{entry:03d}-1x.png"
+            if not one.is_file():
+                fail(f"{one} is missing. Decode SArtFile.bin first.")
+            shutil.copyfile(one, target / f"{name}.png")
+            # Not every picture has a double-size one; the app takes the one there is.
+            two = artwork_dir / "sartfile" / f"{entry:03d}-2x.png"
+            if two.is_file():
+                shutil.copyfile(two, target / f"{name}@2x.png")
+
+
 def convert_status_picture(pdf_file, target, density):
     """Draws one of the original status pictures, stored as PDF, as a PNG.
 
@@ -2117,6 +2149,7 @@ def main():
     make_tab_glyphs(root, images_dir)
     make_tab_wells(images_dir)
     make_music_pictures(artwork_dir, images_dir)
+    make_app_pictures(artwork_dir, images_dir)
     copy_app_grid_pictures(root / DOCK_RESOURCES, images_dir)
     copy_window_overview_pictures(root / DOCK_RESOURCES, images_dir)
 
