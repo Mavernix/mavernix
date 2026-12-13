@@ -59,6 +59,21 @@ def find_everything(organisation, topic, extensions_repository="", apps_reposito
     return offered, " ".join(problems)
 
 
+def without_missing_themes(apps):
+    """(`apps` less those that ask for a theme (`requires_theme`) none of which
+    is installed, {the name of each one left out: the themes it asks for}).
+    An app that is installed stays in the store either way: it can still be
+    opened and removed."""
+    kept, left_out = [], {}
+    for app in apps:
+        needed = app.get("requires_theme", [])
+        if needed and not any(bundles.theme_installed(name) for name in needed):
+            left_out[app["name"]] = needed
+        else:
+            kept.append(app)
+    return kept, left_out
+
+
 def apps_with_installed_versions(apps):
     """`apps` (from the catalog), with what is installed added to them."""
     installed = {"app": bundles.installed_apps(), "extension": bundles.installed_extensions()}
@@ -81,7 +96,10 @@ def apps_with_installed_versions(apps):
 
 def install(organisation, topic, name, extensions_repository="", apps_repository=""):
     offered, problem = find_everything(organisation, topic, extensions_repository, apps_repository)
+    offered, left_out = without_missing_themes(offered)
     apps = {app["name"]: app for app in offered}
+    if name in left_out:
+        raise web.StoreProblem(f"{name} needs the {' or '.join(left_out[name])} theme, which isn't installed.")
     if name not in apps:
         # Better the reason something wasn't read than "not offered".
         raise web.StoreProblem(problem or f"{name} isn't offered in the App Store (anymore).")
@@ -107,6 +125,9 @@ def main(arguments):
             offered, problem = find_everything(*rest)
         except web.StoreProblem as error:
             offered, problem = [], str(error)
+        offered, left_out = without_missing_themes(offered)
+        for name, needed in left_out.items():
+            print(f"app-store: leaving out {name} until the theme {' or '.join(needed)} is installed", file=sys.stderr)
         report("catalog", apps=apps_with_installed_versions(offered), problem=problem)
     elif command == "install" and len(rest) in (3, 4, 5):
         install(*rest)

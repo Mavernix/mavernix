@@ -44,6 +44,8 @@ LISTING_FILE = "mavernix-app.toml"
 # the icon theme's plain program.
 REQUIRED_KEYS = ("title", "summary", "command", "desktop_entry")
 OPTIONAL_TEXT_KEYS = ("description", "category", "developer", "license", "icon")
+# An app made for a look may say which theme (or any of several) it needs; the
+# store leaves it out while none of them is installed (app_store.py).
 
 
 APP_INDEX_FILE = "apps.toml"
@@ -84,11 +86,23 @@ def check_listing(listing, source):
     screenshots = listing.get("screenshots", [])
     if not isinstance(screenshots, list) or not all(isinstance(name, str) for name in screenshots):
         raise web.StoreProblem(f"{source}: `screenshots` has to be a list of file names.")
+    themes_needed(listing, source)
     # The program and its entry are opened inside the installed bundle, so
     # they may not point out of it.
     for key in ("command", "desktop_entry"):
         if Path(listing[key]).is_absolute() or ".." in Path(listing[key]).parts:
             raise web.StoreProblem(f"{source}: `{key}` has to be a path inside the bundle.")
+
+
+def themes_needed(listing, source="the listing"):
+    """The themes `listing` asks for (`requires_theme`, a name or a list of names;
+    any one of them will do): a list, empty if it asks for none."""
+    needed = listing.get("requires_theme", [])
+    if isinstance(needed, str):
+        needed = [needed]
+    if not isinstance(needed, list) or not all(isinstance(name, str) and SAFE_NAME.fullmatch(name) for name in needed):
+        raise web.StoreProblem(f"{source}: `requires_theme` has to be a theme's name, or a list of them.")
+    return needed
 
 
 def read_app_index(text, source):
@@ -224,6 +238,7 @@ def find_in_repository(organisation, repository_name, kind, index_file_name, rea
                                 for file_name in entry.get("screenshots", [])],
                 "command": entry.get("command", ""),
                 "desktop_entry": entry.get("desktop_entry", ""),
+                "requires_theme": themes_needed(entry),
                 "version": entry["version"],
                 "repository": f"https://github.com/{repository}",
                 **release_details(release, bundle),
@@ -322,6 +337,7 @@ def describe_app(repository):
         "screenshots": [str(release_file(file_name)) for file_name in listing.get("screenshots", [])],
         "command": listing["command"],
         "desktop_entry": listing["desktop_entry"],
+        "requires_theme": themes_needed(listing),
         "version": version,
         "repository": repository["html_url"],
         **release_details(release, bundle),
