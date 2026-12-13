@@ -970,34 +970,159 @@ def make_music_pictures(artwork_dir, images_dir):
 
 # Pictures that Mavernix's own apps from the App Store (the mavernix-apps
 # repository: TextEdit, Activity Monitor, Font Book and the others) draw their
-# toolbars with. They are Mavericks' own, from the shared art file, cut into
-# images/apps/APP/ with the names the app asks for. An app that finds none of
-# them draws a stand-in, so a theme without them still works.
+# windows with. They are Mavericks' own, cut into images/apps/APP/ with the
+# names the app asks for (NAME.png, and NAME@2x.png where Apple drew one). An
+# app that finds one missing draws a stand-in, so a theme without them still
+# works. The "ml-" names are the apps' Mountain Lion design: Mavericks still
+# carries these few of its pictures.
+#
+# A source is a number, an entry of the shared art file, or a file of the
+# installed system: a .png (with its @2x beside it), a .tiff (its pages are the
+# densities), a .pdf (drawn at both), or (file, size) for a picture larger than
+# it is shown, scaled to size and twice that. Each file is in needed-files.txt.
+APPS_DIR = "Applications"
+ACTIVITY_MONITOR_RESOURCES = f"{APPS_DIR}/Utilities/Activity Monitor.app/Contents/Resources"
+CALENDAR_RESOURCES = f"{APPS_DIR}/Calendar.app/Contents/Resources"
+FONT_BOOK_RESOURCES = f"{APPS_DIR}/Font Book.app/Contents/Resources"
+MAIL_RESOURCES = f"{APPS_DIR}/Mail.app/Contents/Resources"
+NOTES_RESOURCES = f"{APPS_DIR}/Notes.app/Contents/Resources"
+PREVIEW_RESOURCES = f"{APPS_DIR}/Preview.app/Contents/Resources"
+CORETYPES_RESOURCES = "System/Library/CoreServices/CoreTypes.bundle/Contents/Resources"
+
+# Mail's sidebar (its mailboxes' templates, and the marks of its message list).
+MAIL_PICTURES = {
+    "box-inbox": "InMailboxTemplate", "box-drafts": "DraftsMailboxTemplate", "box-sent": "SentMailboxTemplate",
+    "box-trash": "TrashMailboxTemplate", "box-junk": "JunkMailboxTemplate", "box-archive": "ArchiveMailboxTemplate",
+    "box-outbox": "ToBeDeliveredMailboxTemplate", "box-flags": "FlagsMailboxTemplate", "folder": "NormalMailboxTemplate",
+    "unread": "unread", "flag": "flagged-0", "flag-mavericks": "flagged-0", "attachment": "attachment",
+    "junk-mark": "junkMailFlag",
+}
+# Mail's toolbar, as PDF templates the app tints.
+MAIL_TOOLBAR = {
+    "tb-getmail": "TB_Get_MailTemplate", "tb-delete": "TB_Delete_Fullscreen", "tb-junk": "TB_JunkTemplate",
+    "tb-notjunk": "TB_NotJunkTemplate", "tb-reply": "TB_ReplyTemplate", "tb-replyall": "TB_Reply_AllTemplate",
+    "tb-forward": "TB_ForwardTemplate", "tb-archive": "TB_ArchiveTemplate", "tb-attach": "TB_AttachTemplate",
+    "tb-fonts": "TB_FontsTemplate", "tb-send": "TB_Send_Fullscreen", "tb-sidebar": "TB_SidebarTemplate",
+    "tb-stationery": "TB_StationeryTemplate",
+}
+
 APP_PICTURES = {
     # The alignment buttons of the format bar, and its list button.
     "textedit": {"align-0": 118, "align-1": 119, "align-2": 121, "align-3": 120, "list": 142},
-    # The toolbar's Inspect and Action buttons.
-    "activity-monitor": {"mav-info": 170, "mav-gear": 169},
-    "font-book": {"ml-info": 153, "mav-info": 170},
-    # The share button.
-    "preview": {"mav-share": 298},
+    # The toolbar's Quit, Inspect and Action buttons, and Mountain Lion's Inspect and Sample.
+    "activity-monitor": {
+        "mav-info": 170, "mav-gear": 169,
+        "mav-stop": f"{ACTIVITY_MONITOR_RESOURCES}/toolbar_stop.pdf",
+        "ml-inspect": (f"{CORETYPES_RESOURCES}/ToolbarInfo.icns", 32),
+        "ml-sample": (f"{ACTIVITY_MONITOR_RESOURCES}/Sampler.tiff", 32),
+    },
+    # The sidebar's collections, the view buttons and the font check's marks.
+    "font-book": {
+        "ml-info": 153, "mav-info": 170,
+        "ml-allfonts": f"{FONT_BOOK_RESOURCES}/all fonts.png",
+        "ml-library": f"{FONT_BOOK_RESOURCES}/font_lib.png",
+        "ml-collection": f"{FONT_BOOK_RESOURCES}/font collections.png",
+        "ml-collection-off": f"{FONT_BOOK_RESOURCES}/disabled font collections.png",
+        "ml-enabled": f"{FONT_BOOK_RESOURCES}/EnabledFont.png",
+        "ml-pass": f"{FONT_BOOK_RESOURCES}/FBValidationPassIcon.png",
+        "ml-warning": f"{FONT_BOOK_RESOURCES}/FBValidationWarningIcon.png",
+        "ml-error": f"{FONT_BOOK_RESOURCES}/FBValidationErrorIcon.png",
+        "ml-list": f"{FONT_BOOK_RESOURCES}/list.pdf",
+        "ml-grid": f"{FONT_BOOK_RESOURCES}/grid.pdf",
+        "ml-custom": f"{FONT_BOOK_RESOURCES}/user.pdf",
+    },
+    # The toolbar.
+    "preview": {
+        "mav-share": 298,
+        "mav-sidebar": f"{PREVIEW_RESOURCES}/TB_contentAndThumbs.pdf",
+        "mav-zoomout": f"{PREVIEW_RESOURCES}/TB_zoomOut.pdf",
+        "mav-zoomin": f"{PREVIEW_RESOURCES}/TB_zoomIn.pdf",
+        "mav-highlight": f"{PREVIEW_RESOURCES}/TB_annotMarkupHighlightTemplate.pdf",
+        "mav-rotate": f"{PREVIEW_RESOURCES}/TB_rotate.pdf",
+        "mav-edit": f"{PREVIEW_RESOURCES}/TB_edit.pdf",
+    },
+    # The paper a note is written on, and the button that adds one.
+    "notes": {
+        "mav-paper": f"{NOTES_RESOURCES}/paper.tiff",
+        "mav-add": f"{NOTES_RESOURCES}/whitebutton-add.tiff",
+    },
+    "mail": {
+        **{name: f"{MAIL_RESOURCES}/{source}.tiff" for name, source in MAIL_PICTURES.items()},
+        **{name: f"{MAIL_RESOURCES}/{source}.pdf" for name, source in MAIL_TOOLBAR.items()},
+    },
+    # Mountain Lion's leather, which Mavericks' Calendar still carries.
+    "ical": {"ml-leather": f"{CALENDAR_RESOURCES}/LeatherTileStitchless.tiff"},
 }
 
 
-def make_app_pictures(artwork_dir, images_dir):
+def save_densities(pages, target, name, size=None):
+    """Saves `pages` (pictures of one thing at its densities) as NAME.png and,
+    if there is one twice its size, NAME@2x.png. With `size`, the largest is
+    scaled down to size and to twice that instead."""
+    pages = sorted(pages, key=lambda page: page.width)
+    if size:
+        largest = pages[-1].convert("RGBA")
+        for pixels, suffix in ((size, ""), (2 * size, "@2x")):
+            picture = largest.copy()
+            picture.thumbnail((pixels, pixels), Image.LANCZOS)
+            picture.save(target / f"{name}{suffix}.png")
+        return
+    smallest, largest = pages[0], pages[-1]
+    smallest.convert("RGBA").save(target / f"{name}.png")
+    if largest.width == 2 * smallest.width:
+        largest.convert("RGBA").save(target / f"{name}@2x.png")
+
+
+def tiff_pages(path):
+    """Every page of a .tiff, as separate pictures."""
+    with Image.open(path) as picture:
+        pages = []
+        for page in range(getattr(picture, "n_frames", 1)):
+            picture.seek(page)
+            pages.append(picture.copy())
+        return pages
+
+
+def make_app_picture(root, artwork_dir, target, name, source):
+    """Writes one of APP_PICTURES' pictures into `target`."""
+    size = None
+    if isinstance(source, tuple):
+        source, size = source
+    if isinstance(source, int):
+        one = artwork_dir / "sartfile" / f"{source:03d}-1x.png"
+        if not one.is_file():
+            fail(f"{one} is missing. Decode SArtFile.bin first.")
+        shutil.copyfile(one, target / f"{name}.png")
+        # Not every picture has a double-size one; the app takes the one there is.
+        two = artwork_dir / "sartfile" / f"{source:03d}-2x.png"
+        if two.is_file():
+            shutil.copyfile(two, target / f"{name}@2x.png")
+        return
+    path = root / source
+    if not path.is_file():
+        fail(f"{path} is missing")
+    if path.suffix == ".pdf":
+        for density, suffix in ((1, ""), (2, "@2x")):
+            convert_status_picture(path, target / f"{name}{suffix}.png", density)
+    elif path.suffix == ".tiff":
+        save_densities(tiff_pages(path), target, name, size)
+    elif path.suffix == ".png":
+        two = path.with_name(f"{path.stem}@2x.png")
+        pages = [Image.open(path)] + ([Image.open(two)] if two.is_file() else [])
+        save_densities(pages, target, name, size)
+    else:
+        # An .icns: Pillow opens its largest picture.
+        with Image.open(path) as picture:
+            save_densities([picture.convert("RGBA")], target, name, size or picture.width // 2)
+
+
+def make_app_pictures(root, artwork_dir, images_dir):
     """Writes images/apps/APP/: APP_PICTURES, at the densities Apple drew."""
     for app, pictures in APP_PICTURES.items():
         target = images_dir / "apps" / app
         target.mkdir(parents=True, exist_ok=True)
-        for name, entry in pictures.items():
-            one = artwork_dir / "sartfile" / f"{entry:03d}-1x.png"
-            if not one.is_file():
-                fail(f"{one} is missing. Decode SArtFile.bin first.")
-            shutil.copyfile(one, target / f"{name}.png")
-            # Not every picture has a double-size one; the app takes the one there is.
-            two = artwork_dir / "sartfile" / f"{entry:03d}-2x.png"
-            if two.is_file():
-                shutil.copyfile(two, target / f"{name}@2x.png")
+        for name, source in pictures.items():
+            make_app_picture(root, artwork_dir, target, name, source)
 
 
 def convert_status_picture(pdf_file, target, density):
@@ -2149,7 +2274,7 @@ def main():
     make_tab_glyphs(root, images_dir)
     make_tab_wells(images_dir)
     make_music_pictures(artwork_dir, images_dir)
-    make_app_pictures(artwork_dir, images_dir)
+    make_app_pictures(root, artwork_dir, images_dir)
     copy_app_grid_pictures(root / DOCK_RESOURCES, images_dir)
     copy_window_overview_pictures(root / DOCK_RESOURCES, images_dir)
 

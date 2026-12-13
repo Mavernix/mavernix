@@ -473,6 +473,123 @@ def make_circle_pair(size, fill_hex, rim_hex, glyph=None, glyph_hex=None):
     return img1, img2
 
 
+# Pictures that Mavernix's own apps from the App Store (the mavernix-apps
+# repository) draw their Mojave design with, cut into images/apps/APP/ with the
+# names the app asks for (NAME.png and NAME@2x.png); make_theme.py does the
+# same for Sea Lion. An app that finds one missing draws a stand-in.
+#
+# A source is (catalog, name): the picture of that name in a decoded .car
+# ("assets" is the system's, the others are APP_CATALOGS), or a file of the
+# installed system (a .pdf, or an .icns whose largest picture is the 2x one).
+APP_CATALOGS = {"app-notes": "Notes", "app-preview": "Preview", "app-font-book": "Font Book", "app-mail": "Mail"}
+APP_ACTIVITY_MONITOR = "Applications/Utilities/Activity Monitor.app/Contents/Resources"
+APP_MAIL = "Applications/Mail.app/Contents/Resources"
+MAIL_SIDEBAR = {
+    "moj-box-inbox": "SidebarInbox", "moj-box-drafts": "SidebarDrafts", "moj-box-sent": "SidebarSent",
+    "moj-box-trash": "SidebarTrash", "moj-box-junk": "SidebarJunk", "moj-box-archive": "SidebarArchive",
+    "moj-box-outbox": "SidebarOutbox", "moj-box-flags": "SidebarFlag", "moj-folder": "SidebarFolder",
+    "moj-smart": "SidebarSmartFolder", "moj-vip": "SidebarVIP",
+}
+APP_PICTURES = {
+    "activity-monitor": {
+        "moj-stop": f"{APP_ACTIVITY_MONITOR}/toolbar_stop.pdf",
+        "moj-info": ("assets", "getInfo"),
+        "moj-gear": ("assets", "Gear"),
+    },
+    "notes": {
+        "moj-sidebar": ("assets", "sidebar"),
+        "moj-trash": ("assets", "delete"),
+        "moj-share": ("assets", "share"),
+        "moj-attachments": ("app-notes", "tb_attachmentBrowser"),
+        "moj-compose": ("app-notes", "tb_compose"),
+        "moj-lock": ("app-notes", "tb_lock"),
+        "moj-table": ("app-notes", "tb_table"),
+        "moj-check": ("app-notes", "tb_checklist"),
+        "moj-format": ("app-notes", "tb_format"),
+        "moj-people": ("app-notes", "sf_mac_tb_collaboration"),
+    },
+    "preview": {
+        "moj-sidebar": ("assets", "sidebar"),
+        "moj-share": ("assets", "share"),
+        "moj-zoomout": ("app-preview", "TB_zoomOut"),
+        "moj-zoomin": ("app-preview", "TB_zoomIn"),
+        "moj-highlight": ("app-preview", "TB_annotMarkupHighlightTemplate"),
+        "moj-rotate": ("app-preview", "TB_rotate"),
+        "moj-edit": ("app-preview", "TB_edit"),
+    },
+    "font-book": {
+        "moj-info": ("assets", "getInfo"),
+        "moj-allfonts": ("app-font-book", "fontbookSidebarAllFonts"),
+        "moj-library": ("app-font-book", "fontbookSidebarLibrary"),
+        "moj-collection": ("app-font-book", "fontbookSidebarCollections"),
+        "moj-user": ("app-font-book", "fontbookSidebarUser"),
+        "moj-computer": ("app-font-book", "sidebarComputer"),
+        "moj-smart": ("app-font-book", "sidebarSmartFolder"),
+        # The view buttons and the check mark have no names, only these.
+        "moj-list": ("app-font-book", "FFFE1F48-45D6-4425-A36E-5BE557CD0572"),
+        "moj-grid": ("app-font-book", "59DFFA25-7A0C-400F-B6EA-F62A29BE3465"),
+        "moj-check": ("app-font-book", "C4EC5DFA-9C47-4EDD-BC3E-463F34206BE7"),
+    },
+    "mail": {
+        "moj-tb-getmail": ("app-mail", "TB_Get_MailTemplate"),
+        "moj-tb-reply": ("app-mail", "TB_ReplyTemplate"),
+        "moj-tb-replyall": ("app-mail", "TB_Reply_AllTemplate"),
+        "moj-tb-forward": ("app-mail", "TB_ForwardTemplate"),
+        "moj-tb-archive": ("app-mail", "TB_ArchiveTemplate"),
+        "moj-tb-junk": ("app-mail", "TB_Junk"),
+        "moj-tb-move": ("app-mail", "TB_MoveTemplate"),
+        **{name: f"{APP_MAIL}/{source}.icns" for name, source in MAIL_SIDEBAR.items()},
+    },
+}
+
+
+def rendition_name(entry):
+    """A rendition's picture name: its source file's, without extension or density."""
+    name = Path(entry.get("source_name") or "").name
+    for ending in (".pdf", ".png", "@1x", "@2x", "@3x"):
+        name = name.removesuffix(ending)
+    return name
+
+
+def catalog_pictures(catalog, name, variant):
+    """{1: path, 2: path}: the bitmaps of picture `name` in `catalog`, of the
+    variant's appearance if it has its own, else of the system's."""
+    found = {}
+    for entry in catalog.entries:
+        scale = entry.get("scale")
+        if scale in (1, 2) and entry.get("file") and rendition_name(entry) == name:
+            dark = "Dark" in (entry.get("appearance") or "")
+            found.setdefault(dark, {})[scale] = catalog.directory / entry["file"]
+    return found.get(variant == "dark") or found.get(False, {})
+
+
+def make_app_pictures(root, catalogs, variant, images_dir):
+    """Writes images/apps/APP/: APP_PICTURES, at the densities Apple drew.
+    A picture the installer lacks is left out."""
+    for app, pictures in APP_PICTURES.items():
+        target = images_dir / "apps" / app
+        target.mkdir(parents=True, exist_ok=True)
+        for name, source in pictures.items():
+            if isinstance(source, tuple):
+                catalog = catalogs.get(source[0])
+                found = catalog_pictures(catalog, source[1], variant) if catalog else {}
+                for scale, suffix in ((1, ""), (2, "@2x")):
+                    if scale in found:
+                        shutil.copyfile(found[scale], target / f"{name}{suffix}.png")
+                if not found:
+                    print(f"warning: no picture {source[1]} in {source[0]} for {app}'s {name}", file=sys.stderr)
+                continue
+            path = root / source
+            if not path.is_file():
+                print(f"warning: {path} is missing; {app} draws its {name}", file=sys.stderr)
+            elif path.suffix == ".pdf":
+                make_theme.convert_status_picture(path, target / f"{name}.png", 1)
+                make_theme.convert_status_picture(path, target / f"{name}@2x.png", 2)
+            else:
+                with Image.open(path) as picture:
+                    make_theme.save_densities([picture.convert("RGBA")], target, name, picture.width // 2)
+
+
 def ensure_catalogs(work, root):
     """Loads decoded CoreUI catalogs from work/artwork/, decoding on demand if needed."""
     artwork = work / "artwork"
@@ -484,6 +601,9 @@ def ensure_catalogs(work, root):
         "assets": (f"{SYSTEM_APPEARANCE_RESOURCES}/Assets.car", artwork / "assets"),
         "corewlankit": ("System/Library/PrivateFrameworks/CoreWLANKit.framework/Versions/A/Resources/Assets.car",
                         artwork / "corewlankit"),
+        # The programs whose pictures the App Store's apps draw with (APP_PICTURES).
+        **{catalog: (f"Applications/{program}.app/Contents/Resources/Assets.car", artwork / catalog)
+           for catalog, program in APP_CATALOGS.items()},
     }
     catalogs = {}
     for key, (rel_car, out_dir) in targets.items():
@@ -2098,6 +2218,7 @@ def main():
     status_icons, dialog_icons, has_volume_pictures = extract_status_and_dialog_icons(root, catalogs, palette, images_dir)
     extract_dock_assets(root, catalogs, palette, images_dir)
     extract_controls(catalogs, palette, images_dir)
+    make_app_pictures(root, catalogs, variant, images_dir)
 
     if variant == "light" or arguments.light_theme is None:
         day_wp, night_wp = extract_wallpapers(root, output)
