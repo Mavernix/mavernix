@@ -316,3 +316,11 @@ revision = 10
 
 [[update]]
 revision = 11
+
+# Mavericks' own toolbar pictures for the apps of the App Store's mavernix-apps
+# (a new import cuts them out of the installer; until then they draw stand-ins).
+[[update]]
+revision = 12
+import_brings = [
+    "Apps from the App Store made for Sea Lion, such as TextEdit and Activity Monitor, get Mavericks' own toolbar buttons.",
+]
