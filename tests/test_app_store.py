@@ -34,6 +34,7 @@ import web  # noqa: E402
 ORGANISATION = "Mavernix"
 TOPIC = "mavernix-app"
 EXTENSIONS = "mavernix-extensions"
+APPS = "mavernix-apps"
 
 EXTENSION_INDEX = """
 [echo]
@@ -41,6 +42,25 @@ title = "Echo"
 summary = "Says things twice"
 version = "0.3.0"
 icon = "echo.svg"
+"""
+
+APP_INDEX = """
+[tuner]
+title = "Tuner"
+summary = "Tunes guitars"
+version = "2.0.0"
+category = "Music"
+icon = "tuner.svg"
+screenshots = ["shot.png"]
+command = "bin/tuner"
+desktop_entry = "share/applications/tuner.desktop"
+
+[metronome]
+title = "Metronome"
+summary = "Keeps time"
+version = "0.4.1"
+command = "bin/tuner"
+desktop_entry = "share/applications/tuner.desktop"
 """
 
 LISTING = """
@@ -209,6 +229,36 @@ class AppStoreTestCase(unittest.TestCase):
             assets[-1]["digest"] = checksum
         self.put(f"api/repos/{ORGANISATION}/{EXTENSIONS}/releases/latest", json.dumps({
             "tag_name": f"v{version}", "published_at": "2026-10-30T12:00:00Z", "body": "More echo.", "assets": assets,
+        }))
+
+    def publish_apps_repository(self, index=APP_INDEX, version="2.0.0", bundles_for=("tuner", "metronome"),
+                                checksum=None):
+        """Gives the organisation a repository for many apps whose release lists `index` and
+        brings a bundle for each of `bundles_for` (the tuner's files, under the app's name).
+        `checksum` overrides the last bundle's."""
+        self.repositories = [r for r in self.repositories if r["name"] != APPS]
+        self.repositories.append({
+            "name": APPS, "full_name": f"{ORGANISATION}/{APPS}", "topics": [], "archived": False,
+            "html_url": f"https://github.com/{ORGANISATION}/{APPS}", "owner": {"login": ORGANISATION},
+        })
+        self.put(f"api/orgs/{ORGANISATION}/repos", json.dumps(self.repositories))
+        files = {catalog.APP_INDEX_FILE: index, "tuner.svg": "<svg/>", "shot.png": "picture"}
+        for name in bundles_for:
+            files[catalog.bundle_name(name)] = make_bundle(GOOD_BUNDLE, top_folder=name)
+        assets = []
+        for file_name, content in files.items():
+            content = content if isinstance(content, bytes) else content.encode()
+            self.put(f"downloads/{APPS}/{version}/{file_name}", content)
+            assets.append({
+                "name": file_name,
+                "size": len(content),
+                "browser_download_url": f"{self.address}/downloads/{APPS}/{version}/{file_name}",
+                "digest": "sha256:" + hashlib.sha256(content).hexdigest(),
+            })
+        if checksum is not None:
+            assets[-1]["digest"] = checksum
+        self.put(f"api/repos/{ORGANISATION}/{APPS}/releases/latest", json.dumps({
+            "tag_name": f"v{version}", "published_at": "2026-11-02T12:00:00Z", "body": "Two apps.", "assets": assets,
         }))
 
     def downloads(self):
@@ -643,6 +693,125 @@ class TestCommandLine(AppStoreTestCase):
         code, events = self.run_back_end("install", ORGANISATION, TOPIC, "drums")
         self.assertEqual(code, 1)
         self.assertEqual(events, [{"event": "failed", "message": "drums isn't offered in the App Store (anymore)."}])
+
+
+class TestAppsRepository(AppStoreTestCase):
+    def find_all(self):
+        return {app["name"]: app for app in catalog.find_apps_in_repository(ORGANISATION, APPS)}
+
+    def test_one_release_offers_every_app_it_lists(self):
+        self.publish_apps_repository()
+        apps = catalog.find_apps_in_repository(ORGANISATION, APPS)
+        self.assertEqual([app["name"] for app in apps], ["metronome", "tuner"])
+        tuner = self.find_all()["tuner"]
+        self.assertEqual((tuner["kind"], tuner["title"], tuner["version"], tuner["command"]),
+                         ("app", "Tuner", "2.0.0", "bin/tuner"))
+        self.assertEqual((tuner["whats_new"], tuner["released"]), ("Two apps.", "2026-11-02"))
+        self.assertEqual(tuner["repository"], f"https://github.com/{ORGANISATION}/{APPS}")
+        self.assertTrue(Path(tuner["icon"]).is_file())
+        self.assertEqual(len(tuner["screenshots"]), 1)
+        self.assertEqual(self.find_all()["metronome"]["icon"], "")
+
+    def test_there_are_none_before_a_release(self):
+        self.repositories.append({"name": APPS, "full_name": f"{ORGANISATION}/{APPS}", "topics": [],
+                                  "archived": False, "html_url": "", "owner": {"login": ORGANISATION}})
+        self.put(f"api/orgs/{ORGANISATION}/repos", json.dumps(self.repositories))
+        self.assertEqual(catalog.find_apps_in_repository(ORGANISATION, APPS), [])
+
+    def test_a_repository_that_is_not_there_is_a_problem(self):
+        self.publish()
+        with self.assertRaisesRegex(web.StoreProblem, f"has no repository called {APPS}"):
+            catalog.find_apps_in_repository(ORGANISATION, APPS)
+
+    def test_an_app_that_cant_be_used_is_left_out(self):
+        index = APP_INDEX + """
+[no-version]
+title = "No version"
+summary = "x"
+command = "bin/tuner"
+desktop_entry = "share/applications/tuner.desktop"
+
+[outside]
+title = "Outside"
+summary = "x"
+version = "1"
+command = "../../bin/sh"
+desktop_entry = "share/applications/tuner.desktop"
+
+["bad/name"]
+title = "Bad"
+summary = "x"
+version = "1"
+command = "bin/tuner"
+desktop_entry = "share/applications/tuner.desktop"
+
+[no-bundle]
+title = "No bundle"
+summary = "x"
+version = "1"
+command = "bin/tuner"
+desktop_entry = "share/applications/tuner.desktop"
+"""
+        self.publish_apps_repository(index=index)
+        self.assertEqual(sorted(self.find_all()), ["metronome", "tuner"])
+
+    def test_an_app_the_release_has_no_bundle_for_is_left_out(self):
+        self.publish_apps_repository(bundles_for=("tuner",))
+        self.assertEqual(sorted(self.find_all()), ["tuner"])
+
+    def test_an_app_installs_from_it_like_any_other(self):
+        self.publish_apps_repository()
+        bundles.install(self.find_all()["metronome"], lambda step, fraction: None)
+        self.assertTrue((self.app_folder("metronome") / "bundle" / "bin" / "tuner").is_file())
+        # The desktop entry is named like the bundle's own (the dock matches windows by it).
+        entry = self.entry("tuner").read_text()
+        self.assertIn(f"Exec={self.app_folder('metronome') / 'bundle' / 'bin' / 'tuner'} %U", entry)
+        record = bundles.installed_apps()["metronome"]
+        self.assertEqual((record["version"], record["listing"]["kind"]), ("0.4.1", "app"))
+
+    def test_a_download_that_does_not_match_its_checksum_is_refused(self):
+        self.publish_apps_repository(checksum="sha256:" + "0" * 64)
+        with self.assertRaises(web.StoreProblem):
+            bundles.install(self.find_all()["metronome"], lambda step, fraction: None)
+        self.assertFalse(self.app_folder("metronome").exists())
+
+    def test_an_app_of_its_own_repository_is_the_one_kept(self):
+        self.publish()
+        self.publish_apps_repository()
+        offered, problem = app_store.find_everything(ORGANISATION, TOPIC, "", APPS)
+        self.assertEqual(problem, "")
+        self.assertEqual([(app["name"], app["version"]) for app in offered],
+                         [("tuner", "1.0.0"), ("metronome", "0.4.1")])
+
+    def test_the_other_apps_show_when_this_repository_cant_be_read(self):
+        self.publish()
+        offered, problem = app_store.find_everything(ORGANISATION, TOPIC, "", APPS)
+        self.assertEqual([app["name"] for app in offered], ["tuner"])
+        self.assertIn(f"has no repository called {APPS}", problem)
+
+    def test_a_problem_with_extensions_leaves_the_apps_repository_alone(self):
+        self.publish_apps_repository()
+        offered, problem = app_store.find_everything(ORGANISATION, TOPIC, EXTENSIONS, APPS)
+        self.assertEqual(sorted(app["name"] for app in offered), ["metronome", "tuner"])
+        self.assertIn("The extensions couldn't be read", problem)
+        self.assertNotIn("The apps couldn't be read", problem)
+
+    def test_everything_is_offered_and_installed_through_the_command_line(self):
+        self.publish_apps_repository()
+        self.publish_extensions()
+        arguments = (ORGANISATION, TOPIC)
+        code, events = self.run_back_end("catalog", *arguments, EXTENSIONS, APPS)
+        self.assertEqual(code, 0)
+        self.assertEqual([(app["name"], app["kind"]) for app in events[0]["apps"]],
+                         [("echo", "extension"), ("metronome", "app"), ("tuner", "app")])
+        code, events = self.run_back_end("install", *arguments, "metronome", EXTENSIONS, APPS)
+        self.assertEqual((code, events[-1]), (0, {"event": "done"}))
+        code, events = self.run_back_end("catalog", *arguments, EXTENSIONS, APPS)
+        metronome = {app["name"]: app for app in events[0]["apps"]}["metronome"]
+        self.assertEqual(metronome["installed_version"], "0.4.1")
+        self.assertTrue(metronome["installed_command"].endswith("bundle/bin/tuner"))
+
+    run_back_end = TestCommandLine.run_back_end
 
 
 if __name__ == "__main__":

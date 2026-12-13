@@ -70,7 +70,8 @@ int main(int argc, char** argv)
         settings.value(QStringLiteral("config")).toMap().value(QStringLiteral("app_store")).toMap();
     Store store(wishes.value(QStringLiteral("organisation"), QStringLiteral("Mavernix")).toString(),
         wishes.value(QStringLiteral("topic"), QStringLiteral("mavernix-app")).toString(),
-        wishes.value(QStringLiteral("extensions_repository"), QStringLiteral("mavernix-extensions")).toString());
+        wishes.value(QStringLiteral("extensions_repository"), QStringLiteral("mavernix-extensions")).toString(),
+        wishes.value(QStringLiteral("apps_repository"), QStringLiteral("mavernix-apps")).toString());
 
     QQmlApplicationEngine engine;
     engine.addImageProvider(QStringLiteral("theme-icon"), new ThemeIconProvider);

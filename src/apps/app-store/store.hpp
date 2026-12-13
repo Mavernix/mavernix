@@ -39,10 +39,11 @@ class Store : public QObject
 
   public:
     // The apps are the repositories of `organisation` that carry `topic`; the
-    // extensions are those of its repository `extensions_repository` (none
+    // extensions are those of its repository `extensions_repository`, and
+    // more apps come from its repository `apps_repository` (none of either
     // if that is empty).
     Store(const QString& organisation, const QString& topic, const QString& extensions_repository,
-        QObject* parent = nullptr);
+        const QString& apps_repository, QObject* parent = nullptr);
     ~Store() override;
 
     QVariantList apps() const { return app_list; }
@@ -84,6 +85,7 @@ class Store : public QObject
     QString organisation;
     QString topic;
     QString extensions_repository;
+    QString apps_repository;
 
     QVariantList app_list;
     QPointer<QProcess> catalog_process;

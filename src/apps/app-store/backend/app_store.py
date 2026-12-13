@@ -1,7 +1,7 @@
 """The App Store's back end, run by the window (store.cpp) once for each thing it does:
 
-    app_store.py catalog ORGANISATION TOPIC [EXTENSIONS_REPOSITORY]
-    app_store.py install ORGANISATION TOPIC NAME [EXTENSIONS_REPOSITORY]
+    app_store.py catalog ORGANISATION TOPIC [EXTENSIONS_REPOSITORY [APPS_REPOSITORY]]
+    app_store.py install ORGANISATION TOPIC NAME [EXTENSIONS_REPOSITORY [APPS_REPOSITORY]]
     app_store.py remove NAME
 
 It reports on standard output, one JSON object per line:
@@ -35,21 +35,28 @@ def report(event, **details):
     print(json.dumps({"event": event, **details}), flush=True)
 
 
-def find_everything(organisation, topic, extensions_repository=""):
-    """(the apps, then the extensions, that the organisation offers; why the
-    extensions couldn't be read, or ""). An app and an extension of one name
-    can't both be installed; the app is the one kept. Without a repository
-    for extensions, there are none."""
+def find_everything(organisation, topic, extensions_repository="", apps_repository=""):
+    """(the apps, then the extensions, that the organisation offers; why some
+    couldn't be read, or ""). The apps are those of repositories of their own,
+    then those of `apps_repository`. Things of one name can't all be
+    installed: the first is the one kept (an app of its own repository, then
+    one of the apps repository, then an extension). Without a repository for
+    extensions or for apps, there are none of them."""
     offered = catalog.find_apps(organisation, topic)
-    if not extensions_repository:
-        return offered, ""
-    try:
-        extensions = catalog.find_extensions(organisation, extensions_repository)
-    # The apps still show when the extensions can't be read.
-    except web.StoreProblem as problem:
-        return offered, f"The extensions couldn't be read: {problem}"
-    taken = {app["name"] for app in offered}
-    return offered + [extension for extension in extensions if extension["name"] not in taken], ""
+    problems = []
+    # The apps of their own repositories still show when the rest can't be read.
+    for kind, repository, find in (("apps", apps_repository, catalog.find_apps_in_repository),
+                                   ("extensions", extensions_repository, catalog.find_extensions)):
+        if not repository:
+            continue
+        try:
+            found = find(organisation, repository)
+        except web.StoreProblem as problem:
+            problems.append(f"The {kind} couldn't be read: {problem}")
+            continue
+        taken = {item["name"] for item in offered}
+        offered = offered + [item for item in found if item["name"] not in taken]
+    return offered, " ".join(problems)
 
 
 def apps_with_installed_versions(apps):
@@ -72,11 +79,11 @@ def apps_with_installed_versions(apps):
     return apps
 
 
-def install(organisation, topic, name, extensions_repository=""):
-    offered, problem = find_everything(organisation, topic, extensions_repository)
+def install(organisation, topic, name, extensions_repository="", apps_repository=""):
+    offered, problem = find_everything(organisation, topic, extensions_repository, apps_repository)
     apps = {app["name"]: app for app in offered}
     if name not in apps:
-        # Better the reason the extensions weren't read than "not offered".
+        # Better the reason something wasn't read than "not offered".
         raise web.StoreProblem(problem or f"{name} isn't offered in the App Store (anymore).")
 
     last_report = 0.0
@@ -93,7 +100,7 @@ def install(organisation, topic, name, extensions_repository=""):
 
 def main(arguments):
     command, *rest = arguments or [""]
-    if command == "catalog" and len(rest) in (2, 3):
+    if command == "catalog" and len(rest) in (2, 3, 4):
         # Without GitHub (offline, or past its limit) the installed apps still
         # show, so they can be opened and removed.
         try:
@@ -101,7 +108,7 @@ def main(arguments):
         except web.StoreProblem as error:
             offered, problem = [], str(error)
         report("catalog", apps=apps_with_installed_versions(offered), problem=problem)
-    elif command == "install" and len(rest) in (3, 4):
+    elif command == "install" and len(rest) in (3, 4, 5):
         install(*rest)
         report("done")
     elif command == "remove" and len(rest) == 1:
