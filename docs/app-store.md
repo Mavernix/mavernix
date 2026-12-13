@@ -35,6 +35,14 @@ command = "bin/bandstand"                      # the program to start
 desktop_entry = "share/applications/bandstand.desktop"
 ```
 
+An app made for one look can say which theme it needs, and the store leaves it out of its pages while that theme isn't installed:
+
+```toml
+requires_theme = "sea-lion"                    # optional; a theme's name, or a list of names (any one will do)
+```
+
+A theme counts as installed when `~/.local/share/mavernix/themes/NAME/theme.toml` (what the Theme Installer writes) or a `mavernix/themes/NAME/theme.toml` in `XDG_DATA_DIRS` (a theme that comes with the desktop) exists. An app that is already installed stays in the store, so it can be opened and removed, even if its theme is taken away. Asking the store to install an app that needs a theme you don't have says which one. The names are the theme folders: `sea-lion`, `sea-lion-dark`, `mojave`, `mojave-dark`.
+
 ## The bundle
 
 The store unpacks the bundle into `~/.local/share/mavernix/apps/NAME/bundle/`. It copies the desktop entry to `~/.local/share/applications/`, pointing its `Exec` at `command` and its `Icon` at the listing's icon. A listing without an icon, or whose icon the release lacks, shows the icon theme's plain program in the store, and the entry keeps its own `Icon`. That puts the app in the app grid. Name the entry after the app's window: the dock recognises windows by it (`QGuiApplication::setDesktopFileName` in a Qt app).

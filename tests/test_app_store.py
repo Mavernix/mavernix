@@ -814,6 +814,88 @@ desktop_entry = "share/applications/tuner.desktop"
     run_back_end = TestCommandLine.run_back_end
 
 
+class TestRequiresTheme(AppStoreTestCase):
+    NEEDS_SEA_LION = APP_INDEX.replace('version = "0.4.1"', 'version = "0.4.1"\nrequires_theme = "sea-lion"')
+
+    def setUp(self):
+        super().setUp()
+        # No theme of the machine this runs on counts.
+        os.environ["XDG_DATA_DIRS"] = str(Path(self.temporary.name) / "no-system-themes")
+
+    def install_theme(self, name="sea-lion"):
+        folder = Path(os.environ["XDG_DATA_HOME"]) / "mavernix" / "themes" / name
+        folder.mkdir(parents=True)
+        (folder / "theme.toml").write_text("")
+
+    def names(self, *extra):
+        code, events = self.run_back_end("catalog", ORGANISATION, TOPIC, "", APPS)
+        self.assertEqual(code, 0)
+        return [app["name"] for app in events[0]["apps"]]
+
+    run_back_end = TestCommandLine.run_back_end
+
+    def test_an_app_is_left_out_until_its_theme_is_installed(self):
+        self.publish_apps_repository(index=self.NEEDS_SEA_LION)
+        self.assertEqual(self.names(), ["tuner"])
+        self.install_theme()
+        self.assertEqual(self.names(), ["metronome", "tuner"])
+
+    def test_the_listing_says_which_themes_it_needs(self):
+        self.publish_apps_repository(index=self.NEEDS_SEA_LION)
+        apps = {app["name"]: app for app in catalog.find_apps_in_repository(ORGANISATION, APPS)}
+        self.assertEqual((apps["metronome"]["requires_theme"], apps["tuner"]["requires_theme"]), (["sea-lion"], []))
+
+    def test_any_one_of_several_themes_will_do(self):
+        index = self.NEEDS_SEA_LION.replace('requires_theme = "sea-lion"', 'requires_theme = ["sea-lion", "mojave"]')
+        self.publish_apps_repository(index=index)
+        self.assertEqual(self.names(), ["tuner"])
+        self.install_theme("mojave")
+        self.assertEqual(self.names(), ["metronome", "tuner"])
+
+    def test_a_theme_folder_without_a_theme_in_it_is_not_a_theme(self):
+        self.publish_apps_repository(index=self.NEEDS_SEA_LION)
+        (Path(os.environ["XDG_DATA_HOME"]) / "mavernix" / "themes" / "sea-lion").mkdir(parents=True)
+        self.assertEqual(self.names(), ["tuner"])
+
+    def test_a_theme_of_the_desktops_own_counts(self):
+        self.publish_apps_repository(index=self.NEEDS_SEA_LION)
+        system = Path(self.temporary.name) / "system"
+        (system / "mavernix" / "themes" / "sea-lion").mkdir(parents=True)
+        (system / "mavernix" / "themes" / "sea-lion" / "theme.toml").write_text("")
+        os.environ["XDG_DATA_DIRS"] = str(system)
+        self.assertEqual(self.names(), ["metronome", "tuner"])
+
+    def test_installing_an_app_that_needs_a_missing_theme_says_so(self):
+        self.publish_apps_repository(index=self.NEEDS_SEA_LION)
+        code, events = self.run_back_end("install", ORGANISATION, TOPIC, "metronome", "", APPS)
+        self.assertEqual(code, 1)
+        self.assertEqual(events[-1], {"event": "failed", "message": "metronome needs the sea-lion theme, which isn't installed."})
+        self.assertFalse(self.app_folder("metronome").exists())
+
+    def test_an_installed_app_stays_when_its_theme_is_removed(self):
+        self.publish_apps_repository(index=self.NEEDS_SEA_LION)
+        self.install_theme()
+        code, events = self.run_back_end("install", ORGANISATION, TOPIC, "metronome", "", APPS)
+        self.assertEqual((code, events[-1]), (0, {"event": "done"}))
+        (Path(os.environ["XDG_DATA_HOME"]) / "mavernix" / "themes" / "sea-lion" / "theme.toml").unlink()
+        code, events = self.run_back_end("catalog", ORGANISATION, TOPIC, "", APPS)
+        metronome = {app["name"]: app for app in events[0]["apps"]}["metronome"]
+        self.assertEqual(metronome["installed_version"], "0.4.1")
+
+    def test_a_listing_that_asks_for_something_odd_is_left_out(self):
+        for odd in ('requires_theme = 3', 'requires_theme = ["a", 3]', 'requires_theme = "../x"'):
+            with self.subTest(odd):
+                with self.assertRaises(web.StoreProblem):
+                    catalog.read_listing(LISTING + "\n" + odd + "\n", "the listing")
+        self.assertEqual(catalog.read_listing(LISTING + 'requires_theme = "sea-lion"\n', "x")["requires_theme"], "sea-lion")
+
+    def test_an_app_of_its_own_repository_can_ask_for_a_theme_too(self):
+        self.publish(listing=LISTING + 'requires_theme = "sea-lion"\n')
+        self.assertEqual(self.find()["requires_theme"], ["sea-lion"])
+        code, events = self.run_back_end("catalog", ORGANISATION, TOPIC)
+        self.assertEqual(events[0]["apps"], [])
+
+
 if __name__ == "__main__":
     # The bundle name depends on the machine; the made-up release has this machine's.
     assert catalog.bundle_name("tuner") == f"tuner-{platform.machine()}.tar.gz"
