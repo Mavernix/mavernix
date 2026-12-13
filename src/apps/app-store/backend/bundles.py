@@ -126,6 +126,28 @@ def installed_icon(app):
     return str(folder / app["name"] / icon_file_name(app))
 
 
+def theme_icon_file(app):
+    """Where the icon of `app` (a listing with an `icon_name`) goes in the
+    user's hicolor icon theme, the one every icon theme falls back to, so its
+    name finds it where the theme in use has no icon of that name; None if it
+    has no icon_name, or an icon that is neither an .svg nor a square .png."""
+    name, icon = app.get("icon_name"), app.get("icon")
+    if not name or not icon or app["kind"] == "extension":
+        return None
+    icons = data_folder() / "icons" / "hicolor"
+    suffix = Path(icon).suffix.lower()
+    if suffix == ".svg":
+        return icons / "scalable" / "apps" / f"{name}.svg"
+    if suffix == ".png":
+        # The size is in the PNG's header: width and height after the signature and "IHDR".
+        with open(icon, "rb") as file:
+            header = file.read(24)
+        width, height = int.from_bytes(header[16:20], "big"), int.from_bytes(header[20:24], "big")
+        if header[12:16] == b"IHDR" and width == height and width > 0:
+            return icons / f"{width}x{width}" / "apps" / f"{name}.png"
+    return None
+
+
 def install(app, on_progress):
     """Installs `app` (one of catalog.find_apps()), or updates it to that version.
 
@@ -177,7 +199,18 @@ def _install_app(app, download):
         raise
 
     _swap_in(new_folder, apps_folder() / name)
+    _write_theme_icon(app)
     _write_desktop_entry(app)
+
+
+def _write_theme_icon(app):
+    """Puts the listing's icon into the user's hicolor theme under the listing's
+    icon_name (theme_icon_file), once it is in place."""
+    target = theme_icon_file(app)
+    if target is None:
+        return
+    target.parent.mkdir(parents=True, exist_ok=True)
+    shutil.copyfile(apps_folder() / app["name"] / icon_file_name(app), target)
 
 
 def _refuse_users_own_extension(app):
@@ -257,6 +290,14 @@ def _remove_app(name, record):
     entry = _entry_path(record["listing"])
     if entry.is_file() and f"{STORE_KEY}={name}" in entry.read_text().splitlines():
         entry.unlink()
+    # Its icon in the hicolor theme is found by the installed copy's path, as
+    # the listing's own icon file is gone from the cache by now.
+    listing = dict(record["listing"])
+    if listing.get("icon"):
+        listing["icon"] = installed_icon(listing)
+    theme_icon = theme_icon_file(listing) if listing.get("icon") and Path(listing["icon"]).is_file() else None
+    if theme_icon is not None:
+        theme_icon.unlink(missing_ok=True)
     shutil.rmtree(apps_folder() / name)
 
 
@@ -312,6 +353,10 @@ def _write_desktop_entry(app):
             # Keep the arguments (%U and the like); only the program changes.
             arguments = shlex.split(line.removeprefix("Exec="))[1:]
             line = "Exec=" + " ".join(_exec_quote(argument) for argument in [command, *arguments])
+        elif in_main_group and line.startswith("Icon=") and app.get("icon_name"):
+            # A name in the icon theme: the theme's icon where it has one, the
+            # listing's (put into hicolor by _write_theme_icon) where not.
+            line = f"Icon={app['icon_name']}"
         elif in_main_group and line.startswith("Icon=") and icon:
             # Without an icon in the listing, the entry keeps its own.
             line = f"Icon={icon}"

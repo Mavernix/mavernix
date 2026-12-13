@@ -41,11 +41,19 @@ An app made for one look can say which theme it needs, and the store leaves it o
 requires_theme = "sea-lion"                    # optional; a theme's name, or a list of names (any one will do)
 ```
 
+An app can also name its icon in the icon theme, the way its desktop entry does. The store and the installed app then show the theme's icon of that name where the theme has one, and the listing's `icon` where it doesn't:
+
+```toml
+icon_name = "bandstand"                        # optional; letters, digits, ., - and _
+```
+
+A theme imported from an installer can carry Apple's icons under such names (`make_icons.py`), so an app that stands in for a Mac program gets the real one there and its own elsewhere.
+
 A theme counts as installed when `~/.local/share/mavernix/themes/NAME/theme.toml` (what the Theme Installer writes) or a `mavernix/themes/NAME/theme.toml` in `XDG_DATA_DIRS` (a theme that comes with the desktop) exists. An app that is already installed stays in the store, so it can be opened and removed, even if its theme is taken away. Asking the store to install an app that needs a theme you don't have says which one. The names are the theme folders: `sea-lion`, `sea-lion-dark`, `mojave`, `mojave-dark`.
 
 ## The bundle
 
-The store unpacks the bundle into `~/.local/share/mavernix/apps/NAME/bundle/`. It copies the desktop entry to `~/.local/share/applications/`, pointing its `Exec` at `command` and its `Icon` at the listing's icon. A listing without an icon, or whose icon the release lacks, shows the icon theme's plain program in the store, and the entry keeps its own `Icon`. That puts the app in the app grid. Name the entry after the app's window: the dock recognises windows by it (`QGuiApplication::setDesktopFileName` in a Qt app).
+The store unpacks the bundle into `~/.local/share/mavernix/apps/NAME/bundle/`. It copies the desktop entry to `~/.local/share/applications/`, pointing its `Exec` at `command` and its `Icon` at the listing's icon. With an `icon_name`, the entry's `Icon` is that name instead, and the listing's icon (an SVG, or a square PNG) goes into `~/.local/share/icons/hicolor/` under it, the theme every icon theme falls back to; removing the app takes it away again. A listing without an icon, or whose icon the release lacks, shows the icon theme's plain program in the store, and the entry keeps its own `Icon`. That puts the app in the app grid. Name the entry after the app's window: the dock recognises windows by it (`QGuiApplication::setDesktopFileName` in a Qt app).
 
 To have the title bar run on into your toolbar, as the store's does, add `X-Mavernix-JoinedToolBar=true` to the desktop entry. Your toolbar then has to carry on the title bar's look itself.
 

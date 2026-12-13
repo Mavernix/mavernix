@@ -416,6 +416,31 @@ class TestInstalling(AppStoreTestCase):
         bundles.remove("tuner")
         self.assertTrue(self.entry().is_file())
 
+    def test_an_icon_name_puts_the_icon_in_hicolor_and_keeps_the_name(self):
+        self.publish(listing=LISTING + 'icon_name = "mavernix-tuner"\n')
+        self.install()
+        self.assertEqual(self.find()["icon_name"], "mavernix-tuner")
+        # The entry names the icon, so an icon theme with one of that name wins.
+        self.assertIn("Icon=mavernix-tuner", self.entry().read_text().splitlines())
+        hicolor = Path(os.environ["XDG_DATA_HOME"]) / "icons" / "hicolor" / "scalable" / "apps" / "mavernix-tuner.svg"
+        self.assertEqual(hicolor.read_text(), "<svg/>")
+        bundles.remove("tuner")
+        self.assertFalse(hicolor.exists())
+
+    def test_a_square_png_icon_goes_into_its_size_in_hicolor(self):
+        icon = self.folder / "tuner.png"
+        icon.write_bytes(b"\x89PNG\r\n\x1a\n" + (13).to_bytes(4, "big") + b"IHDR" + (64).to_bytes(4, "big") * 2)
+        app = {"kind": "app", "icon": str(icon), "icon_name": "mavernix-tuner"}
+        self.assertEqual(bundles.theme_icon_file(app).parent.parent.name, "64x64")
+        # A picture that isn't square has no size of the theme's.
+        icon.write_bytes(b"\x89PNG\r\n\x1a\n" + (13).to_bytes(4, "big") + b"IHDR" + (64).to_bytes(4, "big")
+                         + (32).to_bytes(4, "big"))
+        self.assertIsNone(bundles.theme_icon_file(app))
+
+    def test_an_icon_name_that_is_not_a_name_is_refused(self):
+        with self.assertRaisesRegex(web.StoreProblem, "icon_name"):
+            catalog.read_listing(LISTING + 'icon_name = "../../evil"\n', "the listing")
+
     def test_an_app_without_an_icon_keeps_its_entrys_own(self):
         self.publish(listing=LISTING.replace('icon = "tuner.svg"', ""))
         self.install()

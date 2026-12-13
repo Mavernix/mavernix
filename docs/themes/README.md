@@ -24,7 +24,7 @@ NAME/
     close@2x.png
 ```
 
-Programs that aren't part of the desktop, such as the apps of the App Store's mavernix-apps, look for their own pictures by name, not through `theme.toml`: `images/apps/APP/NAME.png`, with `NAME@2x.png` beside it for a double-size one (`images/apps/textedit/list.png`). The program draws a stand-in for a picture that isn't there, so a theme needn't have any. The Theme Installer puts Mavericks' into the Sea Lion themes.
+Programs that aren't part of the desktop, such as the apps of the App Store's mavernix-apps, look for their own pictures by name, not through `theme.toml`: `images/apps/APP/NAME.png`, with `NAME@2x.png` beside it for a double-size one (`images/apps/textedit/list.png`). The program draws a stand-in for a picture that isn't there, so a theme needn't have any. The Theme Installer puts Mavericks' into the Sea Lion themes (`APP_PICTURES` in `make_theme.py`) and Mojave's into the Mojave themes (`APP_PICTURES` in `make_mojave_theme.py`), and gives their icon themes Apple's icons under the names those apps' desktop entries use (`mavernix-textedit` and the others, in `make_icons.py`).
 
 ## Building on another theme
 

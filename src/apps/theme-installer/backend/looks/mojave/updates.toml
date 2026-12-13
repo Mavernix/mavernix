@@ -1023,3 +1023,12 @@ revision = 28
 import_brings = [
     "Apple's poof cloud when you drag an icon off the Dock",
 ]
+
+# Mojave's own pictures for the apps of the App Store's mavernix-apps, for
+# their Mojave design, and Apple's icons for them (a new import cuts both out
+# of the installer; until then the apps draw stand-ins and wear their own icons).
+[[update]]
+revision = 29
+import_brings = [
+    "Apps from the App Store, such as Mail, Notes and Preview, get Mojave's own toolbar and sidebar pictures, and Apple's icons.",
+]

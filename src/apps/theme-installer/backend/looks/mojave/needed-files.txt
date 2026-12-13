@@ -58,3 +58,11 @@ Core	*	System/Library/CoreServices/Applications/*.app/Contents/Resources/*.icns
 Core	*	System/Library/PreferencePanes/*.prefPane/Contents/Info.plist
 Core	*	System/Library/PreferencePanes/*.prefPane/Contents/Resources/*.icns
 Core	*	System/Library/PreferencePanes/*.prefPane/Contents/Resources/Assets.car
+
+# The pictures of the App Store's apps (APP_PICTURES in make_mojave_theme.py).
+Core	*	Applications/Notes.app/Contents/Resources/Assets.car
+Core	*	Applications/Preview.app/Contents/Resources/Assets.car
+Core	*	Applications/Font Book.app/Contents/Resources/Assets.car
+Core	*	Applications/Mail.app/Contents/Resources/Assets.car
+Core	*	Applications/Mail.app/Contents/Resources/Sidebar*.icns
+Core	*	Applications/Utilities/Activity Monitor.app/Contents/Resources/toolbar_stop.pdf

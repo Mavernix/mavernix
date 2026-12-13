@@ -136,6 +136,19 @@ ICONS = {
     "dialog-error": ("status", "AlertStopIcon.icns"),
     "dialog-question": ("status", "GenericQuestionMarkIcon.icns"),
 
+    # The apps of the App Store's mavernix-apps, by the names their desktop
+    # entries ask for, wear the programs they stand in for.
+    "mavernix-textedit": ("apps", "Applications/TextEdit.app"),
+    "mavernix-activity-monitor": ("apps", "Applications/Utilities/Activity Monitor.app"),
+    "mavernix-font-book": ("apps", "Applications/Font Book.app"),
+    "mavernix-stickies": ("apps", "Applications/Stickies.app"),
+    "mavernix-notes": ("apps", "Applications/Notes.app"),
+    "mavernix-ical": ("apps", "Applications/Calendar.app"),
+    "mavernix-mail": ("apps", "Applications/Mail.app"),
+    "mavernix-terminal": ("apps", "Applications/Utilities/Terminal.app"),
+    "mavernix-quicktime": ("apps", "Applications/QuickTime Player.app"),
+    "mavernix-preview": ("apps", "Applications/Preview.app"),
+
     "system-file-manager": ("apps", "System/Library/CoreServices/Finder.app"),
     "utilities-terminal": ("apps", "Applications/Utilities/Terminal.app"),
     "accessories-calculator": ("apps", "Applications/Calculator.app"),

@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.8.1 (2026-12-13)
+
+### Fixed
+
+- The App Store's apps draw with Apple's own pictures where 0.8.0 left them blank or drew stand-ins: Mail's mailboxes, marks and toolbar, Preview's toolbar, Font Book's sidebar, view buttons and font check, Notes' paper, Activity Monitor's Quit and Sample buttons, and iCal's leather in its Mountain Lion design. The Sea Lion themes cut them from your Mavericks installer, the Mojave themes cut Mojave's from your Mojave installer.
+- The App Store's apps wear Apple's icons in the App Store, the Dock and the app grid: TextEdit's, Mail's, Calendar's for iCal and so on, from the installer you imported. Without them, each app shows an icon of its own, not a plain program.
+- The App Store's apps show up with the Mojave theme too, not only with Sea Lion.
+
+A theme you already have gets the pictures and icons with a new import, which the Theme Installer offers. Log out and back in once after updating.
+
+### Added
+
+- An App Store listing can name its icon in the icon theme (`icon_name`), so the theme's icon shows where it has one and the listing's where it doesn't (docs/app-store.md).
+
 ## 0.8.0 (2026-12-13)
 
 ### Added
