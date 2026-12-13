@@ -324,3 +324,13 @@ revision = 12
 import_brings = [
     "Apps from the App Store made for Sea Lion, such as TextEdit and Activity Monitor, get Mavericks' own toolbar buttons.",
 ]
+
+# The rest of Mavericks' pictures for the App Store's apps (Mail's mailboxes and
+# toolbar, Preview's toolbar, Font Book's sidebar, Notes' paper, Calendar's
+# leather), and Apple's own icons for them (a new import cuts both out of the
+# installer; until then the apps draw stand-ins and wear their own icons).
+[[update]]
+revision = 13
+import_brings = [
+    "Mail, Preview, Font Book, Notes and iCal from the App Store get Mavericks' own pictures, and every app from it gets Apple's icon.",
+]
