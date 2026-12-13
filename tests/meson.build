@@ -82,4 +82,7 @@ test(
     python,
     args: [files('test_app_store.py')],
     env: {'APP_STORE_BACKEND_DIR': meson.project_source_root() / 'src' / 'apps' / 'app-store' / 'backend'},
+    # It starts a web server per test and takes about half a minute; meson's
+    # default is 30 seconds, and the sanitizer builds are slower still.
+    timeout: 180,
 )
