@@ -49,6 +49,14 @@ icon_name = "bandstand"                        # optional; letters, digits, ., -
 
 A theme imported from an installer can carry Apple's icons under such names (`make_icons.py`), so an app that stands in for a Mac program gets the real one there and its own elsewhere.
 
+Where there is neither, the store tries more names in the icon theme, in order, before it shows the plain program. Give the kind of program, so the system's icon for it stands in:
+
+```toml
+fallback_icon_names = ["multimedia-player", "audio-x-generic"]   # optional
+```
+
+Mavernix brings Adwaita and its legacy colour icons, so a name from those is always found: `accessories-text-editor`, `utilities-terminal`, `utilities-system-monitor`, `preferences-desktop-font`, `x-office-calendar`, `applications-multimedia`, `applications-graphics` and the like. Put the names of richer themes (Breeze, Papirus) before them.
+
 A theme counts as installed when `~/.local/share/mavernix/themes/NAME/theme.toml` (what the Theme Installer writes) or a `mavernix/themes/NAME/theme.toml` in `XDG_DATA_DIRS` (a theme that comes with the desktop) exists. An app that is already installed stays in the store, so it can be opened and removed, even if its theme is taken away. Asking the store to install an app that needs a theme you don't have says which one. The names are the theme folders: `sea-lion`, `sea-lion-dark`, `mojave`, `mojave-dark`.
 
 ## The bundle

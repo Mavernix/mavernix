@@ -441,6 +441,18 @@ class TestInstalling(AppStoreTestCase):
         with self.assertRaisesRegex(web.StoreProblem, "icon_name"):
             catalog.read_listing(LISTING + 'icon_name = "../../evil"\n', "the listing")
 
+    def test_fallback_icon_names_reach_the_store_and_the_installed_app(self):
+        self.publish(listing=LISTING.replace('icon = "tuner.svg"', 'fallback_icon_names = ["multimedia-player", "audio-x-generic"]'))
+        self.assertEqual(self.find()["fallback_icon_names"], ["multimedia-player", "audio-x-generic"])
+        self.install()
+        listing = bundles.installed_apps()["tuner"]["listing"]
+        self.assertEqual(listing["fallback_icon_names"], ["multimedia-player", "audio-x-generic"])
+
+    def test_fallback_icon_names_that_are_not_names_are_refused(self):
+        for value in ('"accessories-text-editor"', '["../../evil"]', "[1]"):
+            with self.assertRaisesRegex(web.StoreProblem, "fallback_icon_names"):
+                catalog.read_listing(LISTING + f"fallback_icon_names = {value}\n", "the listing")
+
     def test_an_app_without_an_icon_keeps_its_entrys_own(self):
         self.publish(listing=LISTING.replace('icon = "tuner.svg"', ""))
         self.install()
