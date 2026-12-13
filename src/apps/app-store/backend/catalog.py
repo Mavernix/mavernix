@@ -43,7 +43,10 @@ LISTING_FILE = "mavernix-app.toml"
 # What a listing must say, and what it may. Without an icon, the store shows
 # the icon theme's plain program.
 REQUIRED_KEYS = ("title", "summary", "command", "desktop_entry")
-OPTIONAL_TEXT_KEYS = ("description", "category", "developer", "license", "icon")
+OPTIONAL_TEXT_KEYS = ("description", "category", "developer", "license", "icon", "icon_name")
+# `icon_name` is a name in the icon theme (mavernix-textedit): the store and the
+# installed app show the theme's icon of that name where the theme has one,
+# and the listing's icon otherwise (bundles.py).
 # An app made for a look may say which theme (or any of several) it needs; the
 # store leaves it out while none of them is installed (app_store.py).
 
@@ -87,6 +90,8 @@ def check_listing(listing, source):
     if not isinstance(screenshots, list) or not all(isinstance(name, str) for name in screenshots):
         raise web.StoreProblem(f"{source}: `screenshots` has to be a list of file names.")
     themes_needed(listing, source)
+    if listing.get("icon_name") and not SAFE_NAME.fullmatch(listing["icon_name"]):
+        raise web.StoreProblem(f"{source}: `icon_name` has to be letters, digits, . - and _.")
     # The program and its entry are opened inside the installed bundle, so
     # they may not point out of it.
     for key in ("command", "desktop_entry"):
@@ -234,6 +239,7 @@ def find_in_repository(organisation, repository_name, kind, index_file_name, rea
                 "developer": entry.get("developer", organisation),
                 "license": entry.get("license", ""),
                 "icon": fetch_icon(assets, tag, files, entry.get("icon", ""), f"the {kind} {name}"),
+                "icon_name": entry.get("icon_name", ""),
                 "screenshots": [str(fetch_release_file(assets, tag, files, file_name))
                                 for file_name in entry.get("screenshots", [])],
                 "command": entry.get("command", ""),
@@ -334,6 +340,7 @@ def describe_app(repository):
         "developer": listing.get("developer", repository["owner"]["login"]),
         "license": listing.get("license", ""),
         "icon": fetch_icon(assets, tag, files, listing.get("icon", ""), name),
+        "icon_name": listing.get("icon_name", ""),
         "screenshots": [str(release_file(file_name)) for file_name in listing.get("screenshots", [])],
         "command": listing["command"],
         "desktop_entry": listing["desktop_entry"],

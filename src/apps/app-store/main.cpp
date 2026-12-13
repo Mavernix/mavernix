@@ -40,15 +40,23 @@ static QVariantMap read_settings()
 }
 
 // "image://theme-icon/NAME": the icon theme's icon NAME, for an app or
-// extension whose listing has none (AppIcon.qml). A pixmap provider, as Qt
-// asks those on the main thread only, where QIcon may be used.
+// extension whose listing has none (AppIcon.qml). "image://theme-icon/if-themed/NAME"
+// is the same, but nothing (an error, to QML) when the theme has no icon NAME,
+// so the listing's own icon can stand in. A pixmap provider, as Qt asks those
+// on the main thread only, where QIcon may be used.
 class ThemeIconProvider : public QQuickImageProvider
 {
   public:
     ThemeIconProvider() : QQuickImageProvider(QQuickImageProvider::Pixmap) {}
 
-    QPixmap requestPixmap(const QString& name, QSize* size, const QSize& requested_size) override
+    QPixmap requestPixmap(const QString& id, QSize* size, const QSize& requested_size) override
     {
+        static const QString if_themed = QStringLiteral("if-themed/");
+        const QString name = id.startsWith(if_themed) ? id.mid(if_themed.size()) : id;
+        if (id.startsWith(if_themed) && !QIcon::hasThemeIcon(name))
+        {
+            return QPixmap();
+        }
         const QSize wanted = requested_size.isEmpty() ? QSize(128, 128) : requested_size;
         const QPixmap drawn = QIcon::fromTheme(name).pixmap(wanted);
         if (size != nullptr)
