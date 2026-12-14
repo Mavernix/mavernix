@@ -712,7 +712,7 @@ PanelWindow {
     readonly property int visibleRows: openedFolder === null ? rows
         : Math.max(1, Math.min(rows, Math.ceil((applications.length - page * perPage) / columns)))
     readonly property real headerScale: Math.min(1.8, Math.max(1, content.height / 1080))
-    readonly property int appLabelSize: Math.max(10, Math.round(theme.fonts.app_grid_label.size * layoutScale * 0.82))
+    readonly property int appLabelSize: Math.max(9, Math.round(theme.fonts.app_grid_label.size * layoutScale * 0.62))
     readonly property int searchTextSize: Math.max(10, Math.round(theme.fonts.interface.size * headerScale * 0.94))
     readonly property real availableTop: searchBox.y + searchBox.height + 18
     readonly property real availableBottom: content.height - (dotLooks.center_above_bottom ?? 40) - 16
