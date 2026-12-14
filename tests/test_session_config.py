@@ -997,8 +997,10 @@ class TestShellBlur(SessionTestCase):
 
     def matcher(self, config, theme=None):
         section, plugins = self.generator.blur_section(config, theme or {})
-        self.assertEqual(plugins, ["blur"] if section else [])
-        return next((line for line in section if line.startswith("blur_by_default")), "")
+        expected = [name for heading, name in (("[panel-blur]", "panel-dual-blur"), ("[blur]", "blur"))
+                    if heading in section]
+        self.assertEqual(plugins, expected)
+        return " | ".join(line for line in section if line.startswith("blur_by_default"))
 
     def test_blur_is_opt_in_and_targets_only_selected_shell_surfaces(self):
         self.assertEqual(self.generator.blur_section({}, {}), ([], []))
@@ -1008,10 +1010,10 @@ class TestShellBlur(SessionTestCase):
             with self.subTest(enabled=enabled):
                 section, plugins = self.generator.blur_section(
                     {"blur": {**enabled, **self.WANTED}, **self.SWITCHED_ON}, {})
-                self.assertEqual(plugins, ["blur"])
-                matcher = next(line for line in section if line.startswith("blur_by_default"))
-                self.assertEqual(matcher, "blur_by_default = " + " | ".join(f'app_id is "{name}"' for name in expected))
-                self.assertNotIn("toplevel", matcher)
+                self.assertEqual(plugins, ["panel-dual-blur" if name == "desktop-panel" else "blur"
+                                           for name in expected])
+                matchers = [line for line in section if line.startswith("blur_by_default")]
+                self.assertEqual(matchers, [f'blur_by_default = app_id is "{name}"' for name in expected])
                 self.assertIn("toggle = none", section)
         self.assertEqual(self.generator.blur_section(
             {"blur": {"panel": False, **self.WANTED}, **self.SWITCHED_ON}, {"blur": {"panel": True}}), ([], []))
@@ -1048,9 +1050,27 @@ class TestShellBlur(SessionTestCase):
         lines, _ = self.generator.blur_section(config, {})
         self.assertIn('blur_by_default = app_id is "mavernix-dock-shelf"', lines)
 
+    def test_each_surface_uses_its_own_strength_with_legacy_fallback(self):
+        def offsets(**overrides):
+            lines, _ = self.generator.blur_section(
+                {"blur": {"panel": True, "dock": True, "offset": 1.5, **self.WANTED, **overrides},
+                 **self.SWITCHED_ON}, {})
+            result = {}
+            for line in lines:
+                if line.startswith("["):
+                    section = line
+                elif line.startswith("kawase_offset = "):
+                    result[section] = float(line.split(" = ")[1])
+            return result
+
+        self.assertEqual(offsets(), {"[panel-blur]": 1.5, "[blur]": 1.5})
+        self.assertEqual(offsets(menu_bar_offset=0.3), {"[panel-blur]": 0.3, "[blur]": 1.5})
+        self.assertEqual(offsets(dock_offset=7), {"[panel-blur]": 1.5, "[blur]": 7})
+
     def test_strength_values_are_validated(self):
         for key, value in (("method", "bad"), ("iterations", -1), ("iterations", 2.5),
-                           ("degrade", 0), ("saturation", 4), ("offset", float("nan"))):
+                           ("degrade", 0), ("saturation", 4), ("offset", float("nan")),
+                           ("menu_bar_offset", True), ("menu_bar_offset", 26)):
             with self.subTest(key=key, value=value), self.assertRaises(SystemExit):
                 self.generator.blur_section({"blur": {"panel": True, key: value, **self.WANTED}, **self.SWITCHED_ON}, {})
 
@@ -1063,6 +1083,16 @@ class TestShellBlur(SessionTestCase):
                         "desktop-notifications", "desktop-banner", "desktop-folder",
                         "desktop-program-switcher"):
             self.assertIn(f'app_id is "{surface}"', matcher)
+
+    def test_overlay_blur_shares_one_plugin_section_with_the_dock(self):
+        config = {"blur": {"panel": True, "dock": True, "overlays": True, **self.WANTED}, **self.SWITCHED_ON}
+        lines, plugins = self.generator.blur_section(config, {})
+        self.assertEqual(plugins, ["panel-dual-blur", "blur"])
+        self.assertEqual(lines.count("[blur]"), 1)
+        dock_matcher = lines[lines.index("[blur]") + 1]
+        self.assertIn('app_id is "mavernix-dock"', dock_matcher)
+        self.assertIn('app_id is "desktop-menu"', dock_matcher)
+        self.assertNotIn('app_id is "desktop-panel"', dock_matcher)
 
     def test_mojave_blur_avoids_full_res_passes(self):
         mojave_blur = tomllib.loads((LOOKS_DIR / "mojave" / "mojave.toml").read_text())["blur"]

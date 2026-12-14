@@ -1,6 +1,6 @@
 # On pushes to main and on pull requests: builds the Fedora packages
 # (packaging/fedora), with their tests, and installs them together. Wayfire,
-# wf-config and Quickshell are built again only when their specs change.
+# wf-config and Quickshell are cached by their specs and the available Qt version.
 # Not on every push, so a pull request's branch is built once, not twice.
 
 name: fedora
@@ -24,10 +24,21 @@ jobs:
 
       - uses: actions/checkout@v4
 
+      - name: Identify the Qt build dependencies
+        id: qt
+        shell: bash
+        run: |
+          # Quickshell links to Qt's private ABI, which can change in Fedora updates.
+          packages=$(dnf -q repoquery --arch=x86_64 --latest-limit=1 --queryformat '%{name}-%{evr}\n' \
+            qt6-qtbase-private-devel qt6-qtdeclarative-devel qt6-qtwayland-devel)
+          test -n "$packages"
+          fingerprint=$(printf '%s\n' "$packages" | sort -u | sha256sum | cut -d ' ' -f 1)
+          echo "fingerprint=$fingerprint" >> "$GITHUB_OUTPUT"
+
       - uses: actions/cache@v4
         with:
           path: rpms
-          key: fedora-${{ matrix.fedora }}-${{ hashFiles('packaging/fedora/wf-config*', 'packaging/fedora/wayfire.spec', 'packaging/fedora/quickshell.spec') }}
+          key: fedora-${{ matrix.fedora }}-${{ steps.qt.outputs.fingerprint }}-${{ hashFiles('packaging/fedora/wf-config*', 'packaging/fedora/wayfire.spec', 'packaging/fedora/quickshell.spec') }}
 
       - name: Build
         run: packaging/fedora/build-rpms rpms
