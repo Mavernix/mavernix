@@ -1405,7 +1405,7 @@ PanelWindow {
             // The documented value where a theme leaves it out.
             heightShare: dock.looks.floor_shadow.height ?? 0.5
             // Centred a quarter of the icon's height above its lower edge.
-            y: dock.fromBottom(dock.base + iconSize / 4 - height / 2, height)
+            y: dock.fromBottom(dock.base + (tile?.lift ?? 0) + iconSize / 4 - height / 2, height)
         }
     }
 
