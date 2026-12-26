@@ -1,0 +1,14 @@
+api = 1
+title = "Minimized Windows"
+summary = "Where a window goes when you minimize it."
+area = "Dock"
+
+[variants.tile]
+title = "Beside the trash"
+since = "10.0"
+set = { dock = { minimize_into_app_icon = false } }
+
+[variants.icon]
+title = "Into the app's icon"
+since = "10.6"
+set = { dock = { minimize_into_app_icon = true } }

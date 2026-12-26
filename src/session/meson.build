@@ -24,6 +24,7 @@ install_data(
 install_data(
     'at_login.py',
     'check_theme.py',
+    'features.py',
     'log_guard.py',
     'make_app_theme.py',
     'make_default_programs.py',
@@ -33,6 +34,8 @@ install_data(
     'refresh_desktops.py',
     'refresh_extensions.py',
     'refresh_themes.py',
+    'settle_choices.py',
+    'setups.py',
     'theme_schedule.py',
     'themes.py',
     'toml_text.py',

@@ -1,0 +1,30 @@
+# The list of past notifications. Banners are not part of it: they come
+# whichever variant holds.
+api = 1
+title = "Notification Center"
+summary = "Keeps the notifications you missed."
+area = "Notifications"
+since = "10.8"
+default = "list"
+
+# What goes away with it when it is off.
+[brings]
+panel_items = ["notifications"]
+actions = ["notification_list"]
+
+[variants.off]
+title = "Off"
+summary = "Banners still show, but none are kept."
+off = true
+
+[variants.list]
+title = "List"
+summary = "One list, grouped by app."
+since = "10.8"
+file = "List.qml"
+
+[variants.today]
+title = "Today view"
+summary = "Two pages: Today with small tools, and your notifications."
+since = "10.10"
+file = "TodayView.qml"

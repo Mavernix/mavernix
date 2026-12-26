@@ -1,0 +1,13 @@
+api = 1
+title = "Magnification"
+summary = "Icons grow under the pointer."
+area = "Dock"
+since = "10.0"
+
+[variants.off]
+title = "Off"
+set = { dock = { magnification = false } }
+
+[variants.on]
+title = "On"
+set = { dock = { magnification = true } }

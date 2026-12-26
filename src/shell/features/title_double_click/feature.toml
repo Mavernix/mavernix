@@ -1,0 +1,16 @@
+api = 1
+title = "Double-Click on a Title Bar"
+summary = "What it does to the window."
+area = "Windows"
+
+[variants.minimize]
+title = "Minimize"
+set = { window = { title_double_click = "minimize" } }
+
+[variants.maximize]
+title = "Zoom"
+set = { window = { title_double_click = "maximize" } }
+
+[variants.none]
+title = "Nothing"
+set = { window = { title_double_click = "none" } }

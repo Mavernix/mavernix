@@ -24,6 +24,7 @@ import tomllib
 from itertools import takewhile
 from pathlib import Path
 
+from features import load_features, without_switched_off
 from paths import SESSION_DIR, SHELL_DIR
 from themes import find_theme
 from user_choices import load_desktop_config, settings_home, with_user_choices
@@ -967,6 +968,19 @@ def with_quit_closing_app(config):
     return {**config, "shortcuts": shortcuts}
 
 
+def with_snap_keys(config):
+    """[window] snap_keys: with `false`, no key puts a window on a part of the screen."""
+    wanted = config.get("window", {}).get("snap_keys", True)
+    if not isinstance(wanted, bool):
+        fail("[window] snap_keys must be true or false")
+    if wanted:
+        return config
+    # Empty, not left out: left out, a plugin would take its own key.
+    shortcuts = {action: "" if action.startswith(("snap_", "tile_")) else key
+                 for action, key in config.get("shortcuts", {}).items()}
+    return {**config, "shortcuts": shortcuts}
+
+
 def shell_command(action):
     """The command that asks the running shell to do something."""
     return f"qs -p {SHELL_DIR} ipc call shell run {action}"
@@ -1259,7 +1273,8 @@ def main():
     )
     arguments = parser.parse_args()
 
-    config = with_quit_closing_app(with_user_choices(load_desktop_config(arguments.config), arguments.config))
+    config = with_user_choices(load_desktop_config(arguments.config), arguments.config)
+    config = with_quit_closing_app(with_snap_keys(without_switched_off(config, load_features())))
     if "theme" not in config:
         fail(f"{arguments.config} does not name a theme")
     theme_dir = find_theme(config["theme"])

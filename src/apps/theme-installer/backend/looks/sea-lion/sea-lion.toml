@@ -6,6 +6,19 @@
 based_on = "plain"
 theme = "sea-lion"
 
+# A setup of its own (docs/features.md). Until 0.8 it kept the user's changes
+# in the plain desktop's file, so it starts with those.
+[setup]
+title = "Sea Lion"
+description = "The desktop of OS X 10.9, with its Notification Center beside the desktop."
+order = 10
+first_choices = "plain"
+
+[strings]
+about_computer = "About This PC"
+settings = "System Preferences"
+trash = "Trash"
+
 [window]
 button_side = "left"
 button_order = ["close", "minimize", "maximize"]
@@ -23,10 +36,10 @@ left = ["logo", "app_name", "menus"]
 right = ["tray", "bluetooth", "volume", "network", "battery", "clock", "search", "notifications"]
 quit_label = "Quit %1"
 logo_menu = [
-    { label = "About This PC", command = ["mavernix-about"] },
+    { label = "{string:about_computer}", command = ["mavernix-about"] },
     { separator = true },
-    { label = "System Preferences…", command = ["mavernix-settings"] },
-    { label = "App Store…", command = ["mavernix-app-store"] },
+    { label = "{string:settings}…", command = ["mavernix-settings"] },
+    { label = "{string:app_store}…", command = ["mavernix-app-store"] },
     { separator = true },
     { label = "Dock", special = "dock" },
     { separator = true },
@@ -48,9 +61,9 @@ clock_menu_date_format = "dddd, MMMM d, yyyy"
 # is changed in System Preferences, Desktop.
 [[desktop_menus.menus]]
 entries = [
-    { label = "System Preferences…", command = ["mavernix-settings", "desktop"] },
+    { label = "{string:settings}…", command = ["mavernix-settings", "desktop"] },
     { separator = true },
-    { label = "Empty Trash…", action = "empty_trash" },
+    { label = "Empty {string:trash}…", action = "empty_trash" },
 ]
 
 [[desktop_menus.menus]]
@@ -72,13 +85,13 @@ entries = [
     { label = "Pictures", command = ["gio", "open", "~/Pictures"] },
     { separator = true },
     { label = "Applications", action = "app_grid" },
-    { label = "Trash", command = ["gio", "open", "trash:///"] },
+    { label = "{string:trash}", command = ["gio", "open", "trash:///"] },
 ]
 
 [[desktop_menus.menus]]
 title = "Window"
 entries = [
-    { label = "All Windows", action = "window_overview" },
+    { label = "{string:window_overview}", action = "window_overview" },
 ]
 
 [shortcuts]
@@ -154,7 +167,7 @@ groups = [
     ],
 ]
 last_group_at_end = true
-trash_label = "Trash"
+trash_label = "{string:trash}"
 new_folder_view = "fan"
 # A program's own menu entries only while it runs, as on the original.
 actions_when_closed = false
@@ -163,15 +176,15 @@ actions_when_closed = false
 minimize_into_app_icon = false
 
 [dock.trash_empty.confirm]
-title = "Are you sure you want to permanently erase the items in the Trash?"
+title = "Are you sure you want to permanently erase the items in the {string:trash}?"
 text = "You can’t undo this action."
-button = "Empty Trash"
+button = "Empty {string:trash}"
 
 [dock.words]
 keep = "Keep in Dock"
 remove = "Remove from Dock"
 open_named = "Open “%1”"
-empty_trash = "Empty Trash"
+empty_trash = "Empty {string:trash}"
 magnification_on = "Turn Magnification On"
 magnification_off = "Turn Magnification Off"
 minimize_into_app_icon = "Minimize windows into application icon"
@@ -185,7 +198,7 @@ display_folder = "Folder"
 view_as = "View content as"
 view_fan = "Fan"
 programs_folder = "Applications"
-open_app_grid = "Open App Grid"
+open_app_grid = "Open {string:app_grid}"
 
 [desktop_files.words]
 new_folder_name = "untitled folder"
@@ -197,7 +210,7 @@ sort_by_modified = "Sort By Date Modified"
 sort_by_added = "Sort By Date Added"
 
 [settings]
-name = "System Preferences"
+name = "{string:settings}"
 
 [settings.words]
 icons_title = "App Icons\n& Names"
@@ -425,7 +438,7 @@ search = ""
 # The About This Computer window (mavernix-about): the original's About This
 # Mac, on a PC. Its name is the window's title and the program's name in the
 # dock.
-name = "About This PC"
+name = "{string:about_computer}"
 # The line under the picture: one of these at a time, a press on it shows
 # the next. In braces, facts about the machine: {os_name}, {os_version},
 # {kernel}, {host_name}, {computer}, {processor}, {memory}, {graphics},

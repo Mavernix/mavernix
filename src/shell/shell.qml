@@ -103,6 +103,7 @@ ShellRoot {
         settings: shell.settings
         choices: userChoices
         sounds: sounds
+        keeps: !features.isOff("notification_center")
         onMinimizedWindowWanted: window => dock.bringBack(window)
     }
 
@@ -131,11 +132,21 @@ ShellRoot {
         choices: userChoices
     }
 
-    NotificationList {
-        id: notificationList
-        screen: shell.mainScreen
+    Features {
+        id: features
         settings: shell.settings
-        banners: banners
+        userChoices: userChoices
+    }
+
+    FeatureSlot {
+        id: notificationCenter
+        feature: "notification_center"
+        features: features
+        given: ({
+            screen: Qt.binding(() => shell.mainScreen),
+            settings: shell.settings,
+            banners: banners
+        })
     }
 
     UserChoices {
@@ -184,6 +195,7 @@ ShellRoot {
         outputVolume: outputVolume
         shell: shell
         extensions: extensions
+        features: features
         choices: userChoices
         // Out of sight while a full-screen overlay covers the screen.
         concealed: appGrid.open || windowOverview.showing
@@ -244,6 +256,10 @@ ShellRoot {
     }
 
     function run(action) {
+        // A feature that is off took its actions with it.
+        if (features.missingActions.includes(action)) {
+            return
+        }
         if (action === "app_grid") {
             appGrid.toggle()
         } else if (action === "volume_up") {
@@ -261,7 +277,7 @@ ShellRoot {
         } else if (action === "lock") {
             lockScreen.lock()
         } else if (action === "notification_list") {
-            notificationList.toggle()
+            notificationCenter.item?.toggle()
         } else if (action === "search") {
             searchBox.toggle()
         } else if (action === "window_overview") {
@@ -360,6 +376,6 @@ ShellRoot {
         sounds: sounds
         confirmDialog: confirmDialog
         // In front of overlays that reach down behind it.
-        raised: appGrid.open || notificationList.showing || windowOverview.showing
+        raised: appGrid.open || (notificationCenter.item?.showing ?? false) || windowOverview.showing
     }
 }

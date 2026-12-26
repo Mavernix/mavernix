@@ -3,6 +3,30 @@
 
 theme = "plain"
 
+# What makes this config a setup, one of those the Setups window offers, with
+# the user's changes in a file of its own (docs/features.md).
+[setup]
+title = "Plain"
+description = "An ordinary desktop that needs no import."
+order = 40
+
+# Which variant of each feature holds (docs/features.md). A feature whose
+# variants are ordinary settings, such as window snapping, is not here.
+[features]
+notification_center = "list"
+
+# The names of things, in one place: a text anywhere in a desktop config can
+# take one as {string:NAME}. They are neutral on purpose; the Setups window
+# changes them, or loads a file with others.
+[strings]
+about_computer = "About This Computer"
+settings = "Settings"
+app_store = "App Store"
+app_grid = "App Grid"
+window_overview = "All Windows"
+notifications = "Notifications"
+trash = "Wastebasket"
+
 [window]
 button_side = "right"
 button_order = ["minimize", "maximize", "close"]
@@ -14,6 +38,8 @@ title_double_click = "maximize"
 snap_to_edges = true
 snap_distance = 12
 snap_corner_distance = 60
+# With `false`, the snap_ and tile_ keys under [shortcuts] do nothing.
+snap_keys = true
 # Held, lets a window be moved (main button) or resized (secondary button)
 # from anywhere on it. "" for no such key.
 drag_key = "<super>"
@@ -87,10 +113,10 @@ name = "Desktop"
 
 [[desktop_menus.menus]]
 entries = [
-    { label = "About This Computer", command = ["mavernix-about"] },
-    { label = "Settings…", command = ["mavernix-settings", "desktop"] },
+    { label = "{string:about_computer}", command = ["mavernix-about"] },
+    { label = "{string:settings}…", command = ["mavernix-settings", "desktop"] },
     { separator = true },
-    { label = "Empty Wastebasket…", action = "empty_trash" },
+    { label = "Empty {string:trash}…", action = "empty_trash" },
 ]
 
 [[desktop_menus.menus]]
@@ -112,13 +138,13 @@ entries = [
     { label = "Pictures", command = ["gio", "open", "~/Pictures"] },
     { separator = true },
     { label = "Applications", action = "app_grid" },
-    { label = "Wastebasket", command = ["gio", "open", "trash:///"] },
+    { label = "{string:trash}", command = ["gio", "open", "trash:///"] },
 ]
 
 [[desktop_menus.menus]]
 title = "Window"
 entries = [
-    { label = "All Windows", action = "window_overview" },
+    { label = "{string:window_overview}", action = "window_overview" },
 ]
 
 [status.volume]
@@ -206,7 +232,7 @@ show_percentage_label = "Show percentage"
 [status.session]
 icon = "system-shutdown"
 menu = [
-    { label = "Settings…", command = ["mavernix-settings"] },
+    { label = "{string:settings}…", command = ["mavernix-settings"] },
     { separator = true },
     { label = "Lock Screen", action = "lock" },
     { label = "Suspend", command = ["systemctl", "suspend"] },
@@ -327,7 +353,8 @@ web = [
 # A program's menu (secondary click).
 open_label = "Open"
 keep_in_dock_label = "Keep in Dock"
-hide_label = "Hide from the App Grid"
+name = "{string:app_grid}"
+hide_label = "Hide from the {string:app_grid}"
 # Desktop entry IDs the grid leaves out, such as "htop"; Settings, App
 # Icons shows them again.
 # hidden = []
@@ -337,7 +364,7 @@ clear_all_label = "Clear All"
 # Banner time, unless the sender asks for its own.
 banner_seconds = 5
 # Wording of the notification list; %1 is a number.
-list_title = "Notifications"
+list_title = "{string:notifications}"
 none_label = "No notifications"
 time_now = "now"
 time_minutes = "%1 min ago"
@@ -356,7 +383,7 @@ day_from = "07:00"
 warn_minutes = 5
 
 [theme_schedule.words]
-app_name = "Settings"
+app_name = "{string:settings}"
 # %1 is the desktop, %2 the time it comes.
 soon_title = "%1 at %2"
 soon_text = "Click to change it now. Open windows keep their look until reopened."
@@ -367,7 +394,7 @@ magnification = false
 autohide = false
 settings_command = ["mavernix-settings", "dock"]
 trash = true
-trash_label = "Wastebasket"
+trash_label = "{string:trash}"
 trash_command = ["gio", "open", "trash:///"]
 # Run with the paths of files dropped onto the trash.
 trash_drop_command = ["gio", "trash"]
@@ -388,7 +415,7 @@ minimize_into_app_icon = false
 
 [dock.trash_empty]
 command = ["gio", "trash", "--empty"]
-confirm = { title = "Delete everything in the wastebasket for good?", text = "This cannot be undone.", button = "Delete", cancel = "Cancel", icon = "user-trash-full" }
+confirm = { title = "Delete everything in the {string:trash} for good?", text = "This cannot be undone.", button = "Delete", cancel = "Cancel", icon = "user-trash-full" }
 
 # Wording of the dock's menus; %1 is a window's title.
 [dock.words]
@@ -398,7 +425,7 @@ remove = "Remove from dock"
 open = "Open"
 open_named = "Show “%1”"
 quit = "Quit"
-empty_trash = "Empty wastebasket"
+empty_trash = "Empty {string:trash}"
 magnification_on = "Enlarge icons under the pointer"
 magnification_off = "Do not enlarge icons"
 original_size = "Reset to Original Size"
@@ -418,7 +445,7 @@ open_in_file_manager = "Open folder"
 more_in_file_manager = "%1 more"
 # The folder of all programs: its name when dragged in, and its last entry.
 programs_folder = "Programs"
-open_app_grid = "Open app grid"
+open_app_grid = "Open {string:app_grid}"
 # The dock's own menu (on the divider): folders it offers to add.
 add_to_dock = "Add to Dock"
 home_folder = "Home"
@@ -446,7 +473,7 @@ change_background = "Change Background…"
 open = "Open"
 duplicate = "Duplicate"
 rename = "Rename"
-trash = "Move to Wastebasket"
+trash = "Move to {string:trash}"
 # Entries left out here are not offered.
 clean_up = "Tidy Up"
 sort_by_name = "Sort by Name"
@@ -457,7 +484,7 @@ sort_by_added = "Sort by Date Added"
 [about]
 # The About This Computer window (mavernix-about). Its name is the window's
 # title and the program's name in the dock.
-name = "About This Computer"
+name = "{string:about_computer}"
 # In large type at the top, when the theme has no picture for the place.
 # In braces, facts about the machine: {os_name}, {os_version}, {kernel},
 # {host_name}, {computer}, {processor}, {memory}, {graphics},
@@ -490,7 +517,7 @@ more = "More…"
 # The App Store (mavernix-app-store): its name in the app grid and the dock,
 # and where it finds apps: the repositories of this GitHub organisation that
 # carry this topic (docs/app-store.md says how to publish one).
-name = "App Store"
+name = "{string:app_store}"
 organisation = "Mavernix"
 topic = "mavernix-app"
 # The organisation's repository whose releases offer extensions; empty for none.
@@ -512,7 +539,7 @@ enabled = []
 # some_setting = false
 
 [settings]
-name = "Settings"
+name = "{string:settings}"
 # The panes, grouped as on the first page.
 groups = [
     ["theme", "desktop", "dock", "icons", "desktops", "windows", "defaults", "startup", "toolkits"],
@@ -539,8 +566,8 @@ icons_file_kind = "Pictures"
 icons_unreadable = "This file is not a picture that can be shown as an icon."
 icons_name_label = "Name:"
 icons_name_use_original = "Use original"
-icons_in_app_grid = "Show in the app grid"
-icons_hidden_in_app_grid = "Not in the app grid"
+icons_in_app_grid = "Show in the {string:app_grid}"
+icons_hidden_in_app_grid = "Not in the {string:app_grid}"
 bluetooth_title = "Bluetooth"
 bluetooth_on = "Bluetooth on"
 bluetooth_connected = "Connected"
@@ -664,6 +691,8 @@ windows_double_click_maximize = "enlarges the window"
 theme_title = "Theme"
 theme_choice = "Theme:"
 theme_more = "Get more themes…"
+theme_setups = "Setups…"
+theme_setups_note = "Switch between whole desktops, and choose which features each one has."
 theme_schedule = "Schedule:"
 theme_night = "At night, use"
 theme_night_from = "from"

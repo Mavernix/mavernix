@@ -1,0 +1,19 @@
+api = 1
+title = "Window Snapping"
+summary = "Windows fill a half, a quarter or the whole screen."
+area = "Windows"
+
+[variants.on]
+title = "Drag and keys"
+summary = "Drag a window to an edge, or use the keys."
+set = { window = { snap_to_edges = true, snap_keys = true } }
+
+[variants.keys]
+title = "Keys only"
+summary = "Dragging a window never resizes it."
+set = { window = { snap_to_edges = false, snap_keys = true } }
+
+[variants.off]
+title = "Off"
+summary = "Windows stay the size you gave them."
+set = { window = { snap_to_edges = false, snap_keys = false } }

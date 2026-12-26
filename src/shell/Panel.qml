@@ -20,12 +20,15 @@ PanelWindow {
     // The shell's root, which items can ask to `run(action)`.
     property var shell: null
     property var extensions: null
+    // The shell's Features: an item of one that is off is left out; may be null.
+    property var features: null
     // The shell's UserChoices, for what the user changes from the panel; may be null.
     property var choices: null
     // A panel end's items: the config's, with extensions' items added on the
     // inner side; an item the config lists itself stays where it is.
     // Items the person hid in the settings (Dock & Menu Bar) are left out.
-    readonly property var hiddenItems: choices?.value("panel", "hidden") ?? layout.hidden ?? []
+    readonly property var hiddenItems:
+        (choices?.value("panel", "hidden") ?? layout.hidden ?? []).concat(features?.missingPanelItems ?? [])
     function itemsAt(end) {
         const listed = (layout[end] ?? []).filter(name => !hiddenItems.includes(name))
         const added = (extensions?.panelItems(end) ?? []).filter(name => !listed.includes(name))

@@ -1,0 +1,19 @@
+# Sea Lion with things from later versions. Offered once Sea Lion is imported.
+
+based_on = "sea-lion"
+
+[setup]
+title = "Sea Lion Remix"
+description = "The look of 10.9 with the Today view of 10.10, window snapping and a growing Dock."
+order = 12
+
+[features]
+notification_center = "today"
+
+[window]
+snap_to_edges = true
+snap_keys = true
+
+[dock]
+magnification = true
+minimize_into_app_icon = true

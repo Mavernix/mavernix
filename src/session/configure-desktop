@@ -164,6 +164,7 @@ write_program_entries() {
     write_program_entry settings Settings preferences-system "Settings;"
     write_program_entry theme-installer "Theme Installer" system-software-install "System;" \
         "application/x-apple-diskimage;application/x-iso9660-image;application/x-cd-image;" "%f"
+    write_program_entry setups "Setups" preferences-desktop-theme "Settings;"
     write_program_entry about "About This Computer" computer "System;"
     write_program_entry app-store "App Store" system-software-install "Settings;PackageManager;"
     write_app_grid_entry
@@ -326,7 +327,16 @@ tell_services() {
     )
 }
 
+# The choices file of this setup, with what every setup shares carried over
+# from the one used last. A failure must not keep the desktop from starting.
+settle_choices() {
+    if ! python3 "$session_dir/settle_choices.py" "$config"; then
+        echo "configure-desktop: could not carry the shared settings over (message above)." >&2
+    fi
+}
+
 configure_everything() {
+    settle_choices
     write_shell_settings
     write_compositor_settings
     write_application_themes

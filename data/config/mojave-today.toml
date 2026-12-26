@@ -1,0 +1,11 @@
+# Mojave with the two-page list macOS 10.14 has. Offered once Mojave is imported.
+
+based_on = "mojave"
+
+[setup]
+title = "Mojave Today"
+description = "Mojave with its two-page Notification Center: Today and Notifications."
+order = 21
+
+[features]
+notification_center = "today"

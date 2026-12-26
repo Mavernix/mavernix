@@ -49,7 +49,22 @@ Scope {
         return arrivals[notification.id] ?? Date.now()
     }
 
+    // With no Notification Center there is no list to keep them for.
+    property bool keeps: true
+    onKeepsChanged: {
+        if (!keeps) {
+            dismissAll()
+        }
+    }
+
+    // Set, new notifications go to `kept` without a banner or a sound.
+    property bool doNotDisturb: false
+
     function keep(notification) {
+        if (!keeps) {
+            notification.dismiss()
+            return
+        }
         kept = [notification].concat(kept)
     }
 
@@ -120,6 +135,10 @@ Scope {
     }
 
     function show(notification) {
+        if (doNotDisturb && keeps && !(notification.fromShell ?? false)) {
+            keep(notification)
+            return
+        }
         if (sounds !== null) {
             sounds.play("message")
         }
@@ -293,6 +312,10 @@ Scope {
                         duration: 150
                         easing.type: Easing.InCubic
                         onFinished: {
+                            if (!root.keeps) {
+                                banner.notification.dismiss()
+                                return
+                            }
                             root.keep(banner.notification)
                             // Last: this removes the banner.
                             root.remove(banner.notification)
@@ -315,7 +338,7 @@ Scope {
                         onTriggered: {
                             const notification = banner.notification
                             // A pressed banner is done with; an unanswered one goes to `kept`.
-                            if (banner.answered) {
+                            if (banner.answered || !root.keeps) {
                                 // Closing the notification removes this banner too.
                                 notification.dismiss()
                             } else {

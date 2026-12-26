@@ -20,6 +20,7 @@ this resolves both and writes one JSON file:
       "desktops_sharing_choices": ["sea-lion", "sea-lion-dark"],
       "default_desktop_file": "/full/path/of/the/user's/choice/of/desktop",
       "user": { "name": "me", "full_name": "My Name", "picture": "/home/me/.face" },
+      "features": { "NAME": { "title": "...", "default": "...", "brings": { ... }, "variants": { ... } } },
       "extensions": { "NAME": { "directory": "...", "manifest": { ... }, "looks": { ... }, "settings": { ... },
                               "decimal_settings": [ ... ] } },
       "extensions_file": "/full/path/of/extensions.json"
@@ -30,6 +31,8 @@ programs (the config's [icons] programs); `shell_icon_theme` is the one for
 the shell itself, the Dock and menu bar ([icons] dock_and_menu_bar), and
 `theme_icon_theme` the theme's own, for Settings to offer. Both are empty if
 the theme names none and the user picked none.
+Every {string:NAME} in the config's texts is replaced by that word of
+[strings]. `features` lists what comes in variants (features.py).
 `config` includes the user's changes (user_choices.py); `shortcut_defaults`
 is without them, for "Restore Default". `extensions` lists every extension
 found, enabled or not (docs/extensions.md); each one's `decimal_settings` names the
@@ -48,11 +51,11 @@ import sys
 import tomllib
 from pathlib import Path
 
+from features import load_features
 from make_wayfire_config import load_toml, system_keyboard
 from paths import EXTENSIONS_DIR
 from themes import find_theme, usable_icon_theme
-from user_choices import (choices_path, default_desktop_path, desktop_names, desktops_sharing_choices, load_desktop_config,
-                          with_user_choices)
+from user_choices import choices_path, default_desktop_path, desktop_names, load_desktop_config, with_strings, with_user_choices
 
 
 def user_details():
@@ -131,6 +134,10 @@ def main():
 
     default_config = load_desktop_config(arguments.config)
     config = with_user_choices(default_config, arguments.config)
+    # The user's own words for things ([strings]) go in both.
+    strings = config.get("strings", {})
+    default_config = with_strings(default_config, strings)
+    config = with_strings(config, strings)
     if "theme" not in config:
         sys.exit(f"make_shell_config: {arguments.config} does not name a theme")
     theme_dir = find_theme(config["theme"])
@@ -154,10 +161,12 @@ def main():
         "user_choices_file": str(choices_path(arguments.config)),
         "desktop": arguments.config.stem,
         "desktops": desktop_names(),
-        # Those with the same user_choices_file: what [theme_schedule] can switch between.
-        "desktops_sharing_choices": desktops_sharing_choices(arguments.config),
+        # What [theme_schedule] can switch between: all, since it is one of
+        # the settings every setup shares (settle_choices.py).
+        "desktops_sharing_choices": desktop_names(),
         "default_desktop_file": str(default_desktop_path()),
         "user": user_details(),
+        "features": load_features(),
         "extensions": found_extensions(config, theme_dir.name),
         "extensions_file": str(arguments.output.resolve().with_name("extensions.json")),
     }

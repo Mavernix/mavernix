@@ -1,0 +1,18 @@
+# The plain desktop with later ideas switched on: a mix to start from.
+
+based_on = "plain"
+
+[setup]
+title = "Plain Remix"
+description = "The plain look with the Today view, a growing Dock and snapping by keys only."
+order = 45
+
+[features]
+notification_center = "today"
+
+[window]
+snap_to_edges = false
+snap_keys = true
+
+[dock]
+magnification = true

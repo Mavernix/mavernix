@@ -1,0 +1,16 @@
+# Sea Lion as a desktop from before 10.8: no list of past notifications, no
+# snapping. Offered once Sea Lion is imported.
+
+based_on = "sea-lion"
+
+[setup]
+title = "Sea Lion Classic"
+description = "The look of 10.9 with the habits of older versions: no {string:notifications} list, no window snapping."
+order = 11
+
+[features]
+notification_center = "off"
+
+[window]
+snap_to_edges = false
+snap_keys = false
