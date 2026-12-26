@@ -180,7 +180,7 @@ add_config_dir "$state_dir/app-theme/xdg"
 session_settings="$state_dir/settings"
 rm -rf "$session_settings"
 mkdir -p "$session_settings/xdg-desktop-portal"
-ln -s "$session_dir/portals/wayfire-portals.conf" "$session_settings/xdg-desktop-portal/wayfire-portals.conf"
+ln -s "$session_dir/portals/mavernix-portals.conf" "$session_settings/xdg-desktop-portal/mavernix-portals.conf"
 ln -s "$session_dir/kded6rc" "$session_settings/kded6rc"
 add_config_dir "$session_settings"
 
@@ -220,7 +220,7 @@ export WAYFIRE_PLUGIN_XML_PATH="$compositor_metadata_dir"
 
 export QML_IMPORT_PATH="$qml_module_dir${QML_IMPORT_PATH:+:$QML_IMPORT_PATH}"
 
-export XDG_CURRENT_DESKTOP=wayfire
+export XDG_CURRENT_DESKTOP=mavernix
 
 # The compositor replaces this process (exec below); stopping this PID logs out.
 export DESKTOP_SESSION_PID=$$

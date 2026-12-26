@@ -1342,6 +1342,9 @@ def main():
         "",
         "[core]",
         f"plugins = {' '.join(plugins)}",
+        # Tell clients that leave decoration mode unset (e.g. Qt 6.10) to use
+        # themed-decoration instead of drawing a fallback client-side bar.
+        "preferred_decoration_mode = server",
         *compositor_keys.get("core", []),
         "",
         "# Our shell replaces Wayfire's own panel and dock.",

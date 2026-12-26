@@ -1,0 +1,607 @@
+#!/usr/bin/env bash
+# Builds the Ubuntu 26.04 (Resolute) .deb packages into OUT_DIR: wlroots 0.20,
+# wf-config 0.11, Wayfire 0.11, Quickshell 0.3, and Mavernix from this source
+# tree as it is. Runs inside Ubuntu 26.04 as root, since it installs build
+# dependencies from official Ubuntu apt repositories. Used by
+# dev/run-in-container with MAVERNIX_UBUNTU=26.04.
+#
+#   packaging/ubuntu/build-debs OUT_DIR
+#
+# Every upstream tarball is downloaded over HTTPS from its official upstream
+# host and verified against packaging/ubuntu/sources.sha256 before unpacking.
+# Dependencies already built in OUT_DIR are not built again.
+set -euo pipefail
+
+here=$(cd "$(dirname "$(readlink -f "$0")")" && pwd)
+source_dir=$(cd "$here/../.." && pwd)
+fedora_dir="$source_dir/packaging/fedora"
+
+if [[ $# -ne 1 ]]; then
+    echo "usage: packaging/ubuntu/build-debs OUT_DIR" >&2
+    exit 2
+fi
+mkdir -p "$1"
+out_dir=$(cd "$1" && pwd)
+
+# Pinned upstream versions and commits (matching packaging/fedora/ where shared).
+wlroots_version=0.20.3
+wf_config_version=0.11.0
+wayfire_version=0.11.0
+wf_json_commit=70039e13cdeaebd8ec498ed30bf5ab91c2e313ec
+wf_utils_commit=329c3ff01724d82947f61c45332f75d3534e8454
+wf_touch_commit=d7ae5e7fa4de9536e2de2af74f168f981eb8a77a
+quickshell_version=0.3.2
+quickshell_commit=4f508be500dea6e5732cc3d50382a0048b17e7b1
+
+# Release below 1 so an official Ubuntu package of the same version replaces it.
+dep_rev='0.1~mavernix1'
+mavernix_version=$(sed -n "s/^ *version: '\(.*\)',$/\1/p" "$source_dir/meson.build")
+if [[ -z $mavernix_version ]]; then
+    echo "build-debs: could not read project version from meson.build" >&2
+    exit 1
+fi
+mavernix_rev='1'
+
+export DEBIAN_FRONTEND=noninteractive
+export LC_ALL=C.UTF-8
+arch=$(dpkg --print-architecture)
+multiarch=$(dpkg-architecture -qDEB_HOST_MULTIARCH 2>/dev/null || echo x86_64-linux-gnu)
+jobs=$(nproc)
+# Wayfire's optimised links take gigabytes each.
+link_jobs=$((jobs > 4 ? 4 : jobs))
+
+work_dir=$(mktemp -d)
+trap 'rm -rf "$work_dir"' EXIT
+src_cache="$work_dir/sources"
+mkdir -p "$src_cache"
+
+apt_install() {
+    apt-get install -y --no-install-recommends "$@"
+}
+
+echo "build-debs: installing build tooling and official Ubuntu build dependencies..."
+apt-get update
+apt_install \
+    ca-certificates curl dpkg-dev g++ meson ninja-build cmake pkgconf patch python3 \
+    wayland-protocols libwayland-dev libwayland-bin \
+    libdrm-dev libdisplay-info-dev libliftoff-dev libseat-dev libinput-dev \
+    libxkbcommon-dev libpixman-1-dev libegl-dev libgles-dev libgbm-dev \
+    libvulkan-dev glslang-tools hwdata liblcms2-dev libudev-dev libffi-dev libcap-dev libgudev-1.0-dev \
+    xcb-proto libxcb1-dev libxcb-composite0-dev libxcb-dri3-dev libxcb-errors-dev \
+    libxcb-ewmh-dev libxcb-icccm4-dev libxcb-present-dev libxcb-render0-dev \
+    libxcb-render-util0-dev libxcb-res0-dev libxcb-shm0-dev libxcb-xfixes0-dev \
+    libxcb-xinput-dev libx11-xcb-dev libxcursor-dev xwayland \
+    libevdev-dev libxml2-dev libglm-dev doctest-dev \
+    libcairo2-dev libpango1.0-dev libjpeg-dev libpng-dev libyyjson-dev \
+    qt6-base-dev qt6-base-private-dev qt6-declarative-dev qt6-declarative-private-dev \
+    qt6-wayland-dev qt6-wayland-private-dev qt6-shadertools-dev \
+    qt6-multimedia-dev qt6-svg-dev \
+    spirv-tools libcli11-dev libjemalloc-dev libpipewire-0.3-dev \
+    libglib2.0-dev libpolkit-agent-1-dev libpolkit-gobject-1-dev libpam0g-dev \
+    libtomlplusplus-dev librsvg2-dev libxcb-randr0-dev python3-pil
+
+multiarch=$(dpkg-architecture -qDEB_HOST_MULTIARCH)
+qt6_qmldir=$(qtpaths6 --query QT_INSTALL_QML)
+
+# Fetches URL into $src_cache/FILENAME over HTTPS and verifies its SHA-256.
+fetch_verified() {
+    local filename=$1 url=$2
+    local dest="$src_cache/$filename"
+    if [[ ! -f $dest ]]; then
+        echo "build-debs: downloading $url"
+        curl --fail --show-error --location --proto '=https' --tlsv1.2 --retry 3 \
+            -o "$dest" "$url"
+    fi
+    local expected
+    expected=$(awk -v f="$filename" '$2 == f { print $1 }' "$here/sources.sha256")
+    if [[ -z $expected ]]; then
+        echo "build-debs: missing SHA-256 entry for $filename in sources.sha256" >&2
+        exit 1
+    fi
+    printf '%s  %s\n' "$expected" "$dest" | sha256sum -c -
+}
+
+# Copies matching files/globs (relative to SRC_ROOT, without leading /) into DEST_ROOT.
+copy_paths() {
+    local src_root=$1 dest_root=$2
+    shift 2
+    local pattern match
+    shopt -s nullglob
+    for pattern in "$@"; do
+        for match in "$src_root"/$pattern; do
+            local rel=${match#"$src_root"/}
+            mkdir -p "$dest_root/$(dirname "$rel")"
+            cp -a "$match" "$dest_root/$rel"
+        done
+    done
+    shopt -u nullglob
+}
+
+# Computes Depends: via dpkg-shlibdeps for all ELF binaries and shared libs in ROOT.
+compute_shlibs_depends() {
+    local root=$1
+    local ctx="$work_dir/shlibs-ctx"
+    rm -rf "$ctx"
+    mkdir -p "$ctx/debian"
+    cat > "$ctx/debian/control" <<'CONTROL'
+Source: mavernix-deb-helper
+
+Package: mavernix-deb-helper
+Architecture: any
+CONTROL
+    local -a elfs=()
+    local file
+    while IFS= read -r -d '' file; do
+        if [[ ! -L $file ]] && readelf -h "$file" > /dev/null 2>&1; then
+            elfs+=("-e$file")
+        fi
+    done < <(find "$root" -type f \( -path '*/bin/*' -o -name '*.so' -o -name '*.so.*' \) -print0)
+    if [[ ${#elfs[@]} -eq 0 ]]; then
+        return 0
+    fi
+    local out
+    out=$(cd "$ctx" && dpkg-shlibdeps -O --ignore-missing-info "${elfs[@]}" 2>/dev/null || true)
+    sed -n 's/^shlibs:Depends=//p' <<< "$out"
+}
+
+# Adds DEBIAN/shlibs and DEBIAN/triggers for a shared library package.
+write_shlib_meta() {
+    local pkg_root=$1 pkg_name=$2 pkg_ver=$3
+    shift 3
+    mkdir -p "$pkg_root/DEBIAN"
+    : > "$pkg_root/DEBIAN/shlibs"
+    local lib
+    for lib in "$@"; do
+        local soname
+        soname=$(readelf -d "$lib" | sed -n 's/.*(SONAME).*Library soname: \[\(.*\)\]/\1/p')
+        if [[ -z $soname ]]; then
+            echo "build-debs: could not determine SONAME for $lib" >&2
+            exit 1
+        fi
+        # Match dpkg-shlibdeps's split_soname() rules:
+        #   libfoo.so.1       -> "libfoo 1"
+        #   libwlroots-0.20.so -> "libwlroots 0.20"
+        local libname soversion
+        if [[ $soname =~ ^(.+)\.so\.(.+)$ ]]; then
+            libname=${BASH_REMATCH[1]}
+            soversion=${BASH_REMATCH[2]}
+        elif [[ $soname =~ ^(.+)-([0-9].*)\.so$ ]]; then
+            libname=${BASH_REMATCH[1]}
+            soversion=${BASH_REMATCH[2]}
+        else
+            echo "build-debs: cannot extract library name and version from SONAME '$soname'" >&2
+            exit 1
+        fi
+        printf '%s %s %s (>= %s)\n' "$libname" "$soversion" "$pkg_name" "$pkg_ver" >> "$pkg_root/DEBIAN/shlibs"
+    done
+    cat > "$pkg_root/DEBIAN/triggers" <<'TRIGGERS'
+activate-noawait ldconfig
+TRIGGERS
+}
+
+# Builds PKG_ROOT into OUT_FILE after computing Installed-Size and expanding ${shlibs:Depends}.
+pack_deb() {
+    local pkg_root=$1 out_file=$2
+    local shlibs_dep size
+    shlibs_dep=$(compute_shlibs_depends "$pkg_root")
+    size=$(du -sk --exclude=DEBIAN "$pkg_root" | awk '{print $1}')
+    # Replace ${shlibs:Depends} cleanly, dropping empty commas if no ELF deps exist.
+    python3 - "$pkg_root/DEBIAN/control" "$shlibs_dep" "$size" <<'PY'
+import pathlib, re, sys
+path = pathlib.Path(sys.argv[1])
+shlibs = sys.argv[2].strip()
+size = sys.argv[3].strip()
+lines = []
+for line in path.read_text().splitlines():
+    if "${shlibs:Depends}" in line:
+        prefix, rest = line.split(":", 1)
+        items = [part.strip() for part in rest.replace("${shlibs:Depends}", shlibs).split(",")]
+        items = [item for item in items if item]
+        if items:
+            lines.append(f"{prefix}: {', '.join(items)}")
+    else:
+        lines.append(line)
+lines.append(f"Installed-Size: {size}")
+path.write_text("\n".join(lines) + "\n")
+PY
+    dpkg-deb --build --root-owner-group "$pkg_root" "$out_file"
+}
+
+install_debs() {
+    apt-get install -y --no-install-recommends "$@"
+}
+
+# --- 1. wlroots 0.20.3 (coexists with Ubuntu's libwlroots-0.19) ---
+build_wlroots() {
+    local ver="${wlroots_version}-${dep_rev}"
+    local deb_lib="$out_dir/libwlroots-0.20_${ver}_${arch}.deb"
+    local deb_dev="$out_dir/libwlroots-0.20-dev_${ver}_${arch}.deb"
+    if [[ ! -f $deb_lib || ! -f $deb_dev ]]; then
+        fetch_verified "wlroots-${wlroots_version}.tar.gz" \
+            "https://gitlab.freedesktop.org/wlroots/wlroots/-/releases/${wlroots_version}/downloads/wlroots-${wlroots_version}.tar.gz"
+        local dir="$work_dir/wlroots"
+        mkdir -p "$dir"
+        tar -xf "$src_cache/wlroots-${wlroots_version}.tar.gz" -C "$dir" --strip-components=1
+        meson setup "$dir/build" "$dir" \
+            --prefix=/usr --libdir="lib/${multiarch}" --buildtype=release \
+            -Dexamples=false -Dbackends=drm,libinput,x11 -Dxwayland=enabled \
+            -Drenderers=gles2,vulkan
+        meson compile -C "$dir/build" -j "$jobs"
+        local stage="$dir/stage"
+        DESTDIR="$stage" meson install -C "$dir/build"
+
+        local pkg_lib="$dir/pkg-lib" pkg_dev="$dir/pkg-dev"
+        mkdir -p "$pkg_lib/DEBIAN" "$pkg_dev/DEBIAN"
+        copy_paths "$stage" "$pkg_lib" \
+            "usr/lib/${multiarch}/libwlroots-0.20.so*"
+        mkdir -p "$pkg_lib/usr/share/doc/libwlroots-0.20"
+        cp "$dir/LICENSE" "$pkg_lib/usr/share/doc/libwlroots-0.20/copyright"
+        write_shlib_meta "$pkg_lib" "libwlroots-0.20" "$ver" \
+            "$pkg_lib/usr/lib/${multiarch}/libwlroots-0.20.so"
+        cat > "$pkg_lib/DEBIAN/control" <<CONTROL
+Package: libwlroots-0.20
+Version: ${ver}
+Architecture: ${arch}
+Maintainer: Mavernix <https://github.com/Mavernix/mavernix>
+Section: libs
+Priority: optional
+Depends: \${shlibs:Depends}
+Homepage: https://gitlab.freedesktop.org/wlroots/wlroots
+Description: Modular Wayland compositor library (0.20)
+ Built for Mavernix on Ubuntu 26.04. Coexists with Ubuntu's libwlroots-0.19.
+CONTROL
+        pack_deb "$pkg_lib" "$deb_lib"
+
+        # Install the runtime library temporarily so dpkg-shlibdeps resolves it cleanly.
+        copy_paths "$stage" "$pkg_dev" \
+            "usr/include/wlroots-0.20" \
+            "usr/lib/${multiarch}/pkgconfig/wlroots-0.20.pc"
+        mkdir -p "$pkg_dev/usr/share/doc/libwlroots-0.20-dev"
+        cp "$dir/LICENSE" "$pkg_dev/usr/share/doc/libwlroots-0.20-dev/copyright"
+        cat > "$pkg_dev/DEBIAN/control" <<CONTROL
+Package: libwlroots-0.20-dev
+Version: ${ver}
+Architecture: ${arch}
+Maintainer: Mavernix <https://github.com/Mavernix/mavernix>
+Section: libdevel
+Priority: optional
+Depends: libwlroots-0.20 (= ${ver}), libdisplay-info-dev, libdrm-dev, libegl-dev, libgbm-dev, libgles-dev, libinput-dev, liblcms2-dev, libliftoff-dev, libpixman-1-dev, libseat-dev, libudev-dev, libvulkan-dev, libwayland-dev, libxkbcommon-dev, wayland-protocols
+Homepage: https://gitlab.freedesktop.org/wlroots/wlroots
+Description: Modular Wayland compositor library (0.20) - development files
+ Built for Mavernix on Ubuntu 26.04. Coexists with Ubuntu's libwlroots-0.19-dev.
+CONTROL
+        pack_deb "$pkg_dev" "$deb_dev"
+    fi
+    install_debs "$deb_lib" "$deb_dev"
+}
+
+# --- 2. wf-config 0.11.0 ---
+build_wf_config() {
+    local ver="${wf_config_version}-${dep_rev}"
+    local deb_lib="$out_dir/libwf-config1_${ver}_${arch}.deb"
+    local deb_dev="$out_dir/libwf-config-dev_${ver}_${arch}.deb"
+    if [[ ! -f $deb_lib || ! -f $deb_dev ]]; then
+        fetch_verified "wf-config-${wf_config_version}.tar.gz" \
+            "https://github.com/WayfireWM/wf-config/archive/v${wf_config_version}/wf-config-${wf_config_version}.tar.gz"
+        local dir="$work_dir/wf-config"
+        mkdir -p "$dir"
+        tar -xf "$src_cache/wf-config-${wf_config_version}.tar.gz" -C "$dir" --strip-components=1
+        patch -d "$dir" -p1 < "$fedora_dir/wf-config-lock-test.patch"
+        meson setup "$dir/build" "$dir" \
+            --prefix=/usr --libdir="lib/${multiarch}" --buildtype=release \
+            -Dtests=enabled
+        meson compile -C "$dir/build" -j "$jobs"
+        meson test -C "$dir/build" --print-errorlogs
+        local stage="$dir/stage"
+        DESTDIR="$stage" meson install -C "$dir/build"
+
+        local pkg_lib="$dir/pkg-lib" pkg_dev="$dir/pkg-dev"
+        mkdir -p "$pkg_lib/DEBIAN" "$pkg_dev/DEBIAN"
+        copy_paths "$stage" "$pkg_lib" \
+            "usr/lib/${multiarch}/libwf-config.so.*"
+        mkdir -p "$pkg_lib/usr/share/doc/libwf-config1"
+        cp "$dir/LICENSE" "$pkg_lib/usr/share/doc/libwf-config1/copyright"
+        write_shlib_meta "$pkg_lib" "libwf-config1" "$ver" \
+            "$pkg_lib/usr/lib/${multiarch}/libwf-config.so.1"
+        cat > "$pkg_lib/DEBIAN/control" <<CONTROL
+Package: libwf-config1
+Version: ${ver}
+Architecture: ${arch}
+Maintainer: Mavernix <https://github.com/Mavernix/mavernix>
+Section: libs
+Priority: optional
+Depends: \${shlibs:Depends}
+Homepage: https://github.com/WayfireWM/wf-config
+Description: Wayfire-specific library for managing config files
+ Built for Mavernix on Ubuntu 26.04. Versioned below -1 so an official Ubuntu
+ 0.11.0 package replaces it.
+CONTROL
+        pack_deb "$pkg_lib" "$deb_lib"
+
+        copy_paths "$stage" "$pkg_dev" \
+            "usr/include/wayfire" \
+            "usr/lib/${multiarch}/libwf-config.so" \
+            "usr/lib/${multiarch}/pkgconfig/wf-config.pc"
+        mkdir -p "$pkg_dev/usr/share/doc/libwf-config-dev"
+        cp "$dir/LICENSE" "$pkg_dev/usr/share/doc/libwf-config-dev/copyright"
+        cat > "$pkg_dev/DEBIAN/control" <<CONTROL
+Package: libwf-config-dev
+Version: ${ver}
+Architecture: ${arch}
+Maintainer: Mavernix <https://github.com/Mavernix/mavernix>
+Section: libdevel
+Priority: optional
+Depends: libwf-config1 (= ${ver}), libevdev-dev, libglm-dev, libxml2-dev
+Homepage: https://github.com/WayfireWM/wf-config
+Description: Wayfire-specific library for managing config files - development files
+ Built for Mavernix on Ubuntu 26.04.
+CONTROL
+        pack_deb "$pkg_dev" "$deb_dev"
+    fi
+    install_debs "$deb_lib" "$deb_dev"
+}
+
+# --- 3. wayfire 0.11.0 ---
+build_wayfire() {
+    local ver="${wayfire_version}-${dep_rev}"
+    local deb_wf="$out_dir/wayfire_${ver}_${arch}.deb"
+    local deb_wf_dev="$out_dir/wayfire-dev_${ver}_${arch}.deb"
+    local deb_utils="$out_dir/libwf-utils0t64_${ver}_${arch}.deb"
+    local deb_utils_dev="$out_dir/libwf-utils-dev_${ver}_${arch}.deb"
+    local deb_touch_dev="$out_dir/libwf-touch-dev_${ver}_${arch}.deb"
+    if [[ ! -f $deb_wf || ! -f $deb_wf_dev || ! -f $deb_utils || ! -f $deb_utils_dev || ! -f $deb_touch_dev ]]; then
+        fetch_verified "wayfire-${wayfire_version}.tar.gz" \
+            "https://github.com/WayfireWM/wayfire/archive/v${wayfire_version}/wayfire-${wayfire_version}.tar.gz"
+        fetch_verified "wf-json-${wf_json_commit}.tar.gz" \
+            "https://github.com/WayfireWM/wf-json/archive/${wf_json_commit}/wf-json-${wf_json_commit}.tar.gz"
+        fetch_verified "wf-utils-${wf_utils_commit}.tar.gz" \
+            "https://github.com/WayfireWM/wf-utils/archive/${wf_utils_commit}/wf-utils-${wf_utils_commit}.tar.gz"
+        fetch_verified "wf-touch-${wf_touch_commit}.tar.gz" \
+            "https://github.com/WayfireWM/wf-touch/archive/${wf_touch_commit}/wf-touch-${wf_touch_commit}.tar.gz"
+
+        local dir="$work_dir/wayfire"
+        mkdir -p "$dir"
+        tar -xf "$src_cache/wayfire-${wayfire_version}.tar.gz" -C "$dir" --strip-components=1
+        mkdir -p "$dir/subprojects/wf-json" "$dir/subprojects/wf-utils" "$dir/subprojects/wf-touch"
+        tar -xf "$src_cache/wf-json-${wf_json_commit}.tar.gz" -C "$dir/subprojects/wf-json" --strip-components=1
+        tar -xf "$src_cache/wf-utils-${wf_utils_commit}.tar.gz" -C "$dir/subprojects/wf-utils" --strip-components=1
+        tar -xf "$src_cache/wf-touch-${wf_touch_commit}.tar.gz" -C "$dir/subprojects/wf-touch" --strip-components=1
+
+        meson setup "$dir/build" "$dir" \
+            --prefix=/usr --libdir="lib/${multiarch}" --buildtype=release \
+            -Duse_system_wfconfig=enabled -Duse_system_wlroots=enabled \
+            -Dxwayland=enabled -Dtests=enabled -Dbuild_locales=disabled
+        meson compile -C "$dir/build" -j "$link_jobs"
+        meson test -C "$dir/build" --print-errorlogs
+        local stage="$dir/stage"
+        DESTDIR="$stage" meson install -C "$dir/build"
+
+        # libwf-utils0t64 & libwf-utils-dev (matching Ubuntu's split)
+        local pkg_utils="$dir/pkg-utils" pkg_utils_dev="$dir/pkg-utils-dev"
+        mkdir -p "$pkg_utils/DEBIAN" "$pkg_utils_dev/DEBIAN"
+        copy_paths "$stage" "$pkg_utils" \
+            "usr/lib/${multiarch}/libwf-utils.so.*"
+        mkdir -p "$pkg_utils/usr/share/doc/libwf-utils0t64"
+        cp "$dir/subprojects/wf-utils/LICENSE" "$pkg_utils/usr/share/doc/libwf-utils0t64/copyright"
+        write_shlib_meta "$pkg_utils" "libwf-utils0t64" "$ver" \
+            "$pkg_utils/usr/lib/${multiarch}/libwf-utils.so.0"
+        cat > "$pkg_utils/DEBIAN/control" <<CONTROL
+Package: libwf-utils0t64
+Version: ${ver}
+Architecture: ${arch}
+Maintainer: Mavernix <https://github.com/Mavernix/mavernix>
+Section: libs
+Priority: optional
+Provides: libwf-utils0 (= ${ver})
+Replaces: libwf-utils0 (<< 0.10.0-1)
+Breaks: libwf-utils0 (<< 0.10.0-1)
+Depends: \${shlibs:Depends}
+Homepage: https://github.com/WayfireWM/wayfire
+Description: Utility library for Wayfire
+ Built for Mavernix on Ubuntu 26.04.
+CONTROL
+        pack_deb "$pkg_utils" "$deb_utils"
+        # Install libwf-utils0t64 before running dpkg-shlibdeps on wayfire.
+        install_debs "$deb_utils"
+
+        copy_paths "$stage" "$pkg_utils_dev" \
+            "usr/lib/${multiarch}/libwf-utils.so" \
+            "usr/lib/${multiarch}/pkgconfig/wf-utils.pc" \
+            "usr/include/wayfire/action" \
+            "usr/include/wayfire/condition" \
+            "usr/include/wayfire/lexer" \
+            "usr/include/wayfire/parser" \
+            "usr/include/wayfire/rule" \
+            "usr/include/wayfire/utils.hpp" \
+            "usr/include/wayfire/variant.hpp"
+        mkdir -p "$pkg_utils_dev/usr/share/doc/libwf-utils-dev"
+        cp "$dir/subprojects/wf-utils/LICENSE" "$pkg_utils_dev/usr/share/doc/libwf-utils-dev/copyright"
+        cat > "$pkg_utils_dev/DEBIAN/control" <<CONTROL
+Package: libwf-utils-dev
+Version: ${ver}
+Architecture: ${arch}
+Maintainer: Mavernix <https://github.com/Mavernix/mavernix>
+Section: libdevel
+Priority: optional
+Depends: libwf-utils0t64 (= ${ver})
+Homepage: https://github.com/WayfireWM/wayfire
+Description: Utility library for Wayfire - development files
+ Built for Mavernix on Ubuntu 26.04.
+CONTROL
+        pack_deb "$pkg_utils_dev" "$deb_utils_dev"
+
+        # libwf-touch-dev (optional headers if installed by Wayfire)
+        local pkg_touch="$dir/pkg-touch"
+        mkdir -p "$pkg_touch/DEBIAN"
+        copy_paths "$stage" "$pkg_touch" \
+            "usr/include/wayfire/touch" \
+            "usr/lib/${multiarch}/libwftouch.a"
+        mkdir -p "$pkg_touch/usr/share/doc/libwf-touch-dev"
+        cp "$dir/subprojects/wf-touch/LICENSE" "$pkg_touch/usr/share/doc/libwf-touch-dev/copyright"
+        cat > "$pkg_touch/DEBIAN/control" <<CONTROL
+Package: libwf-touch-dev
+Version: ${ver}
+Architecture: ${arch}
+Maintainer: Mavernix <https://github.com/Mavernix/mavernix>
+Section: libdevel
+Priority: optional
+Homepage: https://github.com/WayfireWM/wayfire
+Description: Touch gesture library for Wayfire - development files
+ Built for Mavernix on Ubuntu 26.04.
+CONTROL
+        pack_deb "$pkg_touch" "$deb_touch_dev"
+
+        # wayfire
+        local pkg_wf="$dir/pkg-wf"
+        mkdir -p "$pkg_wf/DEBIAN"
+        copy_paths "$stage" "$pkg_wf" \
+            "usr/bin/wayfire" \
+            "usr/lib/${multiarch}/wayfire" \
+            "usr/lib/${multiarch}/libwayfire-blur-base.so" \
+            "usr/share/wayfire" \
+            "usr/share/wayland-sessions/wayfire.desktop" \
+            "usr/share/xdg-desktop-portal/wayfire-portals.conf" \
+            "usr/share/man/man1/wayfire.1*"
+        mkdir -p "$pkg_wf/usr/share/doc/wayfire"
+        cp "$dir/LICENSE" "$pkg_wf/usr/share/doc/wayfire/copyright"
+        cat > "$pkg_wf/DEBIAN/control" <<CONTROL
+Package: wayfire
+Version: ${ver}
+Architecture: ${arch}
+Maintainer: Mavernix <https://github.com/Mavernix/mavernix>
+Section: x11
+Priority: optional
+Depends: \${shlibs:Depends}, libwf-utils0t64 (= ${ver})
+Recommends: xwayland
+Homepage: https://github.com/WayfireWM/wayfire
+Description: Modular Wayland compositor
+ Built for Mavernix on Ubuntu 26.04 against wlroots 0.20 and wf-config 0.11.
+ Versioned below -1 so an official Ubuntu 0.11.0 package replaces it.
+CONTROL
+        pack_deb "$pkg_wf" "$deb_wf"
+
+        # wayfire-dev (everything else under usr/include/wayfire, pkgconfig/wayfire.pc, wayfire-plugin, remaining *.a)
+        local pkg_wf_dev="$dir/pkg-wf-dev"
+        mkdir -p "$pkg_wf_dev/DEBIAN"
+        copy_paths "$stage" "$pkg_wf_dev" \
+            "usr/bin/wayfire-plugin" \
+            "usr/include/wayfire" \
+            "usr/lib/${multiarch}/pkgconfig/wayfire.pc" \
+            "usr/lib/${multiarch}/*.a"
+        # Remove headers/archives owned by libwf-utils-dev and libwf-touch-dev.
+        rm -rf "$pkg_wf_dev/usr/include/wayfire/action" \
+            "$pkg_wf_dev/usr/include/wayfire/condition" \
+            "$pkg_wf_dev/usr/include/wayfire/lexer" \
+            "$pkg_wf_dev/usr/include/wayfire/parser" \
+            "$pkg_wf_dev/usr/include/wayfire/rule" \
+            "$pkg_wf_dev/usr/include/wayfire/utils.hpp" \
+            "$pkg_wf_dev/usr/include/wayfire/variant.hpp" \
+            "$pkg_wf_dev/usr/include/wayfire/touch" \
+            "$pkg_wf_dev/usr/lib/${multiarch}/libwftouch.a"
+        mkdir -p "$pkg_wf_dev/usr/share/doc/wayfire-dev"
+        cp "$dir/LICENSE" "$pkg_wf_dev/usr/share/doc/wayfire-dev/copyright"
+        cat > "$pkg_wf_dev/DEBIAN/control" <<CONTROL
+Package: wayfire-dev
+Version: ${ver}
+Architecture: ${arch}
+Maintainer: Mavernix <https://github.com/Mavernix/mavernix>
+Section: libdevel
+Priority: optional
+Depends: wayfire (= ${ver}), libcairo2-dev, libglm-dev, libpango1.0-dev, libpixman-1-dev, libwayland-dev, libwf-config-dev (>= ${wf_config_version}), libwf-utils-dev (= ${ver}), libwlroots-0.20-dev, libyyjson-dev
+Homepage: https://github.com/WayfireWM/wayfire
+Description: Modular Wayland compositor - development files
+ Built for Mavernix on Ubuntu 26.04.
+CONTROL
+        pack_deb "$pkg_wf_dev" "$deb_wf_dev"
+    fi
+    install_debs "$deb_utils" "$deb_utils_dev" "$deb_touch_dev" "$deb_wf" "$deb_wf_dev"
+}
+
+# --- 4. Quickshell 0.3.2 (without crash reporter: libcpptrace-dev is not in Ubuntu 26.04) ---
+build_quickshell() {
+    local ver="${quickshell_version}-${dep_rev}"
+    local deb_qs="$out_dir/quickshell_${ver}_${arch}.deb"
+    if [[ ! -f $deb_qs ]]; then
+        fetch_verified "quickshell-${quickshell_version}.tar.gz" \
+            "https://github.com/quickshell-mirror/quickshell/archive/v${quickshell_version}/quickshell-${quickshell_version}.tar.gz"
+        local dir="$work_dir/quickshell"
+        mkdir -p "$dir"
+        tar -xf "$src_cache/quickshell-${quickshell_version}.tar.gz" -C "$dir" --strip-components=1
+        cmake -S "$dir" -B "$dir/build" -GNinja \
+            -DCMAKE_BUILD_TYPE=RelWithDebInfo \
+            -DCMAKE_INSTALL_PREFIX=/usr \
+            -DCRASH_HANDLER=OFF \
+            -DBUILD_TESTING=ON \
+            -DDISTRIBUTOR="Mavernix (Ubuntu)" \
+            -DGIT_REVISION="$quickshell_commit" \
+            -DINSTALL_QMLDIR="$qt6_qmldir"
+        cmake --build "$dir/build" --parallel "$jobs"
+        # popupwindow checks where a popup lands, which Qt's offscreen backend gets
+        # wrong on some machines (12 pixels in, not 20).
+        QT_QPA_PLATFORM=offscreen ctest --test-dir "$dir/build" --output-on-failure --exclude-regex '^popupwindow$'
+        local stage="$dir/stage"
+        DESTDIR="$stage" cmake --install "$dir/build"
+
+        mkdir -p "$stage/DEBIAN" "$stage/usr/share/doc/quickshell"
+        cp "$dir/LICENSE" "$dir/LICENSE-GPL" "$stage/usr/share/doc/quickshell/"
+        cat > "$stage/DEBIAN/control" <<CONTROL
+Package: quickshell
+Version: ${ver}
+Architecture: ${arch}
+Maintainer: Mavernix <https://github.com/Mavernix/mavernix>
+Section: x11
+Priority: optional
+Depends: \${shlibs:Depends}, libqt6svg6, qt6-svg-plugins, qt6-wayland
+Homepage: https://quickshell.org
+Description: Flexible QtQuick based desktop shell toolkit
+ Built for Mavernix on Ubuntu 26.04 without the crash reporter (libcpptrace-dev
+ is not packaged in Ubuntu 26.04). Versioned below -1 so an official Ubuntu
+ 0.3.2 package replaces it.
+CONTROL
+        pack_deb "$stage" "$deb_qs"
+    fi
+    install_debs "$deb_qs"
+}
+
+# --- 5. Mavernix (from this source tree) ---
+build_mavernix() {
+    local ver="${mavernix_version}-${mavernix_rev}"
+    local deb_mv="$out_dir/mavernix_${ver}_${arch}.deb"
+    rm -f "$out_dir"/mavernix_*.deb
+    local dir="$work_dir/mavernix"
+    meson setup "$dir/build" "$source_dir" \
+        --prefix=/usr --libdir="lib/${multiarch}" --buildtype=debugoptimized
+    meson compile -C "$dir/build" -j "$jobs"
+    meson test -C "$dir/build" --print-errorlogs
+    local stage="$dir/stage"
+    DESTDIR="$stage" meson install -C "$dir/build"
+
+    mkdir -p "$stage/DEBIAN" "$stage/usr/share/doc/mavernix"
+    cp "$source_dir/LICENSE" "$source_dir/src/compositor/decoration/LICENSE-wayfire" \
+        "$source_dir/README.md" "$source_dir/CHANGELOG.md" \
+        "$stage/usr/share/doc/mavernix/"
+    cat > "$stage/DEBIAN/control" <<CONTROL
+Package: mavernix
+Version: ${ver}
+Architecture: ${arch}
+Maintainer: Mavernix <https://github.com/Mavernix/mavernix>
+Section: x11
+Priority: optional
+Depends: \${shlibs:Depends}, wayfire (>= ${wayfire_version}), wayfire (<< 0.12), quickshell (>= ${quickshell_version}), qt6-wayland, libqt6svg6, qt6-svg-plugins, qt6-image-formats-plugins, qml6-module-qtcore, qml6-module-qtqml, qml6-module-qtqml-models, qml6-module-qtqml-workerscript, qml6-module-qtquick, qml6-module-qtquick-window, qml6-module-qtquick-effects, qml6-module-qtquick-shapes, qml6-module-qtmultimedia, qml6-module-qt-labs-platform, python3 (>= 3.11), python3-pil, qt-style-kvantum, gsettings-desktop-schemas, gvfs, adwaita-icon-theme, adwaita-icon-theme-legacy, fonts-dejavu-core, 7zip, cpio, bzip2, lbzip2, icnsutils, ffmpeg, poppler-utils, bubblewrap
+Recommends: foot, pipewire, wireplumber, network-manager, network-manager-applet, bluez, upower, grim, slurp, wl-clipboard, libheif-examples, dex, hwdata, xdg-desktop-portal-gtk, xdg-desktop-portal-wlr
+Homepage: https://github.com/Mavernix/mavernix
+Description: Lightweight Wayland desktop session with a classic look
+ Built on Wayfire and Quickshell: a menu bar, a dock, compositor plugins, a
+ Settings window, and a theme installer. No proprietary artwork is included.
+CONTROL
+    pack_deb "$stage" "$deb_mv"
+    install_debs "$deb_mv"
+}
+
+build_wlroots
+build_wf_config
+build_wayfire
+build_quickshell
+build_mavernix
+echo "build-debs: done; packages written to $out_dir:"
+ls -lh "$out_dir"/*.deb

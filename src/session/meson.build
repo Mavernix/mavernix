@@ -45,7 +45,7 @@ install_data('bin/mavernix-dock-geometry', 'bin/mavernix-switch', 'bin/mavernix-
     'bin/mavernix-check-theme', 'bin/mavernix-extensions-changed', 'bin/mavernix-start-program',
     install_dir: session_dir / 'bin', install_mode: 'rwxr-xr-x')
 install_data('notice/shell.qml', install_dir: session_dir / 'notice')
-install_data('portals/wayfire-portals.conf', install_dir: session_dir / 'portals')
+install_data('portals/mavernix-portals.conf', install_dir: session_dir / 'portals')
 
 # The login screen's entry.
 configure_file(

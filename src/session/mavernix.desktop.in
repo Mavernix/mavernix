@@ -4,4 +4,4 @@ Type=Application
 Name=Mavernix
 Comment=A lightweight desktop session
 Exec=@LIBRARY_DIR@/session/start-desktop
-DesktopNames=wayfire
+DesktopNames=mavernix

@@ -1144,12 +1144,19 @@ class TestLogGuard(unittest.TestCase):
         log = self.guard("same\n" * 3)
         self.assertEqual(log, "same\nlog_guard: the line above came 2 more times\n")
 
-    def test_stuck_shell_is_ended(self):
-        # A stand-in shell: a program named qs, as the real one is.
+    def start_fake_shell(self):
+        # A stand-in shell whose process name (/proc/<pid>/comm) is "qs". Do
+        # not copy `sleep`: Ubuntu 26.04 ships multi-call uutils coreutils,
+        # which rejects argv[0] == "qs".
         shell_program = Path(self.folder.name) / "qs"
-        shutil.copy(shutil.which("sleep"), shell_program)
-        shell = subprocess.Popen([shell_program, "60"])
+        shell_program.write_text(f"#!{sys.executable}\nimport time\ntime.sleep(60)\n")
+        shell_program.chmod(0o755)
+        shell = subprocess.Popen([shell_program])
         self.addCleanup(shell.kill)
+        return shell
+
+    def test_stuck_shell_is_ended(self):
+        shell = self.start_fake_shell()
         self.pid_file.write_text(f"{shell.pid}\n")
         log = self.guard("Invalid socket 285\n" * 6000)
         self.assertEqual(shell.wait(timeout=10), -15)
@@ -1157,10 +1164,7 @@ class TestLogGuard(unittest.TestCase):
         self.assertLess(len(log), 1000)
 
     def test_stuck_shell_saying_two_things_is_ended(self):
-        shell_program = Path(self.folder.name) / "qs"
-        shutil.copy(shutil.which("sleep"), shell_program)
-        shell = subprocess.Popen([shell_program, "60"])
-        self.addCleanup(shell.kill)
+        shell = self.start_fake_shell()
         self.pid_file.write_text(f"{shell.pid}\n")
         log = self.guard("Invalid socket 285\nInvalid socket 286\n" * 3000)
         self.assertEqual(shell.wait(timeout=10), -15)

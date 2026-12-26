@@ -13,6 +13,8 @@
 #
 # MAVERNIX_FEDORA=44 (or 45) uses Fedora instead of Arch Linux and runs the
 # desktop from its packages (packaging/fedora), kept in dev/out/fedora-44/.
+# MAVERNIX_UBUNTU=26.04 uses Ubuntu 26.04 instead and runs from .deb packages
+# (packaging/ubuntu), kept in dev/out/ubuntu-26.04/.
 #
 # Needs Podman, and TigerVNC's vncviewer for the window.
 set -euo pipefail
@@ -25,6 +27,10 @@ if [[ -n ${MAVERNIX_FEDORA:-} ]]; then
     image=mavernix-dev-fedora$MAVERNIX_FEDORA
     build_options=(--build-arg "FEDORA=$MAVERNIX_FEDORA"
         --file "$source_dir/dev/Containerfile.fedora" "$source_dir/packaging/fedora")
+elif [[ -n ${MAVERNIX_UBUNTU:-} ]]; then
+    image=mavernix-dev-ubuntu$MAVERNIX_UBUNTU
+    build_options=(--build-arg "UBUNTU=$MAVERNIX_UBUNTU"
+        --file "$source_dir/dev/Containerfile.ubuntu" "$source_dir/packaging/ubuntu")
 fi
 container=${MAVERNIX_CONTAINER:-mavernix-dev}
 
@@ -66,6 +72,7 @@ options=(
     --env "DESKTOP_UID=$(id -u)" --env "DESKTOP_GID=$(id -g)"
     --env "MAVERNIX_SCREENS=${MAVERNIX_SCREENS:-1}"
     --env "MAVERNIX_FEDORA=${MAVERNIX_FEDORA:-}"
+    --env "MAVERNIX_UBUNTU=${MAVERNIX_UBUNTU:-}"
 )
 # The host's GPU for rendering, if any; otherwise software rendering.
 if [[ -e /dev/dri/renderD128 ]]; then

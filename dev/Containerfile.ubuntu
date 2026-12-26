@@ -1,0 +1,25 @@
+# An Ubuntu image for MAVERNIX_UBUNTU=26.04 dev/run-in-container, which builds
+# the Ubuntu packages (packaging/ubuntu) and runs the desktop from them.
+# Nothing is installed on the host.
+
+ARG UBUNTU=26.04
+FROM docker.io/library/ubuntu:${UBUNTU}
+
+ENV DEBIAN_FRONTEND=noninteractive
+
+# What the session bus, VNC view, scripting, dock apps, and running Mavernix
+# need from official Ubuntu repositories.
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends \
+        ca-certificates dbus-daemon procps util-linux \
+        wayvnc grim wtype foot featherpad thunar \
+        qt6-wayland libqt6svg6 qt6-svg-plugins qt6-image-formats-plugins \
+        qml6-module-qtcore qml6-module-qtqml qml6-module-qtqml-models \
+        qml6-module-qtqml-workerscript qml6-module-qtquick \
+        qml6-module-qtquick-window qml6-module-qtquick-effects \
+        qml6-module-qtquick-shapes qml6-module-qtmultimedia \
+        qml6-module-qt-labs-platform \
+        python3 python3-pil qt-style-kvantum gsettings-desktop-schemas gvfs \
+        adwaita-icon-theme adwaita-icon-theme-legacy fonts-dejavu-core \
+        7zip cpio bzip2 lbzip2 icnsutils ffmpeg poppler-utils bubblewrap \
+    && rm -rf /var/lib/apt/lists/*

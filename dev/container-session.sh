@@ -11,8 +11,10 @@ desktop=${1:-}
 # Build and install as root, then re-run as the host user's ID: Wayfire
 # refuses to run as root, and /out must stay writable.
 if [[ $(id -u) == 0 ]]; then
-    if [[ -n $MAVERNIX_FEDORA ]]; then
+    if [[ -n ${MAVERNIX_FEDORA:-} ]]; then
         /src/packaging/fedora/build-rpms "/out/fedora-$MAVERNIX_FEDORA" > /out/build.log 2>&1
+    elif [[ -n ${MAVERNIX_UBUNTU:-} ]]; then
+        /src/packaging/ubuntu/build-debs "/out/ubuntu-$MAVERNIX_UBUNTU" > /out/build.log 2>&1
     else
         meson setup /build /src --prefix=/usr > /out/build.log 2>&1
         meson compile -C /build >> /out/build.log 2>&1
@@ -62,10 +64,12 @@ fi
 
 export DESKTOP_STATE_DIR=/out/state
 export DESKTOP_EXTRA_INI=/out/screen.ini
-# Fedora's packages keep it in /usr/lib64.
+# Fedora's packages keep it in /usr/lib64; Ubuntu's use the multiarch libdir.
 session_dir=/usr/lib/mavernix/session
-if [[ -n $MAVERNIX_FEDORA ]]; then
+if [[ -n ${MAVERNIX_FEDORA:-} ]]; then
     session_dir=/usr/lib64/mavernix/session
+elif [[ -n ${MAVERNIX_UBUNTU:-} ]]; then
+    session_dir=/usr/lib/$(dpkg-architecture -qDEB_HOST_MULTIARCH)/mavernix/session
 fi
 "$session_dir/start-desktop" ${desktop:+"$desktop"} &
 session=$!

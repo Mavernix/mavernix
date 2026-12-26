@@ -23,6 +23,10 @@ makepkg -si
 
 Fedora 44 and 45 have an older Wayfire and Quickshell than Mavernix needs, so `packaging/fedora` builds those too, as packages, along with Mavernix; [its README](../packaging/fedora/README.md) says how. There's no repository to install them from yet.
 
+## On Ubuntu
+
+Ubuntu 26.04 LTS (Resolute) ships older wlroots, wf-config, and Wayfire and does not package Quickshell, so `packaging/ubuntu` builds those four dependencies from their official upstream releases (SHA-256 verified, no third-party PPAs) along with Mavernix as `.deb` packages; [its README](../packaging/ubuntu/README.md) says how.
+
 ## What you need
 
 | What | Tested with | Arch package | What it's for |
