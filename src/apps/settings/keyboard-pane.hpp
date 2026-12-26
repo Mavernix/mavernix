@@ -32,8 +32,10 @@ class KeyboardPane : public QWidget
     };
 
     QString titleOf(const Entry& entry) const;
+    QStringList runOf(const Entry& entry) const;
     QString keysOf(const Entry& entry) const;
     QString defaultKeysOf(const Entry& entry) const;
+    bool differsFromDefault(const Entry& entry) const;
     // Returns what went wrong, else empty.
     QString setKeys(const Entry& entry, const QString& keys);
     // The title of another entry that has this shortcut; empty if none has.

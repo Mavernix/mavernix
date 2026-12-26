@@ -21,6 +21,10 @@ struct InstalledProgram
 // Every program meant to be seen in menus, by name.
 QList<InstalledProgram> installed_programs();
 
+// Installed terminal emulators (desktop entries in the TerminalEmulator
+// category), by name.
+QList<InstalledProgram> terminal_programs();
+
 // The programs that can open this kind of file ("image/png"), by name.
 QList<InstalledProgram> programs_for_kind(const QString& kind);
 

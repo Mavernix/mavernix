@@ -3,6 +3,7 @@
 #include <QComboBox>
 #include <QFormLayout>
 #include <QLabel>
+#include <QProcess>
 #include <QVBoxLayout>
 
 #include <algorithm>
@@ -112,6 +113,56 @@ DefaultsPane::DefaultsPane(Choices& choices, QWidget* parent) : QWidget(parent)
         form->addRow(title, list);
         lists.append(list);
     }
+
+    // Terminal is not a MIME type; it updates [commands] terminal.run so
+    // Settings -> Defaults and the Open Terminal shortcut share one choice.
+    auto* terminal_list = new QComboBox;
+    const QList<InstalledProgram> terminals = terminal_programs();
+    const QStringList current_run = choices.value(QStringLiteral("commands"), QStringLiteral("terminal"))
+                                        .toMap()
+                                        .value(QStringLiteral("run"))
+                                        .toStringList();
+    if (terminals.isEmpty())
+    {
+        terminal_list->addItem(word(QStringLiteral("defaults_none_installed"), QStringLiteral("None installed")));
+        terminal_list->setEnabled(false);
+    }
+    else
+    {
+        const bool current_is_listed =
+            std::any_of(terminals.begin(), terminals.end(), [&current_run](const InstalledProgram& program) {
+            return QProcess::splitCommand(program.command) == current_run;
+        });
+        if (!current_is_listed)
+        {
+            terminal_list->addItem(word(QStringLiteral("defaults_not_set"), QStringLiteral("Not set")), QString());
+        }
+        for (const InstalledProgram& program : terminals)
+        {
+            terminal_list->addItem(program.icon, program.name, program.command);
+            if (QProcess::splitCommand(program.command) == current_run)
+            {
+                terminal_list->setCurrentIndex(terminal_list->count() - 1);
+            }
+        }
+    }
+    connect(terminal_list, &QComboBox::activated, this, [&choices, terminal_list, problem_label](int index) {
+        const QString command = terminal_list->itemData(index).toString();
+        const QStringList run = QProcess::splitCommand(command);
+        if (run.isEmpty())
+        {
+            return;
+        }
+        QVariantMap terminal = choices.value(QStringLiteral("commands"), QStringLiteral("terminal")).toMap();
+        if (terminal.isEmpty())
+        {
+            terminal.insert(QStringLiteral("key"), QStringLiteral("<super> KEY_ENTER"));
+        }
+        terminal.insert(QStringLiteral("run"), QVariant(run));
+        problem_label->setText(choices.set(QStringLiteral("commands"), QStringLiteral("terminal"), terminal));
+    });
+    form->addRow(word(QStringLiteral("defaults_terminal"), QStringLiteral("Terminal:")), terminal_list);
+    lists.append(terminal_list);
 
     // The lists are of one width, the widest one's, so that they line up.
     int widest_px = 0;

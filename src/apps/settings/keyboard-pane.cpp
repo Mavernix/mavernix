@@ -267,6 +267,15 @@ QString KeyboardPane::titleOf(const Entry& entry) const
     return title_from_name(entry.name);
 }
 
+QStringList KeyboardPane::runOf(const Entry& entry) const
+{
+    if (entry.table != QLatin1String(commands_table))
+    {
+        return {};
+    }
+    return choices.value(entry.table, entry.name).toMap().value(QStringLiteral("run")).toStringList();
+}
+
 QString KeyboardPane::keysOf(const Entry& entry) const
 {
     if (entry.table == QLatin1String(commands_table))
@@ -284,6 +293,24 @@ QString KeyboardPane::defaultKeysOf(const Entry& entry) const
         return held.toMap().value(QStringLiteral("key")).toString();
     }
     return held.toString();
+}
+
+bool KeyboardPane::differsFromDefault(const Entry& entry) const
+{
+    const QVariant initial = choices.defaultOf(entry.table, entry.name);
+    if (!initial.isValid())
+    {
+        return false;
+    }
+    if (entry.table == QLatin1String(commands_table))
+    {
+        const QVariantMap now = choices.value(entry.table, entry.name).toMap();
+        const QVariantMap def = initial.toMap();
+        return now.value(QStringLiteral("key")).toString() != def.value(QStringLiteral("key")).toString() ||
+               now.value(QStringLiteral("run")).toStringList() != def.value(QStringLiteral("run")).toStringList() ||
+               now.value(QStringLiteral("title")).toString() != def.value(QStringLiteral("title")).toString();
+    }
+    return keysOf(entry) != initial.toString();
 }
 
 QString KeyboardPane::setKeys(const Entry& entry, const QString& keys)
@@ -348,17 +375,47 @@ void KeyboardPane::showCategory()
         return;
     }
 
+    const QString category = category_names.value(row);
+    const bool is_programs = category == QLatin1String(programs_category);
     const QString none_word = word(words, QStringLiteral("keyboard_none"), QStringLiteral("none"));
-    shown_entries = entriesOf(category_names.value(row));
+    shown_entries = entriesOf(category);
     table->clearSelection();
+    table->setColumnCount(is_programs ? 3 : 2);
+    if (is_programs)
+    {
+        table->setHorizontalHeaderLabels({
+            word(words, QStringLiteral("keyboard_column_action"), QStringLiteral("Action")),
+            word(words, QStringLiteral("keyboard_column_command"), QStringLiteral("Command")),
+            word(words, QStringLiteral("keyboard_column_keys"), QStringLiteral("Shortcut")),
+        });
+        table->horizontalHeader()->setSectionResizeMode(0, QHeaderView::ResizeToContents);
+        table->horizontalHeader()->setSectionResizeMode(1, QHeaderView::Stretch);
+        table->horizontalHeader()->setSectionResizeMode(2, QHeaderView::ResizeToContents);
+    }
+    else
+    {
+        table->setHorizontalHeaderLabels({
+            word(words, QStringLiteral("keyboard_column_action"), QStringLiteral("Action")),
+            word(words, QStringLiteral("keyboard_column_keys"), QStringLiteral("Shortcut")),
+        });
+        table->horizontalHeader()->setSectionResizeMode(0, QHeaderView::Stretch);
+        table->horizontalHeader()->setSectionResizeMode(1, QHeaderView::ResizeToContents);
+    }
     table->setRowCount(int(shown_entries.size()));
     for (int index = 0; index < shown_entries.size(); index++)
     {
         const Entry& entry = shown_entries[index];
         table->setItem(index, 0, new QTableWidgetItem(titleOf(entry)));
+        if (is_programs)
+        {
+            const QString command = ProgramShortcutDialog::formatCommand(runOf(entry));
+            auto* command_item = new QTableWidgetItem(command);
+            command_item->setToolTip(command);
+            table->setItem(index, 1, command_item);
+        }
         auto* keys_item = new QTableWidgetItem(shortcut_text(keysOf(entry), words, none_word));
         keys_item->setTextAlignment(Qt::AlignRight | Qt::AlignVCenter);
-        table->setItem(index, 1, keys_item);
+        table->setItem(index, is_programs ? 2 : 1, keys_item);
     }
     showNote(QString());
     updateButtons();
@@ -381,8 +438,7 @@ void KeyboardPane::updateButtons()
 
     change_button->setEnabled(selected);
     clear_button->setEnabled(selected && !keysOf(entry).isEmpty());
-    restore_button->setEnabled(
-        selected && keysOf(entry) != defaultKeysOf(entry) && choices.defaultOf(entry.table, entry.name).isValid());
+    restore_button->setEnabled(selected && differsFromDefault(entry));
     // Only program shortcuts the user added can be removed; the desktop's
     // own are only cleared, so that their default can be given back.
     remove_button->setEnabled(selected && entry.table == QLatin1String(commands_table) &&
@@ -397,18 +453,41 @@ void KeyboardPane::changeSelected()
         return;
     }
 
-    Shortcut chosen;
-    const Shortcut current = parse_shortcut(keysOf(entry));
     const ConflictFinder find_conflict = [this, entry](const Shortcut& shortcut) { return takenBy(shortcut, entry); };
-    if (!ShortcutDialog::ask(this, words, titleOf(entry), current, chosen, find_conflict))
+    QString problem;
+    if (entry.table == QLatin1String(commands_table))
     {
-        return;
+        const ProgramShortcut initial{titleOf(entry), runOf(entry), parse_shortcut(keysOf(entry))};
+        ProgramShortcut edited;
+        if (!ProgramShortcutDialog::ask(this, words, edited, find_conflict, &initial))
+        {
+            return;
+        }
+        if (!edited.shortcut.isEmpty())
+        {
+            takeOver(edited.shortcut, entry);
+        }
+        QVariantMap command = choices.value(entry.table, entry.name).toMap();
+        command.insert(QStringLiteral("key"), write_shortcut(edited.shortcut));
+        command.insert(QStringLiteral("run"), QVariant(edited.run));
+        if (edited.title != initial.title || command.contains(QStringLiteral("title")))
+        {
+            command.insert(QStringLiteral("title"), edited.title);
+        }
+        problem = choices.set(entry.table, entry.name, command);
     }
-
-    // Keys that another action has are not given twice: both would run.
-    takeOver(chosen, entry);
-
-    const QString problem = setKeys(entry, write_shortcut(chosen));
+    else
+    {
+        Shortcut chosen;
+        const Shortcut current = parse_shortcut(keysOf(entry));
+        if (!ShortcutDialog::ask(this, words, titleOf(entry), current, chosen, find_conflict))
+        {
+            return;
+        }
+        // Keys that another action has are not given twice: both would run.
+        takeOver(chosen, entry);
+        problem = setKeys(entry, write_shortcut(chosen));
+    }
     const int row = table->currentRow();
     showCategory();
     table->selectRow(row);
@@ -448,6 +527,10 @@ void KeyboardPane::restoreSelected()
         problem = word(words, QStringLiteral("keyboard_restore_taken"),
             QStringLiteral("The default keys are used by “%1”. Change that first."))
                       .arg(holder);
+    }
+    else if (entry.table == QLatin1String(commands_table))
+    {
+        problem = choices.set(entry.table, entry.name, choices.defaultOf(entry.table, entry.name));
     }
     else
     {

@@ -85,6 +85,40 @@ QList<InstalledProgram> installed_programs()
     return programs;
 }
 
+QList<InstalledProgram> terminal_programs()
+{
+    QList<InstalledProgram> programs;
+    GList* every = g_app_info_get_all();
+    for (GList* entry = every; entry != nullptr; entry = entry->next)
+    {
+        GAppInfo* program = G_APP_INFO(entry->data);
+        if (!g_app_info_should_show(program) || !G_IS_DESKTOP_APP_INFO(program))
+        {
+            continue;
+        }
+        const char* raw_categories = g_desktop_app_info_get_categories(G_DESKTOP_APP_INFO(program));
+        if (raw_categories == nullptr)
+        {
+            continue;
+        }
+        const QStringList categories = QString::fromUtf8(raw_categories).split(QLatin1Char(';'), Qt::SkipEmptyParts);
+        if (!categories.contains(QStringLiteral("TerminalEmulator")))
+        {
+            continue;
+        }
+        const InstalledProgram described = describe(program);
+        const bool known = std::any_of(programs.begin(), programs.end(),
+            [&described](const InstalledProgram& other) { return other.id == described.id; });
+        if (!known)
+        {
+            programs.append(described);
+        }
+    }
+    g_list_free_full(every, g_object_unref);
+    sort_by_name(programs);
+    return programs;
+}
+
 QList<InstalledProgram> programs_for_kind(const QString& kind)
 {
     QList<InstalledProgram> programs;

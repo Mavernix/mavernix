@@ -17,12 +17,40 @@ static QString word(const QVariantMap& words, const QString& key, const QString&
     return words.value(key, fallback).toString();
 }
 
+static QString quote_argument(const QString& argument)
+{
+    const bool needs_quotes = argument.isEmpty() || argument.contains(QLatin1Char(' ')) ||
+                              argument.contains(QLatin1Char('\t')) || argument.contains(QLatin1Char('\'')) ||
+                              argument.contains(QLatin1Char('"')) || argument.contains(QLatin1Char('\\'));
+    if (!needs_quotes)
+    {
+        return argument;
+    }
+    QString escaped = argument;
+    escaped.replace(QLatin1Char('\''), QStringLiteral("'\\''"));
+    return QLatin1Char('\'') + escaped + QLatin1Char('\'');
+}
+
+QString ProgramShortcutDialog::formatCommand(const QStringList& run)
+{
+    QStringList parts;
+    parts.reserve(run.size());
+    for (const QString& argument : run)
+    {
+        parts.append(quote_argument(argument));
+    }
+    return parts.join(QLatin1Char(' '));
+}
+
 ProgramShortcutDialog::ProgramShortcutDialog(
-    QWidget* parent, const QVariantMap& words, const ConflictFinder& find_conflict)
+    QWidget* parent, const QVariantMap& words, const ConflictFinder& find_conflict, const ProgramShortcut* initial)
     : QDialog(parent)
 {
+    const bool editing = initial != nullptr;
     setWindowTitle(
-        word(words, QStringLiteral("program_shortcut_dialog_title"), QStringLiteral("New Program Shortcut")));
+        editing
+            ? word(words, QStringLiteral("program_shortcut_edit_dialog_title"), QStringLiteral("Edit Program Shortcut"))
+            : word(words, QStringLiteral("program_shortcut_dialog_title"), QStringLiteral("New Program Shortcut")));
     setModal(true);
 
     auto* rows = new QVBoxLayout(this);
@@ -47,9 +75,26 @@ ProgramShortcutDialog::ProgramShortcutDialog(
 
     editor = new ShortcutEditor(words);
     editor->setConflictFinder(find_conflict);
-    // Starts with a shortcut that is allowed, so that the window does not
-    // open with a complaint.
-    editor->setShortcut(parse_shortcut(QStringLiteral("<ctrl> <alt> KEY_A")));
+    if (editing)
+    {
+        title_field->setText(initial->title);
+        command_field->setText(formatCommand(initial->run));
+        for (int index = 1; index < program_list->count(); index++)
+        {
+            if (QProcess::splitCommand(program_list->itemData(index).toString()) == initial->run)
+            {
+                program_list->setCurrentIndex(index);
+                break;
+            }
+        }
+        editor->setShortcut(initial->shortcut);
+    }
+    else
+    {
+        // Starts with a shortcut that is allowed, so that the window does not
+        // open with a complaint.
+        editor->setShortcut(parse_shortcut(QStringLiteral("<ctrl> <alt> KEY_A")));
+    }
 
     auto* form = new QFormLayout;
     form->setLabelAlignment(Qt::AlignRight | Qt::AlignVCenter);
@@ -102,10 +147,10 @@ void ProgramShortcutDialog::checkInput()
     buttons->button(QDialogButtonBox::Ok)->setEnabled(problem.isEmpty() && complete);
 }
 
-bool ProgramShortcutDialog::ask(
-    QWidget* parent, const QVariantMap& words, ProgramShortcut& made, const ConflictFinder& find_conflict)
+bool ProgramShortcutDialog::ask(QWidget* parent, const QVariantMap& words, ProgramShortcut& made,
+    const ConflictFinder& find_conflict, const ProgramShortcut* initial)
 {
-    ProgramShortcutDialog dialog(parent, words, find_conflict);
+    ProgramShortcutDialog dialog(parent, words, find_conflict, initial);
     if (dialog.exec() != QDialog::Accepted)
     {
         return false;
