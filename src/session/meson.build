@@ -36,6 +36,7 @@ install_data(
     'refresh_themes.py',
     'settle_choices.py',
     'setups.py',
+    'tell_compositor.py',
     'theme_schedule.py',
     'themes.py',
     'toml_text.py',

@@ -94,6 +94,22 @@ write_compositor_settings() {
     python3 "$session_dir/make_wayfire_config.py" "${arguments[@]}"
 }
 
+# The same for a compositor that runs: it also gets what changed directly.
+change_compositor_settings() {
+    local before="$compositor_settings.before"
+    cp "$compositor_settings" "$before"
+    write_compositor_settings
+    # Without it the compositor may still have followed the file.
+    python3 "$session_dir/tell_compositor.py" "$before" "$compositor_settings" || true
+}
+
+# One at a time, each from the choices as they are by then: of two changes in
+# a row, the later must not be written over by the earlier.
+take_turn() {
+    exec 9> "$state_dir/configure.lock"
+    flock 9
+}
+
 # Toolkit themes from the desktop theme (none without [controls]). Failing
 # here must not stop the desktop; applications then keep their own look.
 write_application_themes() {
@@ -338,7 +354,11 @@ settle_choices() {
 configure_everything() {
     settle_choices
     write_shell_settings
-    write_compositor_settings
+    if [[ $verb == switch ]]; then
+        change_compositor_settings
+    else
+        write_compositor_settings
+    fi
     write_application_themes
     write_interface_settings
     write_default_programs
@@ -378,6 +398,7 @@ switch)
         echo "configure-desktop: there is no desktop \"$name\"; the desktops are the .toml files in $user_config_dir/ and $config_dir/" >&2
         exit 1
     fi
+    take_turn
     read_current
     config=$found
     write_current
@@ -387,12 +408,13 @@ switch)
     restart_shell
     # On a scaled screen the compositor sizes the pointer for the new theme
     # only once the theme is in place; a second reload a moment later does.
-    ( sleep 1; write_compositor_settings > /dev/null 2>&1 ) &
+    ( exec 9>&-; sleep 1; take_turn; read_current; write_compositor_settings > /dev/null 2>&1 ) &
     ;;
 choices)
     [[ $# -eq 2 ]] || usage
+    take_turn
     read_current
-    write_compositor_settings > /dev/null
+    change_compositor_settings > /dev/null
     # A fresh copy of the shell's settings; its own file stays as it started.
     current_settings=$(mktemp)
     trap 'rm -f "$current_settings"' EXIT
