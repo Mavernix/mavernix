@@ -11,8 +11,8 @@ const QString SERVICE_PROPERTY = QStringLiteral("kde-appmenu-service-name");
 const QString PATH_PROPERTY = QStringLiteral("kde-appmenu-object-path");
 
 // Qt applications announce their menu within a few hundred milliseconds;
-// the later tries are for slow starts.
-const int ASK_AGAIN_DELAYS_MS[] = {150, 400, 1000, 3000};
+// the later tries cover heavy apps (e.g. Krita) that build their menu late.
+const int ASK_AGAIN_DELAYS_MS[] = {150, 400, 1000, 3000, 5000, 5000, 5000};
 const int ASK_AGAIN_TRIES = sizeof(ASK_AGAIN_DELAYS_MS) / sizeof(ASK_AGAIN_DELAYS_MS[0]);
 } // namespace
 
