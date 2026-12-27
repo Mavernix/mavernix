@@ -35,8 +35,10 @@ button_side = "right"
 button_order = ["minimize", "maximize", "close"]
 # Double click on a title bar: "maximize" (and back), "minimize" or "none".
 title_double_click = "maximize"
-# Zoom, fade, minimize, and resize animations for windows.
+# Open and close animations for windows.
 animations = true
+# Minimize animation: "genie" or "scale".
+minimize_effect = "genie"
 # Programs whose windows take another of the theme's window styles, if it
 # has one of that name:
 # style_apps = { metal = ["org.gnome.Nautilus"] }
@@ -704,6 +706,9 @@ dock_magnification = "Enlarge under the pointer:"
 dock_autohide = "Hide the dock until the pointer is at the screen's edge"
 dock_click_minimizes = "Click the front program's icon to minimize its window"
 dock_minimize_into_app_icon = "Minimize windows into application icon"
+dock_minimize_effect = "Minimize windows using:"
+dock_minimize_genie = "Genie effect"
+dock_minimize_scale = "Scale effect"
 dock_window_reflections = "Reflect windows in the Dock's glass"
 dock_reflection_strength = "Reflections:"
 dock_reflection_faint = "Faint"

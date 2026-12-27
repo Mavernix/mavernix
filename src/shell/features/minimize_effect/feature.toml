@@ -1,0 +1,17 @@
+api = 1
+title = "Minimize Effect"
+summary = "Animation used when minimizing a window to the Dock."
+area = "Dock"
+
+[variants.genie]
+title = "Genie effect"
+summary = "Windows curve down into their Dock icon."
+since = "10.0"
+set = { window = { minimize_effect = "genie" } }
+usual_from = "10.0"
+
+[variants.scale]
+title = "Scale effect"
+summary = "Windows shrink straight down into their Dock icon."
+since = "10.0"
+set = { window = { minimize_effect = "scale" } }

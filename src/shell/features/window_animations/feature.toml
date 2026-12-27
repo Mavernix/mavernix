@@ -1,14 +1,14 @@
 api = 1
 title = "Window Animations"
-summary = "Zoom, fade, and minimize animations for windows."
+summary = "Animate windows when they open and close."
 area = "Windows"
 
 [variants.on]
 title = "On"
-summary = "Windows animate when opening, closing, minimizing, and resizing."
+summary = "Windows animate when opening and closing."
 set = { window = { animations = true } }
 
 [variants.off]
 title = "Off"
-summary = "Windows appear, disappear, and resize instantly."
+summary = "Windows appear and disappear instantly."
 set = { window = { animations = false } }

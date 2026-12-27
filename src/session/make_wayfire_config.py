@@ -194,45 +194,55 @@ WAYFIRE_CURVES = {
 # Minimise effects from our plugin; open/close effects from Wayfire's animate,
 # and one ("pop") from our plugin.
 OUR_MINIMIZE_KINDS = ("genie", "scale")
+DEFAULT_MINIMIZE_DURATION_MS = {"genie": 500, "scale": 200}
 WAYFIRE_WINDOW_KINDS = ("fade", "zoom")
 OUR_WINDOW_KINDS = ("pop",)
 # Theme name -> Wayfire grid plugin name, for maximise and tiling.
 WAYFIRE_RESIZE_KINDS = {"blend": "crossfade", "none": "none"}
 
 
-def animation_sections(theme, enabled=True):
+def animation_sections(theme, enabled=True, minimize_effect=None):
     """Sections for window animations, and the plugins they need.
 
     Returns (sections, plugins). An animation the theme does not mention is
     switched off: a theme never gets an effect it did not ask for. When
-    ``enabled`` is false ([window] animations = false), all window animations
-    are switched off.
+    ``enabled`` is false ([window] animations = false), only window open and
+    close animations are switched off; minimize and resize animations remain
+    controlled separately.
     """
-    animations = theme.get("animation", {}) if enabled else {}
+    theme_animations = theme.get("animation", {})
     # Windows only. Wayfire's default also takes X11 menus ("x-or"), which
     # then pop in and out like windows while Wayland menus simply appear.
     animate = ["[animate]", 'enabled_for = type equals "toplevel"']
     sections = [animate]
     plugins = []
 
-    minimize = animations.get("minimize", {"kind": "none"})
-    kind = minimize.get("kind", "none")
+    minimize = theme_animations.get("minimize", {"kind": "none"})
+    theme_kind = minimize.get("kind", "none")
+    kind = minimize_effect if minimize_effect is not None else theme_kind
     if kind in OUR_MINIMIZE_KINDS:
         plugins.append("themed-minimize")
+        duration_ms = (
+            minimize["duration_ms"]
+            if kind == theme_kind and "duration_ms" in minimize
+            else minimize.get(f"{kind}_duration_ms", DEFAULT_MINIMIZE_DURATION_MS[kind])
+        )
         # These effects ease themselves, so their clock must run linearly.
         sections.append([
             "[themed-minimize]",
-            f"{kind}_duration = {minimize['duration_ms']}ms linear",
+            f"{kind}_duration = {duration_ms}ms linear",
         ])
     elif kind != "none":
         fail(f'animation.minimize.kind is "{kind}"; it must be one of '
              f'{", ".join(OUR_MINIMIZE_KINDS)} or "none"')
     animate.append(f"minimize_animation = {kind}")
 
+    # Open/close animations are toggled by [window] animations.
+    open_close = theme_animations if enabled else {}
     # Wayfire has one duration per kind of effect, shared by opening and closing.
     durations = {}
     for name, option in (("window_open", "open_animation"), ("window_close", "close_animation")):
-        animation = animations.get(name, {"kind": "none"})
+        animation = open_close.get(name, {"kind": "none"})
         kind = animation.get("kind", "none")
         if kind not in WAYFIRE_WINDOW_KINDS + OUR_WINDOW_KINDS + ("none",):
             fail(f'animation.{name}.kind is "{kind}"; it must be one of '
@@ -257,7 +267,7 @@ def animation_sections(theme, enabled=True):
         plugins.append("themed-open-close")
         sections.append(ours)
 
-    sections.append(resize_animation_section(animations))
+    sections.append(resize_animation_section(theme_animations))
     return sections, plugins
 
 
@@ -1322,7 +1332,9 @@ def main():
     plugins += blur_plugins
 
     animations, animation_plugins = animation_sections(
-        theme, enabled=config.get("window", {}).get("animations", True))
+        theme,
+        enabled=config.get("window", {}).get("animations", True),
+        minimize_effect=config.get("window", {}).get("minimize_effect"))
     quick_open_close_ms = config.get("window", {}).get("quick_open_close_ms")
     if quick_open_close_ms is not None:
         shorten_open_and_close(animations, quick_open_close_ms)

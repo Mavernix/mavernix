@@ -1082,6 +1082,55 @@ class TestWindowAnimations(SessionTestCase):
         make_wayfire_config.shorten_open_and_close(sections, 120)
         self.assertIn(["[themed-open-close]", "pop_duration = 120ms circle"], sections)
 
+    def test_open_close_toggle_keeps_minimize_and_resize_animations(self):
+        sys.path[:0] = [self.folder.name, str(SESSION_SOURCE_DIR)]
+        try:
+            import make_wayfire_config
+        finally:
+            del sys.path[:2]
+        theme = {
+            "animation": {
+                "window_open": {"kind": "pop", "duration_ms": 200, "curve": "ease-out"},
+                "window_close": {"kind": "fade", "duration_ms": 120, "curve": "linear"},
+                "minimize": {"kind": "genie", "duration_ms": 500},
+                "window_resize": {"kind": "blend", "duration_ms": 320, "curve": "ease-in-out"},
+            }
+        }
+        sections, plugins = make_wayfire_config.animation_sections(theme, enabled=False)
+        self.assertIn("open_animation = none", sections[0])
+        self.assertIn("close_animation = none", sections[0])
+        self.assertNotIn("themed-open-close", plugins)
+        self.assertIn("minimize_animation = genie", sections[0])
+        self.assertIn("themed-minimize", plugins)
+        self.assertIn(["[themed-minimize]", "genie_duration = 500ms linear"], sections)
+        self.assertIn(["[grid]", "type = crossfade", "duration = 320ms sigmoid"], sections)
+
+    def test_minimize_effect_overrides_theme_independently(self):
+        sys.path[:0] = [self.folder.name, str(SESSION_SOURCE_DIR)]
+        try:
+            import make_wayfire_config
+        finally:
+            del sys.path[:2]
+        theme = {
+            "animation": {
+                "window_open": {"kind": "pop", "duration_ms": 200, "curve": "ease-out"},
+                "minimize": {"kind": "genie", "duration_ms": 500},
+            }
+        }
+        sections, plugins = make_wayfire_config.animation_sections(
+            theme, enabled=False, minimize_effect="scale")
+        self.assertIn("open_animation = none", sections[0])
+        self.assertIn("close_animation = none", sections[0])
+        self.assertIn("minimize_animation = scale", sections[0])
+        self.assertIn("themed-minimize", plugins)
+        self.assertIn(["[themed-minimize]", "scale_duration = 200ms linear"], sections)
+
+        sections_genie, _ = make_wayfire_config.animation_sections(
+            {"animation": {"minimize": {"kind": "scale", "duration_ms": 150}}},
+            enabled=True, minimize_effect="genie")
+        self.assertIn("minimize_animation = genie", sections_genie[0])
+        self.assertIn(["[themed-minimize]", "genie_duration = 500ms linear"], sections_genie)
+
 
 class TestUncoveredColour(SessionTestCase):
     def test_pushed_desktop_uncovers_the_lists_colour(self):

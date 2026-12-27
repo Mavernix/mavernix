@@ -82,6 +82,7 @@ PORTABLE = {
     "screenshot": {"flash": "switch"},
     "sounds": {"alert": "text", "pack": "text"},
     "window": {
+        "animations": "switch", "minimize_effect": "text",
         "button_side": "text", "button_order": "texts", "title_double_click": "text", "maximize_button": "text",
         "snap_to_edges": "switch", "snap_distance": (0, 500), "snap_corner_distance": (0, 1000),
         "snap_keys": "switch", "resize_reach": (0, 100), "shared_edges": "switch", "quit_closes_app": "switch",
