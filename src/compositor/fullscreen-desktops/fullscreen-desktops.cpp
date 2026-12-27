@@ -1401,16 +1401,12 @@ class plugin_t : public wf::per_output_plugin_t<screen_t>
     wf::shared_data::ref_ptr_t<wf::ipc::method_repository_t> repo;
     std::vector<wf::ipc::client_interface_t*> watchers;
 
+    wf::wl_idle_call swipe_end_idle;
     wf::output_t* swipe_output = nullptr;
     int swipe_fingers = 0;
     double swipe_raw_dx = 0.0;
     double swipe_raw_dy = 0.0;
     double swipe_progress = 0.0;
-    double swipe_last_dx = 0.0;
-    double swipe_prev_dx = 0.0;
-    int swipe_dir = 0;
-    double swipe_start_sunk = 0.0;
-    double swipe_end_sunk = 0.0;
     double last_swipe_sunk = -1.0;
     bool swipe_sent = false;
 
@@ -1428,8 +1424,6 @@ class plugin_t : public wf::per_output_plugin_t<screen_t>
     bool vswipe_enable_horizontal() const { return vswipe_option<bool>("vswipe/enable_horizontal", true); }
     double vswipe_speed_factor() const { return vswipe_option<double>("vswipe/speed_factor", 256.0); }
     double vswipe_speed_cap() const { return vswipe_option<double>("vswipe/speed_cap", 0.05); }
-    double vswipe_threshold() const { return vswipe_option<double>("vswipe/threshold", 0.35); }
-    double vswipe_delta_threshold() const { return vswipe_option<double>("vswipe/delta_threshold", 24.0); }
 
     void reset_swipe_state()
     {
@@ -1438,11 +1432,6 @@ class plugin_t : public wf::per_output_plugin_t<screen_t>
         swipe_raw_dx = 0.0;
         swipe_raw_dy = 0.0;
         swipe_progress = 0.0;
-        swipe_last_dx = 0.0;
-        swipe_prev_dx = 0.0;
-        swipe_dir = 0;
-        swipe_start_sunk = 0.0;
-        swipe_end_sunk = 0.0;
         last_swipe_sunk = -1.0;
         swipe_sent = false;
     }
@@ -1556,6 +1545,7 @@ class plugin_t : public wf::per_output_plugin_t<screen_t>
 
     wf::signal::connection_t<wf::input_event_signal<wlr_pointer_swipe_begin_event>> on_swipe_begin =
         [=](wf::input_event_signal<wlr_pointer_swipe_begin_event>* ev) {
+        swipe_end_idle.disconnect();
         reset_swipe_state();
         if (!ev->event || !vswipe_enable_horizontal() || (int(ev->event->fingers) != vswipe_fingers()))
         {
@@ -1573,8 +1563,6 @@ class plugin_t : public wf::per_output_plugin_t<screen_t>
         }
         swipe_raw_dx += ev->event->dx;
         swipe_raw_dy += ev->event->dy;
-        swipe_prev_dx = swipe_last_dx;
-        swipe_last_dx = ev->event->dx;
 
         const double cap = std::max(0.005, vswipe_speed_cap());
         const double factor = std::max(1.0, vswipe_speed_factor());
@@ -1607,10 +1595,6 @@ class plugin_t : public wf::per_output_plugin_t<screen_t>
             return;
         }
 
-        swipe_dir = dir;
-        swipe_start_sunk = cur_fs ? 1.0 : 0.0;
-        swipe_end_sunk = cur_fs ? 0.0 : 1.0;
-
         const double p = std::clamp(std::abs(swipe_progress), 0.0, 1.0);
         const double sunk = cur_fs ? (1.0 - p) : p;
         if (!swipe_sent || (std::abs(sunk - last_swipe_sunk) >= 0.005))
@@ -1622,18 +1606,24 @@ class plugin_t : public wf::per_output_plugin_t<screen_t>
     };
 
     wf::signal::connection_t<wf::input_event_signal<wlr_pointer_swipe_end_event>> on_swipe_end =
-        [=](wf::input_event_signal<wlr_pointer_swipe_end_event>* ev) {
+        [=](wf::input_event_signal<wlr_pointer_swipe_end_event>*) {
         if (swipe_output && swipe_sent && (last_swipe_sunk >= 0.0))
         {
-            const bool cancelled = ev->event && ev->event->cancelled;
-            const double signed_progress = swipe_progress * swipe_dir;
-            const double signed_last_dx = swipe_last_dx * swipe_dir;
-            const double signed_prev_dx = swipe_prev_dx * swipe_dir;
-            const double dthresh = vswipe_delta_threshold();
-            const bool fast_flick = (signed_last_dx >= dthresh) || ((signed_prev_dx >= dthresh) && (signed_last_dx >= 0.0));
-            const bool commit = !cancelled && ((signed_progress >= vswipe_threshold()) || fast_flick);
-            const double target = commit ? swipe_end_sunk : swipe_start_sunk;
-            broadcast_swipe(swipe_output->to_string(), false, last_swipe_sunk, target);
+            wf::output_t* out = swipe_output;
+            const double saved_sunk = last_swipe_sunk;
+            reset_swipe_state();
+            // vswipe::on_swipe_end commits the real destination workspace synchronously
+            // later in this same input dispatch turn; read it once idle runs.
+            swipe_end_idle.run_once([this, out, saved_sunk]() {
+                if (!out || !output_instance.count(out))
+                {
+                    return;
+                }
+                auto* inst = output_instance[out].get();
+                const double target = inst->current_is_fullscreen() ? 1.0 : 0.0;
+                broadcast_swipe(inst->output_name(), false, saved_sunk, target);
+            });
+            return;
         }
         reset_swipe_state();
     };
@@ -1664,6 +1654,7 @@ class plugin_t : public wf::per_output_plugin_t<screen_t>
 
     void fini() override
     {
+        swipe_end_idle.disconnect();
         on_swipe_end.disconnect();
         on_swipe_update.disconnect();
         on_swipe_begin.disconnect();

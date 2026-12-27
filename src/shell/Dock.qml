@@ -70,8 +70,23 @@ PanelWindow {
     // Pause reflection captures during swipes, hide/show animations, and
     // fullscreen spaces so the compositor doesn't re-capture FBOs every frame.
     readonly property bool windowReflections: choices.value("dock", "window_reflections") ?? false
-    readonly property bool reflectionsPaused: dockDesktops.swipeActive || dock.holdingSwipeTarget
+    property bool reflectionsCooling: false
+    Timer {
+        id: reflectionsResume
+        interval: 200
+        onTriggered: dock.reflectionsCooling = false
+    }
+    readonly property bool reflectionsBusy: dockDesktops.swipeActive || dock.holdingSwipeTarget
         || dock.fullscreenApplication || sunkAnim.running
+    onReflectionsBusyChanged: {
+        if (reflectionsBusy) {
+            reflectionsResume.stop()
+            reflectionsCooling = true
+        } else {
+            reflectionsResume.restart()
+        }
+    }
+    readonly property bool reflectionsPaused: reflectionsBusy || reflectionsCooling
     readonly property string reflectedShelf: {
         if (!windowReflections)
             return ""
@@ -1114,17 +1129,20 @@ PanelWindow {
         if (sunkAnim.running && Math.abs(dock.sunkTarget - target) < 0.002) {
             return
         }
-        const baseDuration = fromSwipe
-            ? Math.max(dock.hideMotion.duration_ms ?? 220, 260)
-            : ((dock.fullscreenApplication || dock.wasFullscreen)
-                ? Math.max(dock.hideMotion.duration_ms ?? 220, 380)
-                : (dock.hideMotion.duration_ms ?? 220))
         const dist = Math.abs(target - dock.sunk)
         dock.sunkTarget = target
         sunkAnim.stop()
         sunkAnim.from = dock.sunk
         sunkAnim.to = target
-        sunkAnim.duration = Math.max(90, Math.round(baseDuration * dist))
+        if (fromSwipe) {
+            // Match vswipe's 170ms settle so the dock finishes with still-surfaces.
+            sunkAnim.duration = Math.max(85, Math.min(170, Math.round(170 * Math.max(0.55, dist))))
+        } else {
+            const baseDuration = (dock.fullscreenApplication || dock.wasFullscreen)
+                ? Math.max(dock.hideMotion.duration_ms ?? 220, 380)
+                : (dock.hideMotion.duration_ms ?? 220)
+            sunkAnim.duration = Math.max(90, Math.round(baseDuration * dist))
+        }
         sunkAnim.easing.type = (fromSwipe || dock.fullscreenApplication || dock.wasFullscreen)
             ? Easing.OutCubic
             : ThemeValues.easing(dock.hideMotion.curve ?? "ease-in-out")

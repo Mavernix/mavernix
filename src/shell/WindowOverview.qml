@@ -56,19 +56,19 @@ PanelWindow {
     property bool pendingCommit: false
     property bool waitingWarmup: false
     property real shown: 0
-    NumberAnimation {
+    FrameAnimation {
         id: catchupAnim
-        target: overview
-        property: "shown"
-        duration: 90
-        easing.type: Easing.OutCubic
-        onFinished: {
-            if (overview.catchingUp) {
+        running: overview.catchingUp && overview.scrubbing
+        onTriggered: {
+            const diff = overview.scrubProgress - overview.shown
+            if (Math.abs(diff) < 0.008) {
+                overview.shown = overview.scrubProgress
                 overview.catchingUp = false
-                if (overview.scrubbing) {
-                    overview.shown = overview.scrubProgress
-                }
+                return
             }
+            const dt = Math.min(0.05, Math.max(0.001, frameTime))
+            const alpha = 1 - Math.exp(-dt * 26)
+            overview.shown += diff * alpha
         }
     }
     NumberAnimation {
@@ -93,7 +93,6 @@ PanelWindow {
         onTriggered: overview.startPreparedSettle()
     }
     function settleTo(targetValue, fromGesture) {
-        catchupAnim.stop()
         catchingUp = false
         waitingWarmup = false
         warmupTimer.stop()
@@ -269,11 +268,8 @@ PanelWindow {
             if (overview.pendingScrub) {
                 overview.pendingScrub = false
                 overview.scrubbing = true
-                if (overview.scrubProgress > 0.03) {
+                if (Math.abs(overview.scrubProgress - overview.shown) > 0.02) {
                     overview.catchingUp = true
-                    catchupAnim.from = overview.shown
-                    catchupAnim.to = overview.scrubProgress
-                    catchupAnim.restart()
                 } else {
                     overview.catchingUp = false
                     overview.shown = overview.scrubProgress
@@ -494,7 +490,7 @@ PanelWindow {
     WlrLayershell.layer: fullScreen?.active ? WlrLayer.Overlay : WlrLayer.Top
     // By this name the compositor puts it below the dock there.
     WlrLayershell.namespace: "mavernix-window-overview"
-    WlrLayershell.keyboardFocus: open ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
+    WlrLayershell.keyboardFocus: showing ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
     color: "transparent"
 
     Item {
@@ -627,25 +623,39 @@ PanelWindow {
         ? (stripCollapsedHeight + stripExpand * (stripExpandedHeight - stripCollapsedHeight))
         : stripExpandedHeight
 
-    // `mipmap`: shrunk to a tenth, it would otherwise shimmer.
-    // `live: false`: wallpaper only needs re-capturing on change or open, not per animation frame.
+    // `live: false`: wallpaper only needs re-capturing on change, never per open
+    // or animation frame; render straight at thumbnail size to avoid 8 full-res FBOs.
     component SmallDesktop: ShaderEffectSource {
         id: smallDesktopSource
         sourceItem: desktopFill
-        mipmap: true
+        textureSize: Qt.size(
+            Math.max(1, Math.round(overview.stripPictureWidth * (overview.screen?.devicePixelRatio ?? 1))),
+            Math.max(1, Math.round(overview.stripPictureHeight * (overview.screen?.devicePixelRatio ?? 1))))
+        mipmap: false
         smooth: true
         live: false
-        Component.onCompleted: scheduleUpdate()
+        property bool sizedOnce: false
+        function refresh() {
+            if (overview.stripPictureWidth > 0 && overview.stripPictureHeight > 0) {
+                sizedOnce = true
+                smallDesktopSource.scheduleUpdate()
+            }
+        }
+        Component.onCompleted: refresh()
         Connections {
             target: desktopFill
-            function onFillChanged() { smallDesktopSource.scheduleUpdate() }
-            function onReadyChanged() { if (desktopFill.ready) smallDesktopSource.scheduleUpdate() }
-            function onWidthChanged() { smallDesktopSource.scheduleUpdate() }
-            function onHeightChanged() { smallDesktopSource.scheduleUpdate() }
+            function onFillChanged() { smallDesktopSource.refresh() }
+            function onReadyChanged() { if (desktopFill.ready) smallDesktopSource.refresh() }
+            function onWidthChanged() { smallDesktopSource.refresh() }
+            function onHeightChanged() { smallDesktopSource.refresh() }
         }
         Connections {
             target: overview
-            function onOpenChanged() { if (overview.open) smallDesktopSource.scheduleUpdate() }
+            function onStripPictureWidthChanged() {
+                if (!smallDesktopSource.sizedOnce && overview.stripPictureWidth > 0) {
+                    smallDesktopSource.refresh()
+                }
+            }
         }
     }
 
