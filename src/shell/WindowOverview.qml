@@ -375,8 +375,12 @@ PanelWindow {
     // -1 for none.
     property int draggedId: -1
     property point dragOffset: Qt.point(0, 0)
+    property point dragCursor: Qt.point(0, 0)
+    property point dragAnchor: Qt.point(0, 0)
+    property real dragStartY: 0
     property int dragTarget: -1
     property bool dragInStrip: false
+    readonly property string dragShrinkMode: (settings.config?.desktops?.window_overview_drag) ?? "off"
 
     function stripPictureX(index) {
         return (stageWidth - stripPictureWidth) / 2 + (index - (overview.desktopCount - 1) / 2) * stripPitch
@@ -887,13 +891,62 @@ PanelWindow {
                 || (ApplicationName.of(ApplicationEntry.of(DesktopEntries, modelData.appId), overview.userChoices)
                     ?? modelData.appId)
             readonly property real startScale: place.width > 0 ? modelData.width / place.width : 1
-            x: overview.between(modelData.x, place.x) + (dragged ? overview.dragOffset.x : 0)
-            y: overview.between(modelData.y, place.y) + (dragged ? overview.dragOffset.y : 0)
+            readonly property real thumbScale: overview.stageWidth > 0 && place.width > 0
+                ? Math.min(1, Math.max(0.08, (overview.stripLooks.picture_scale ?? 0.1) * startScale))
+                : 1
+            readonly property real dragProgress: {
+                if (!dragged) {
+                    return 0
+                }
+                const targetY = (overview.stripLooks.top ?? 22) + overview.stripPictureHeight / 2
+                const startY = Math.max(targetY + 1, overview.dragStartY)
+                return Math.max(0, Math.min(1, (startY - overview.dragCursor.y) / (startY - targetY)))
+            }
+            readonly property real grabScale: 1
+            readonly property real targetScale: dragged
+                ? (overview.dragShrinkMode === "toward_strip"
+                    ? (grabScale + (thumbScale - grabScale) * dragProgress)
+                    : (overview.dragShrinkMode === "immediate" ? thumbScale : 1))
+                : overview.between(startScale, 1)
+            property real shownDragScale: 1
+            NumberAnimation {
+                id: dragScaleAnim
+                target: windowItem
+                property: "shownDragScale"
+                easing.type: Easing.OutCubic
+            }
+            onDraggedChanged: {
+                dragScaleAnim.stop()
+                if (dragged) {
+                    shownDragScale = 1
+                    if (overview.dragShrinkMode !== "off") {
+                        dragScaleAnim.from = 1
+                        dragScaleAnim.to = overview.dragShrinkMode === "toward_strip" ? grabScale : thumbScale
+                        dragScaleAnim.duration = overview.dragShrinkMode === "toward_strip" ? 75 : 220
+                        dragScaleAnim.start()
+                    }
+                }
+            }
+            onTargetScaleChanged: {
+                if (dragged && overview.dragShrinkMode === "toward_strip") {
+                    dragScaleAnim.stop()
+                    dragScaleAnim.from = shownDragScale
+                    dragScaleAnim.to = grabScale + (thumbScale - grabScale) * dragProgress
+                    dragScaleAnim.duration = 75
+                    dragScaleAnim.start()
+                }
+            }
+            x: dragged && overview.dragShrinkMode !== "off"
+                ? overview.dragCursor.x - overview.dragAnchor.x * shownDragScale
+                : overview.between(modelData.x, place.x) + (dragged ? overview.dragOffset.x : 0)
+            y: dragged && overview.dragShrinkMode !== "off"
+                ? overview.dragCursor.y - overview.dragAnchor.y * shownDragScale
+                : overview.between(modelData.y, place.y) + (dragged ? overview.dragOffset.y : 0)
             width: place.width
             height: place.height
             transformOrigin: Item.TopLeft
-            scale: overview.between(startScale, 1)
-            z: dragged ? 2 : (hovered ? 1 : 0)
+            scale: dragged ? shownDragScale : targetScale
+            z: dragged ? 10 : (hovered ? 1 : 0)
 
             Fill {
                 readonly property real reach: overview.looks.selection_reach ?? 4
@@ -939,9 +992,14 @@ PanelWindow {
                     if (!wasDragged && Math.hypot(moved.x, moved.y) < dragStart) {
                         return
                     }
+                    if (!wasDragged) {
+                        overview.dragAnchor = Qt.point(mouse.x, mouse.y)
+                        overview.dragStartY = pressedAt.y
+                    }
                     wasDragged = true
                     overview.draggedId = windowItem.modelData.id
                     overview.dragOffset = moved
+                    overview.dragCursor = now
                     overview.dragInStrip = now.y <= overview.stripExpandedHeight
                     overview.dragTarget = overview.desktopPictureAt(now.x, now.y)
                 }

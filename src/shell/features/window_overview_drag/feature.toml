@@ -1,0 +1,25 @@
+api = 1
+title = "Dragging Windows"
+summary = "How a window shrinks while you drag it toward the desktops strip."
+area = "{string:window_overview}"
+since = "10.7"
+
+[variants.off]
+title = "Keep size"
+summary = "Dragged windows stay full preview size."
+set = { desktops = { window_overview_drag = "off" } }
+usual_from = "10.0"
+
+[variants.toward_strip]
+title = "Shrink toward the strip"
+summary = "Dragged windows shrink as they approach the desktops strip."
+since = "10.7"
+set = { desktops = { window_overview_drag = "toward_strip" } }
+usual_from = "10.7"
+
+[variants.immediate]
+title = "Shrink when grabbed"
+summary = "Dragged windows shrink smoothly to desktop preview size as soon as moved."
+since = "10.10"
+set = { desktops = { window_overview_drag = "immediate" } }
+usual_from = "10.10"
