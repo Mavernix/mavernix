@@ -1699,6 +1699,10 @@ stripe = "{palette["window_bg"]}"
 stripe_alternate = "{palette["installer_sidebar"]}"
 line_colors = ["{palette["overview_line"]}", "{palette["overview_line"]}"]
 light_line_colors = ["{palette["window_bg"]}", "{palette["installer_pane"]}"]
+unified_toolbar = true
+joined_nav = false
+show_all_icon = true
+capsule_search = false
 
 [animation.settings_page]
 kind = "resize"

@@ -107,6 +107,16 @@ DockPane::DockPane(Choices& choices, QWidget* parent) : QWidget(parent), choices
         [this](bool on) { this->choices.set(QStringLiteral("blur"), QStringLiteral("dock_shelf"), on); });
     form->addRow(QString(), dock_blur);
 
+    const QVariant chosen_dock_opacity = choices.value(QStringLiteral("blur"), QStringLiteral("dock_opacity"));
+    const double dock_opacity_val =
+        chosen_dock_opacity.isValid()
+            ? chosen_dock_opacity.toDouble()
+            : choices.themeTable(QStringLiteral("blur")).value(QStringLiteral("dock_opacity"), 1.0).toDouble();
+    auto* dock_opacity = stops_slider({0.25, 0.4, 0.55, 0.7, 0.85, 1.0}, dock_opacity_val,
+        [this](double value) { this->choices.set(QStringLiteral("blur"), QStringLiteral("dock_opacity"), value); });
+    form->addRow(word("dock_opacity", "Dock opacity:"),
+        with_end_words(dock_opacity, word("dock_opacity_clear", "Clear"), word("dock_opacity_solid", "Solid")));
+
     // The menu bar: which items show at its right end, and the clock's hours.
     // The shell follows at once.
     const QVariantMap item_names = words.value(QStringLiteral("menu_bar_items")).toMap();

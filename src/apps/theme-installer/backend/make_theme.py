@@ -1613,6 +1613,10 @@ stripe = "#ededed"
 stripe_alternate = "#e5e5e5"
 line_colors = ["#d4d4d4", "#cdcdcd"]
 light_line_colors = ["#efefef", "#f4f4f4"]
+unified_toolbar = false
+joined_nav = true
+show_all_icon = false
+capsule_search = true
 
 # AppKit's own timing for a window resizing: 0.2 s for 150 points.
 [animation.settings_page]

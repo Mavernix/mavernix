@@ -13,6 +13,8 @@ class Choices;
 class QCheckBox;
 class QHBoxLayout;
 class QLabel;
+class QListWidget;
+class QPushButton;
 class QSlider;
 class QTimer;
 
@@ -42,5 +44,10 @@ class EnergyPane : public QWidget
     // Says when the lock never comes by itself.
     QLabel* lock_note = nullptr;
     void showLockNote();
+    QListWidget* exempt_list = nullptr;
+    QPushButton* exempt_add = nullptr;
+    QPushButton* exempt_remove = nullptr;
+    void saveExemptions();
+    void addExemption();
     QTimer* write_later;
 };

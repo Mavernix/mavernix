@@ -35,6 +35,7 @@ class SettingsWindow : public QMainWindow
   protected:
     // A pane that grows or shrinks while shown (a row appearing later) refits the window.
     bool eventFilter(QObject* watched, QEvent* event) override;
+    void paintEvent(QPaintEvent* event) override;
 
   private:
     // The window takes the shown page's height.

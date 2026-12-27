@@ -24,6 +24,10 @@ stripe_alternate = "#eeeeee"  # the second, fourth, …
 # `stripe_alternate`.
 line_colors = ["#dcdcdc", "#dcdcdc"]
 light_line_colors = ["#fafafa", "#fafafa"]
+unified_toolbar = false
+joined_nav = false
+show_all_icon = false
+capsule_search = false
 ```
 
 If your theme leaves the table out, it gets these numbers. All the text in the window uses `[fonts] interface`.
