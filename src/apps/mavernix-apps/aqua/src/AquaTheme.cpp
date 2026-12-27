@@ -23,6 +23,8 @@
 #include <QWindow>
 
 namespace Aqua {
+static QJsonObject shellSettingsObject(bool forceReload = false);
+
 static QString aquaShellSettingsPath()
 {
     QString cfgPath = qEnvironmentVariable("DESKTOP_SHELL_SETTINGS");
@@ -702,6 +704,13 @@ int Theme::desktopDesign()
 
 static int desktopIsDark()
 {
+    const QString dir = Theme::themeDirectory();
+    if (!dir.isEmpty()) {
+        const QString name = QFileInfo(dir).fileName().toLower();
+        if (name.endsWith(QLatin1String("-dark")))
+            return 1;
+        return 0;
+    }
     QFile f(Theme::desktopFile());
     if (!f.open(QIODevice::ReadOnly))
         return -1;
@@ -850,6 +859,7 @@ void Theme::watchDesign()
     connect(watcher, &QFileSystemWatcher::directoryChanged, this, recheck);
     connect(watcher, &QFileSystemWatcher::fileChanged, this, recheck);
     connect(settle, &QTimer::timeout, this, [this] {
+        shellSettingsObject(true);
         const Design m = appsDesign();
         const bool wantDark = (m_mode == Mode::Dark) || (m_mode == Mode::Auto && systemPrefersDark());
         const QString prevTheme = QIcon::themeName();
@@ -1115,7 +1125,7 @@ bool Theme::startSystemMove(QWidget *w)
     return true;
 }
 
-static QJsonObject shellSettingsObject()
+static QJsonObject shellSettingsObject(bool forceReload)
 {
     static QString cachedPath;
     static QJsonObject cachedObj;
@@ -1125,7 +1135,7 @@ static QJsonObject shellSettingsObject()
     const QString cfgPath = aquaShellSettingsPath();
     if (cfgPath.isEmpty())
         return {};
-    if (cfgPath == cachedPath && lastStat.isValid() && lastStat.elapsed() < 500)
+    if (!forceReload && cfgPath == cachedPath && lastStat.isValid() && lastStat.elapsed() < 500)
         return cachedObj;
     lastStat.restart();
     const QFileInfo fi(cfgPath);

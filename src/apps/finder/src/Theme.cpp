@@ -560,8 +560,17 @@ static int desktopDesign()
     return designFromDesktopName(QString::fromUtf8(f.readLine()));
 }
 
+static QJsonObject finderShellSettings(bool forceReload = false);
+
 static int desktopIsDark()
 {
+    const QString dir = Theme::themeDirectory();
+    if (!dir.isEmpty()) {
+        const QString name = QFileInfo(dir).fileName().toLower();
+        if (name.endsWith(QLatin1String("-dark")))
+            return 1;
+        return 0;
+    }
     QFile f(desktopFile());
     if (!f.open(QIODevice::ReadOnly))
         return -1;
@@ -664,6 +673,7 @@ void Theme::watchDesign()
     connect(watcher, &QFileSystemWatcher::directoryChanged, this, recheck);
     connect(watcher, &QFileSystemWatcher::fileChanged, this, recheck);
     connect(settle, &QTimer::timeout, this, [this] {
+        finderShellSettings(true);
         const int d = wantedDesign();
         const bool wantDark = (m_mode == Dark) || (m_mode == Auto && systemPrefersDark());
         const QString prevTheme = QIcon::themeName();
@@ -910,7 +920,7 @@ static QString unquote(QString v)
     return v;
 }
 
-static QJsonObject finderShellSettings();
+static QJsonObject finderShellSettings(bool forceReload);
 
 static QString shellSettingsIconTheme()
 {
@@ -1119,7 +1129,7 @@ static QString finderShellSettingsPath()
     return cfgPath;
 }
 
-static QJsonObject finderShellSettings()
+static QJsonObject finderShellSettings(bool forceReload)
 {
     static QString cachedPath;
     static QJsonObject cachedObj;
@@ -1129,7 +1139,7 @@ static QJsonObject finderShellSettings()
     const QString cfgPath = finderShellSettingsPath();
     if (cfgPath.isEmpty())
         return {};
-    if (cfgPath == cachedPath && lastStat.isValid() && lastStat.elapsed() < 500)
+    if (!forceReload && cfgPath == cachedPath && lastStat.isValid() && lastStat.elapsed() < 500)
         return cachedObj;
     lastStat.restart();
     const QFileInfo fi(cfgPath);
