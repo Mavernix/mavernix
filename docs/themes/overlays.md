@@ -202,6 +202,7 @@ icon_size = 64
 label_baseline = 84            # how far below an icon's top its name's baseline sits
 label_color = "#ffffff"
 label_shadow_color = "#000000a0"   # optional: a dark edge under the names
+icon_shadow = { color = "#75000000", blur = 0.42, offset_y = 4 }   # optional: drop shadow behind icons
 
 [app_grid.search]              # the field at the top; typing narrows the icons
 top = 40

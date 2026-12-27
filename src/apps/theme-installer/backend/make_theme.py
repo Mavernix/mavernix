@@ -1741,6 +1741,7 @@ icon_size = 64
 label_baseline = 82
 label_color = "#ffffff"
 label_shadow_color = "#000000a0"
+icon_shadow = {{ color = "#75000000", blur = 0.42, offset_y = 4 }}
 
 [app_grid.search]
 top = 25
