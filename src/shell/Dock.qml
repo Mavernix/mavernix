@@ -1819,6 +1819,8 @@ PanelWindow {
         entries: folders.listedEntries
         openLabel: folders.openWholeLabel(folders.listedFolder)
         moreLabel: dock.words.more_in_file_manager ?? "%1 more"
+        sharedIcons: themeIcons
+        resolveDragPath: file => folders.dragPathOf(folders.listedFolder, file)
 
         readonly property var tile: dock.folderIndex >= 0 ? tiles.itemAt(dock.folderIndex) : null
         // (The last place is kept while they go away.)

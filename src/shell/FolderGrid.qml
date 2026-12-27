@@ -18,9 +18,13 @@ import "ThemeValues.js" as ThemeValues
 Item {
     id: grid
 
-    IconSource {
-        id: themeIcons
+    property var sharedIcons: null
+    Loader {
+        id: localIconsLoader
+        active: grid.sharedIcons === null
+        sourceComponent: IconSource {}
     }
+    readonly property var activeIcons: grid.sharedIcons ?? localIconsLoader.item
 
     required property var settings
     // Menu-like box looks, for a theme without pictures for this box.
@@ -30,6 +34,7 @@ Item {
     // { name, path, icon, genericIcon } each; `entries` too for a folder inside.
     property var entries: []
     property string openLabel: ""
+    property var resolveDragPath: null
     // The pointer tip's distance from the box's left edge.
     property real pointerX: -1
     // The free part of the screen: its width, and its height between the
@@ -39,6 +44,8 @@ Item {
 
     signal fileChosen(string path)
     signal folderChosen()
+    signal dragStarted()
+    signal dragFinished()
 
     readonly property var looks: settings.theme.dock.folder?.grid ?? ({})
     readonly property var font: settings.theme.fonts.dock_folder ?? settings.theme.fonts.interface
@@ -257,15 +264,20 @@ Item {
         onClicked: grid.goBack()
     }
 
-    Flickable {
+    GridView {
         id: cells
         y: grid.firstRowTop
         width: grid.width
         height: grid.shownRows * grid.shownCellHeight
-        contentHeight: grid.rows * grid.shownCellHeight
+        leftMargin: grid.sidePadding
+        rightMargin: grid.sidePadding
+        cellWidth: Math.floor(grid.shownCellWidth)
+        cellHeight: grid.shownCellHeight
+        model: grid.entryCount
         interactive: grid.rows > grid.shownRows
         boundsBehavior: Flickable.StopAtBounds
         clip: true
+        cacheBuffer: Math.ceil(grid.shownCellHeight * 2)
         onMovementEnded: grid.snapToRow()
 
         TrackpadScroll {
@@ -284,18 +296,12 @@ Item {
             maskSpreadAtMin: 1.0
         }
 
-        Repeater {
-            model: grid.entryCount
-
-            FolderGridCell {
-                folderGrid: grid
-                icons: themeIcons
-                file: index < grid.shownEntries.length ? grid.shownEntries[index] : null
-                x: grid.sidePadding + (index % grid.columns) * grid.shownCellWidth
-                y: Math.floor(index / grid.columns) * grid.shownCellHeight
-                width: grid.shownCellWidth
-                height: grid.shownCellHeight
-            }
+        delegate: FolderGridCell {
+            folderGrid: grid
+            icons: grid.activeIcons
+            file: index < grid.shownEntries.length ? grid.shownEntries[index] : null
+            width: cells.cellWidth
+            height: cells.cellHeight
         }
     }
 
