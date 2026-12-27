@@ -942,6 +942,8 @@ lid_closed = "sleep"
 # While the lid is closed and another screen is on, turn the built-in screen
 # off; it comes back when the lid opens.
 lid_turns_off_screen = false
+# Throttle idle background app units via cgroups v2.
+background_pause = false
 
 [session]
 # Reload the shell when its files change on disk (for development).
