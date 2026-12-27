@@ -1,72 +1,108 @@
 # Contributing
 
-Thanks for wanting to help! :) Bug reports, themes, docs fixes and code are all welcome, and plenty of it needs no C++ at all. Here's what keeps things running smoothly.
+Thanks for wanting to help! :) Bug reports, themes, docs fixes and code are all welcome, and plenty of it needs no C++ at all.
 
-## Before you start
+## What Mavernix is
 
-If it's more than a small fix, please open an issue first and tell us what you have in mind. It saves work on both sides.
+A Linux desktop that can look and behave like the classic Mac OS X versions, or like a mix of them that never existed. It ships no Apple files: the looks are made on your computer, from an installer you own.
 
-To find your way around, [how the desktop is put together](docs/architecture.md) is the map. [Looks](docs/looks.md) explains what the Theme Installer builds, and [themes](docs/themes/README.md) covers the theme format.
+It is built so that you can swap the pieces:
 
-## Please don't commit Apple's files
+- **Themes** say how it looks: colours, sizes, pictures, animations.
+- **Features** say what it can do. Each comes in variants you can pick or turn off, like the Notification Center: off, a list, or with a Today view.
+- **Setups** say what belongs together: a theme plus a choice of features.
+- **The user** has the last word and can change any of it.
 
-Mavernix doesn't ship any Apple software or artwork, and it needs to stay that way. So please don't add any of these to the repository:
+## Where things are
 
-- an installer, a disk image, or anything unpacked from one
-- a picture, icon, sound, font or desktop picture taken from those files, or a theme made from them. That includes the Sea Lion themes the Theme Installer writes into `~/.local/share/mavernix/`.
-- a screenshot or recording that shows them
-- data decoded from them and pasted into a source file or a test
+| Folder | What's in it | Language |
+|---|---|---|
+| `src/shell/` | menu bar, Dock, notifications, search and so on | QML |
+| `src/shell/features/` | the features, a folder for each | TOML, QML |
+| `src/compositor/` | window frames, snapping, gestures (Wayfire plugins) | C++ |
+| `src/apps/` | Settings, Setups, App Store, Theme Installer | C++, QML, Python |
+| `src/session/` | what runs at login and turns configs into settings | Python, shell |
+| `data/` | themes and setups | TOML |
+| `docs/`, `tests/`, `dev/`, `packaging/` | what they say | |
 
-Numbers and facts about a file format are fine: an offset, a picture's number, a checksum. The files themselves aren't. Tests use small files made just for the test. That's also why git ignores `dev/out/`, where the container writes its output.
+More in [how the desktop is put together](docs/architecture.md), [features and setups](docs/features.md) and [themes](docs/themes/README.md).
 
-## Building and checking
+## The rules
+
+### 1. Talk first, for anything bigger
+
+If it's more than a small fix, open an issue or ask on Discord before you write it. That saves work on both sides.
+
+### 2. Keep pull requests small
+
+One pull request does one thing. If yours does more, split it into chunks that each work on their own.
+
+| Lines changed | What happens |
+|---|---|
+| up to 500 | just right |
+| 500 to 700 | still fine |
+| more than 700 | it will take a while to be reviewed and merged |
+| ridiculously big | it will probably be ignored until you split it |
+
+Added and removed lines both count. Generated files and files that were only moved don't. Have a big change that really can't be split? Ask before you start.
+
+### 3. No Apple files
+
+Never commit an installer or anything taken from one: pictures, icons, sounds, fonts, wallpapers, themes made from them, or screenshots that show them. Numbers and facts about a file format are fine. Things in the desktop get neutral names; people can change the words themselves in Setups.
+
+### 4. Never ask which theme is running
+
+No `if (isSomeTheme)` in the code. A different look is a value in the theme. A different behaviour is a variant of a feature. A test checks this.
+
+### 5. It has to work everywhere
+
+Every feature works with the `plain` theme too, and turned off it is really gone: no icon, no key, nothing loaded.
+
+### 6. Credit people
+
+If you bring over somebody else's code, say so in the file and make them the author or co-author of the commit. Check that its licence allows it.
+
+### 7. Understand what you send
+
+AI tools are okay. But you should have read, run and understood the code, and be able to answer questions about it.
+
+## Try it and check it
 
 ```sh
-meson setup build
-meson compile -C build
-meson test -C build
-dev/run-in-container        # see the desktop without installing it (needs Podman and TigerVNC's vncviewer)
+dev/run-in-container        # the desktop in a window, nothing installed (needs Podman and vncviewer)
+dev/run-in-container shell  # after a change in src/shell/: takes a few seconds
+dev/run-in-container stop   # after any other change: stop, then start again
 ```
 
-While the container is running:
+`MAVERNIX_THEMES=1` in front lends it the themes you imported. The logs are in `dev/out/build.log` and `dev/out/state/`.
 
-- **QML** (`src/shell/`): `dev/run-in-container shell` copies your changes in and restarts the shell. It takes a few seconds.
-- **Anything compiled** (`src/shell/native/`, the compositor plugins, the Settings window, the Theme Installer's window) or **the session's scripts**: run `dev/run-in-container stop`, then start it again. It builds from your working tree.
-- **Logs**: `dev/out/build.log` for the build, `dev/out/state/session.log` for the compositor, and `dev/out/state/login.log` for the shell and everything started with it.
-
-Before you open a pull request, run:
+Before you open a pull request:
 
 ```sh
-ruff check .                                              # Python (ruff.toml)
-clang-format --dry-run --Werror $(git ls-files '*.cpp' '*.hpp')   # C++ layout (.clang-format)
+meson setup build && meson compile -C build && meson test -C build
+ruff check .
+clang-format --dry-run --Werror $(git ls-files '*.cpp' '*.hpp')
 ```
 
-Changed a theme or the theme format? `mavernix-check-theme FOLDER` checks a theme against the format (see the [themes](docs/themes/README.md#checking-a-theme) page). CI runs the build, the tests and both checks on every pull request.
+CI runs the same. Changed how something looks? Add a screenshot to the pull request, without Apple's artwork in it (the `plain` theme is good for that). Changed a theme? `mavernix-check-theme FOLDER` checks it.
 
-## How we write code
+## Code style
 
-- **Looks don't go in the code.** If a theme could want a size, colour, picture, timing or word to be different, it belongs in the theme or the config, not in a source file. If a theme can't express something yet, extend the [theme format](docs/themes/README.md) and document the new key. Never check which theme is loaded.
-- **Generic names.** Name parts after what they do (`AppGrid`, `WindowOverview`, `Search`), not after another system's products.
-- **Readable beats clever.** Plain control flow, names that say what things are, and units in names when they aren't obvious (`duration_ms`, `inset_px`). Start each file with a short comment saying what it's for.
-- **Comment the why.** Skip what the code plainly does. Do explain every decision that isn't obvious, every workaround (and the bug it works around), and every number that doesn't explain itself.
-- **No dead code.** If something's unused, remove it instead of commenting it out.
-- **Match what's around you**: the style of the file and the habits of its language.
-- **Fail clearly.** An error message says what went wrong and what to check.
-- **Test the logic that can break quietly**, in `tests/`: parsers, geometry, rules. Not pixels.
-- **Let the tools handle layout.** `clang-format` and EditorConfig settle spaces and braces. The plugins in `src/compositor/decoration/` and `minimize/` keep Wayfire's own layout (`.clang-format-ignore`).
-
-## Reporting bugs
-
-Please use the bug report form on GitHub. It asks for your distribution, your Wayfire and Quickshell versions, and the end of the logs:
-
-- `$XDG_RUNTIME_DIR/mavernix/session.log` and `login.log`
-- for the Theme Installer, `~/.cache/mavernix/theme-installer.log`
-
-Found a security problem? Please report it privately to the maintainers instead, as [SECURITY.md](SECURITY.md) explains.
+- Readable beats clever. Names say what things are, with units where it isn't obvious (`duration_ms`).
+- Start each file with a short comment saying what it's for. Comment the why, not the what.
+- Match the style of the file you're in. No dead code.
+- Error messages say what went wrong and what to check.
+- Test the logic that can break quietly: parsers, geometry, rules. Not pixels.
 
 ## Commits
 
-One change per commit. Start the subject with `add:`, `fix:` or `chore:`, for example `fix: the dock keeps its size after a theme switch`.
+One change per commit. Start with `feat:`, `fix:`, `docs:` or `chore:`, for example `fix: the dock keeps its size after a theme switch`.
+
+## Reporting bugs
+
+Use the bug report form on GitHub. It asks for your distribution, your Wayfire and Quickshell versions, and the end of `session.log` and `login.log` in `$XDG_RUNTIME_DIR/mavernix/` (for the Theme Installer: `~/.cache/mavernix/theme-installer.log`).
+
+Found a security problem? Please report it privately, as [SECURITY.md](SECURITY.md) explains.
 
 ## Licence
 
