@@ -1274,15 +1274,14 @@ PanelWindow {
         }
     }
 
+    readonly property real shelfOpacity: Math.max(0.15, Math.min(1, dock.choices.value("blur", "dock_opacity")
+        ?? dock.settings.theme.blur?.dock_opacity ?? 1))
+
     Loader {
         id: shelf
         visible: !dock.windowReflections
         // The shelf's finish is independent of the menu bar's translucency.
-        opacity: (dock.choices.value("blur", "dock_shelf") ?? false)
-                 && (dock.choices.value("blur", "dock")
-                  ?? dock.settings.theme.blur?.dock ?? false)
-                 ? Math.max(0, Math.min(1, dock.choices.value("blur", "dock_opacity")
-                    ?? dock.settings.theme.blur?.dock_opacity ?? 1)) : 1
+        opacity: dock.shelfIsSlab ? 1 : dock.shelfOpacity
         x: dock.shelfEdges.left
         width: dock.shelfEdges.right - dock.shelfEdges.left
         height: dock.shelfHeight
@@ -1347,6 +1346,7 @@ PanelWindow {
     Component {
         id: slabShelf
         SlabShelf {
+            surfaceOpacity: dock.shelfOpacity
             looks: Object.assign({}, dock.looks.shelf, {
                 back_outline: dock.choices.value("dock", "rear_outline") ?? dock.looks.shelf.back_outline ?? true
             })

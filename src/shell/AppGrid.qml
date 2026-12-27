@@ -536,11 +536,14 @@ PanelWindow {
                     themeDirectory: grid.themeDirectory
                     layer.enabled: backdropClip.hasBlur
                     layer.effect: MultiEffect {
+                        readonly property real baseOffset: grid.theme.blur?.offset ?? 1.7
+                        readonly property real chosenOffset: grid.choices?.value("blur", "offset") ?? baseOffset
+                        readonly property real blurScale: baseOffset > 0 ? chosenOffset / baseOffset : 1.0
                         blurEnabled: backdropClip.hasBlur
-                        blur: 1
                         // The theme gives the blur as a Gaussian's sigma in pixels;
                         // Qt's blurMax is a radius, about three sigmas.
-                        blurMax: 3 * (grid.looks.background_blur ?? 0)
+                        blurMax: 64
+                        blur: Math.min(1, (3 * (grid.looks.background_blur ?? 0) * blurScale) / 64)
                         autoPaddingEnabled: false
                     }
                 }

@@ -1735,6 +1735,20 @@ class TestShellBlur(SessionTestCase):
                         "desktop-program-switcher"):
             self.assertIn(f'app_id is "{surface}"', matcher)
 
+    def test_sidebar_blur_is_opt_in(self):
+        self.assertEqual(self.generator.blur_section({}, {"blur": {"sidebars": False}}), ([], []))
+        lines, plugins = self.generator.blur_section({}, {"blur": {"overlays": True, "sidebars": False}})
+        self.assertEqual(plugins, ["blur"])
+        matcher = next(line for line in lines if line.startswith("blur_by_default"))
+        self.assertNotIn('app_id is "mavernix-finder"', matcher)
+        lines, plugins = self.generator.blur_section({}, {"blur": {"sidebars": True}})
+        self.assertEqual(plugins, ["blur"])
+        matcher = next(line for line in lines if line.startswith("blur_by_default"))
+        for surface in ("mavernix-finder", "mavernix-mail", "mavernix-notes",
+                        "mavernix-itunes", "mavernix-preview", "mavernix-font-book",
+                        "mavernix-ical", "mavernix-app-store"):
+            self.assertIn(f'app_id is "{surface}"', matcher)
+
     def test_mojave_blur_avoids_full_res_passes(self):
         mojave_blur = tomllib.loads((LOOKS_DIR / "mojave" / "mojave.toml").read_text())["blur"]
         self.assertGreaterEqual(mojave_blur["degrade"], 2)

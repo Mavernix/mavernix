@@ -10,10 +10,12 @@ Canvas {
     id: shelf
 
     required property var looks
+    property real surfaceOpacity: 1.0
 
     // No devicePixelRatio scaling here: the canvas already paints at the
     // screen's resolution, and scaling again doubles the shelf's size.
     onLooksChanged: requestPaint()
+    onSurfaceOpacityChanged: requestPaint()
     onWidthChanged: requestPaint()
     onHeightChanged: requestPaint()
 
@@ -59,10 +61,18 @@ Canvas {
     }
 
     // The theme lists the colours from the front (bottom) to the back.
-    function frontToBackGradient(context, colors) {
+    function frontToBackGradient(context, colors, alphaScale) {
         const gradient = context.createLinearGradient(0, height, 0, 0)
         for (let index = 0; index < colors.length; index++) {
-            gradient.addColorStop(index / (colors.length - 1), ThemeValues.color(colors[index]))
+            let css = ThemeValues.color(colors[index])
+            if (alphaScale !== undefined && typeof css === "string" && css.startsWith("#")) {
+                const hex = css.slice(1)
+                const r = parseInt(hex.length === 8 ? hex.slice(2, 4) : hex.slice(0, 2), 16)
+                const g = parseInt(hex.length === 8 ? hex.slice(4, 6) : hex.slice(2, 4), 16)
+                const b = parseInt(hex.length === 8 ? hex.slice(6, 8) : hex.slice(4, 6), 16)
+                css = `rgba(${r}, ${g}, ${b}, ${alphaScale})`
+            }
+            gradient.addColorStop(index / (colors.length - 1), css)
         }
         return gradient
     }
@@ -97,12 +107,12 @@ Canvas {
 
         context.beginPath()
         addMirroredOutline(context, end.surface)
-        context.fillStyle = frontToBackGradient(context, looks.surface)
+        context.fillStyle = frontToBackGradient(context, looks.surface, surfaceOpacity)
         context.fill()
 
         context.beginPath()
         addMirroredOutline(context, end.face)
-        context.fillStyle = frontToBackGradient(context, looks.face)
+        context.fillStyle = frontToBackGradient(context, looks.face, Math.max(0.5, surfaceOpacity))
         context.fill()
 
         context.beginPath()

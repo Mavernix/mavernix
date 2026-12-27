@@ -60,6 +60,7 @@ Background blur is configured by the desktop's `[blur]` table (see
 panel = false
 dock = false
 overlays = false   # also blur menus, Spotlight, volume display, notifications, folders and program switcher
+sidebars = false   # blur translucent app sidebars (defaults to overlays when unset)
 panel_opacity = 1.0
 dock_opacity = 1.0
 method = "kawase"

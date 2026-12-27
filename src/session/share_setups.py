@@ -57,7 +57,8 @@ MOST_PICTURES = 2000
 PORTABLE = {
     "app_grid": {"own_order": "switch", "search_field": "switch"},
     "blur": {
-        "panel": "switch", "dock": "switch", "menu_bar": "switch", "dock_shelf": "switch", "overlays": "switch",
+        "panel": "switch", "dock": "switch", "menu_bar": "switch", "dock_shelf": "switch",
+        "overlays": "switch", "sidebars": "switch",
         "panel_opacity": (0, 1), "dock_opacity": (0, 1), "method": "text", "iterations": (0, 100),
         "degrade": (0, 100), "offset": (0, 100), "saturation": (0, 10), "alpha_threshold": (0, 1),
     },

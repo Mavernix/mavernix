@@ -71,6 +71,17 @@ OVERLAY_BLUR_SURFACES = (
     "desktop-program-switcher",
 )
 
+SIDEBAR_BLUR_SURFACES = (
+    "mavernix-finder",
+    "mavernix-mail",
+    "mavernix-notes",
+    "mavernix-itunes",
+    "mavernix-preview",
+    "mavernix-font-book",
+    "mavernix-ical",
+    "mavernix-app-store",
+)
+
 
 def blur_section(config, theme):
     """Opt-in background blur for named shell surfaces, never normal windows."""
@@ -87,6 +98,8 @@ def blur_section(config, theme):
                 if looks.get(key, False) and wanted[key]]
     if looks.get("overlays", False):
         surfaces.extend(OVERLAY_BLUR_SURFACES)
+    if looks.get("sidebars", looks.get("overlays", False)):
+        surfaces.extend(SIDEBAR_BLUR_SURFACES)
     if not surfaces:
         return [], []
     matcher = " | ".join(f'app_id is "{name}"' for name in surfaces)

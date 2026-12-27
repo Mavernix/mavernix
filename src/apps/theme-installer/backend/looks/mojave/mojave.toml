@@ -36,6 +36,7 @@ button_order = ["close", "minimize", "maximize"]
 [panel]
 left = ["logo", "app_name", "menus"]
 right = ["tray", "bluetooth", "volume", "network", "battery", "clock", "search", "notifications"]
+translucent_menu_bar = true
 quit_label = "Quit %1"
 logo_menu = [
     { label = "{string:about_computer}", command = ["mavernix-about"] },
@@ -436,7 +437,8 @@ more = "System Report…"
 panel = true
 dock = true
 overlays = true
-panel_opacity = 0.78
+sidebars = true
+panel_opacity = 0.65
 dock_opacity = 1.0
 method = "kawase"
 iterations = 2
@@ -444,4 +446,4 @@ degrade = 4
 offset = 2.4
 saturation = 1.65
 alpha_threshold = 0.40
-alpha_exponent = 8.0
+alpha_exponent = 10.0
