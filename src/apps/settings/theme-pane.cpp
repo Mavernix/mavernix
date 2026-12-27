@@ -8,8 +8,10 @@
 #include <QFormLayout>
 #include <QHBoxLayout>
 #include <QLabel>
+#include <QLineEdit>
 #include <QProcess>
 #include <QPushButton>
+#include <QStandardPaths>
 #include <QTimeEdit>
 
 #include "choices.hpp"
@@ -134,12 +136,121 @@ ThemePane::ThemePane(Choices& choices, QWidget* parent) : QWidget(parent)
                                             "OS X 10.9, from Apple's installer files."),
             more_note->fontMetrics(), note_width));
 
+    auto* sync_sddm = new QPushButton(word("theme_login_screen", "Use This Look on Login Screen"));
+    sync_sddm->setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Fixed);
+    connect(sync_sddm, &QPushButton::clicked, this, [&choices, desktop, problem]() {
+        const QString name = desktop->currentData().toString();
+        const QString themeDir = QStandardPaths::locate(
+            QStandardPaths::GenericDataLocation, QStringLiteral("mavernix/themes/%1").arg(name),
+            QStandardPaths::LocateDirectory);
+        const bool isSeaLion = name.startsWith(QLatin1String("sea-lion")) ||
+            QFileInfo(themeDir).fileName().startsWith(QLatin1String("sea-lion"));
+        const QString sddmTheme = isSeaLion ? QStringLiteral("mavernix-sea-lion") : QStringLiteral("mavernix");
+        const QString sddmDir = QStringLiteral("/usr/share/sddm/themes/%1").arg(sddmTheme);
+        QString bgFile;
+        QStringList copyCmds;
+        QStringList bgCandidates;
+        const QString chosenPic = choices.value(QStringLiteral("desktop"), QStringLiteral("picture")).toString();
+        if (!chosenPic.isEmpty())
+        {
+            if (QFileInfo(chosenPic).isAbsolute())
+                bgCandidates << chosenPic;
+            else if (!themeDir.isEmpty())
+                bgCandidates << (themeDir + QLatin1Char('/') + chosenPic)
+                             << (themeDir + QStringLiteral("/wallpapers/") + chosenPic);
+        }
+        if (!themeDir.isEmpty())
+        {
+            for (const char* f : {"login-sleep.png", "login-restart.png", "login-shutdown.png"})
+            {
+                const QString src = themeDir + QStringLiteral("/images/%1").arg(QLatin1String(f));
+                if (QFileInfo::exists(src))
+                    copyCmds << QStringLiteral("cp -f '%1' '%2/%3'").arg(src, sddmDir, QLatin1String(f));
+            }
+            const QVariantMap themeBg =
+                choices.themeTable(QStringLiteral("desktop")).value(QStringLiteral("background")).toMap();
+            const QString themeImg = themeBg.value(QStringLiteral("image")).toString();
+            if (!themeImg.isEmpty())
+                bgCandidates << (QFileInfo(themeImg).isAbsolute() ? themeImg : themeDir + QLatin1Char('/') + themeImg);
+            bgCandidates << (themeDir + QStringLiteral("/images/login-wallpaper.png"))
+                         << (themeDir + QStringLiteral("/images/login-wallpaper.jpg"));
+        }
+        for (const QString& cand : bgCandidates)
+        {
+            if (QFileInfo::exists(cand))
+            {
+                bgFile = QStringLiteral("login-wallpaper.") + QFileInfo(cand).suffix();
+                QString escaped = cand;
+                escaped.replace(QLatin1Char('\''), QStringLiteral("'\\''"));
+                copyCmds << QStringLiteral("cp -f '%1' '%2/%3'").arg(escaped, sddmDir, bgFile);
+                break;
+            }
+        }
+        const QString confUpdate = bgFile.isEmpty()
+            ? QString()
+            : QStringLiteral(" && sed -i 's|^background=.*|background=%1/%2|; s|^blur=.*|blur=%3|' '%1/theme.conf'")
+                  .arg(sddmDir, bgFile, isSeaLion ? QStringLiteral("0.55") : QStringLiteral("0.0"));
+        const QString script = QStringLiteral(
+            "mkdir -p /etc/sddm.conf.d && printf '[Theme]\\nCurrent=%1\\n' > /etc/sddm.conf.d/mavernix.conf%2%3")
+            .arg(sddmTheme,
+                 copyCmds.isEmpty() ? QString() : QStringLiteral(" && ") + copyCmds.join(QStringLiteral(" && ")),
+                 confUpdate);
+        QProcess proc;
+        proc.start(QStringLiteral("pkexec"), {QStringLiteral("sh"), QStringLiteral("-c"), script});
+        if (proc.waitForFinished(30000) && proc.exitCode() == 0)
+            problem->clear();
+        else
+            problem->setText(QStringLiteral("Could not update /etc/sddm.conf.d/mavernix.conf."));
+    });
+
+    auto* font_choice = new QComboBox;
+    font_choice->setEditable(true);
+    font_choice->addItem(word("theme_font_default", "Theme default"), QString());
+    for (const QString& family :
+        {QStringLiteral("Inter"), QStringLiteral("Noto Sans"), QStringLiteral("DejaVu Sans"),
+            QStringLiteral("Liberation Sans")})
+    {
+        font_choice->addItem(family, family);
+    }
+    const QString current_font = choices.value(QStringLiteral("fonts"), QStringLiteral("family")).toString().trimmed();
+    const int font_idx = font_choice->findData(current_font);
+    if (font_idx >= 0)
+        font_choice->setCurrentIndex(font_idx);
+    else if (!current_font.isEmpty())
+        font_choice->setEditText(current_font);
+    connect(font_choice, &QComboBox::activated, this, [&choices, font_choice](int index) {
+        const QVariant data = font_choice->itemData(index);
+        const QString val = data.isValid() ? data.toString() : font_choice->currentText().trimmed();
+        choices.set(QStringLiteral("fonts"), QStringLiteral("family"), val);
+    });
+    if (font_choice->lineEdit())
+    {
+        connect(font_choice->lineEdit(), &QLineEdit::editingFinished, this, [&choices, font_choice]() {
+            const QString typed = font_choice->currentText().trimmed();
+            const QString val = (typed == font_choice->itemText(0)) ? QString() : typed;
+            choices.set(QStringLiteral("fonts"), QStringLiteral("family"), val);
+        });
+    }
+
+    auto* scroll_bars = new QComboBox;
+    scroll_bars->addItem(word("scroll_bars_when_scrolling", "When scrolling"), QStringLiteral("when_scrolling"));
+    scroll_bars->addItem(word("scroll_bars_always", "Always"), QStringLiteral("always"));
+    const QString current_scroll =
+        choices.value(QStringLiteral("interface"), QStringLiteral("scroll_bars")).toString();
+    scroll_bars->setCurrentIndex(std::max(0, scroll_bars->findData(current_scroll)));
+    connect(scroll_bars, &QComboBox::activated, this, [&choices, scroll_bars](int index) {
+        choices.set(QStringLiteral("interface"), QStringLiteral("scroll_bars"), scroll_bars->itemData(index).toString());
+    });
+
     auto* form = new QFormLayout(this);
     form->setLabelAlignment(Qt::AlignRight | Qt::AlignTop);
     form->setFormAlignment(Qt::AlignHCenter | Qt::AlignTop);
     form->setVerticalSpacing(14);
     form->addRow(word("theme_choice", "Theme:"), desktop);
+    form->addRow(word("theme_font", "System font:"), font_choice);
+    form->addRow(word("theme_scroll_bars", "Show scroll bars:"), scroll_bars);
     form->addRow(QString(), note);
+    form->addRow(QString(), sync_sddm);
     form->addRow(QString(), problem);
 
     auto* at_night = new QCheckBox(word("theme_night", "At night, use"));

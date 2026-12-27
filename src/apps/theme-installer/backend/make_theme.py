@@ -12,6 +12,7 @@ the colour table, which must exist already:
 
 import argparse
 import json
+import math
 import shutil
 import subprocess
 import sys
@@ -1296,6 +1297,97 @@ def copy_app_grid_pictures(resources_dir, images_dir):
             shutil.copyfile(source, target_dir / f"{theme_name}{suffix}.png")
 
 
+def extract_dashboard_assets(root, images_dir):
+    """Copies Dashboard widget artwork from Library/Widgets/*.wdgt and Dock closebox."""
+    dash_dir = images_dir / "dashboard"
+    dock_res = root / DOCK_RESOURCES
+    for stem in ("closebox", "closebox_pressed"):
+        for suffix in ("", "@2x"):
+            src = dock_res / f"{stem}{suffix}.png"
+            if src.is_file():
+                dash_dir.mkdir(parents=True, exist_ok=True)
+                shutil.copyfile(src, dash_dir / src.name)
+
+    widgets_root = root / "Library" / "Widgets"
+    if not widgets_root.is_dir():
+        return
+
+    widget_dirs = {
+        "Calculator.wdgt": ("calculator", ("Images",)),
+        "Calendar.wdgt": ("calendar", ("Images",)),
+        "Stickies.wdgt": ("stickies", ("Images",)),
+        "World Clock.wdgt": ("clock", ("Images",)),
+        "Weather.wdgt": ("weather", ("Images", "Images/Icons", "Images/Minis")),
+    }
+    for wdgt_name, (dest_name, subdirs) in widget_dirs.items():
+        wdgt_path = widgets_root / wdgt_name
+        if not wdgt_path.is_dir():
+            continue
+        for rel_sub in subdirs:
+            src_sub = wdgt_path / rel_sub
+            if not src_sub.is_dir():
+                continue
+            out_sub = dash_dir / dest_name / (Path(rel_sub).name if rel_sub != "Images" else "")
+            for png in src_sub.glob("*.png"):
+                if rel_sub == "Images/Icons" and png.name.startswith("wind"):
+                    continue
+                out_sub.mkdir(parents=True, exist_ok=True)
+                shutil.copyfile(png, out_sub / png.name)
+
+
+def copy_user_pictures(root: Path, output: Path) -> None:
+    """Copies User Pictures categories if present in the installer."""
+    src = root / "Library/User Pictures"
+    if not src.is_dir():
+        return
+    dest = output / "user-pictures"
+    for pic in sorted(src.rglob("*")):
+        if not pic.is_file() or pic.suffix.lower() not in (".png", ".jpg", ".jpeg", ".tif", ".tiff"):
+            continue
+        rel = pic.relative_to(src)
+        out_path = (dest / rel).with_suffix(".png" if pic.suffix.lower() in (".tif", ".tiff") else pic.suffix.lower())
+        out_path.parent.mkdir(parents=True, exist_ok=True)
+        if pic.suffix.lower() in (".tif", ".tiff"):
+            Image.open(pic).convert("RGBA").save(out_path, "PNG")
+        else:
+            shutil.copyfile(pic, out_path)
+
+
+def make_login_pictures(root: Path, images_dir: Path) -> None:
+    """Generates login wallpaper (if apple_s1 exists) and copies power icons."""
+    luik = root / "System/Library/PrivateFrameworks/LoginUIKit.framework"
+    if not luik.is_dir():
+        return
+    all_pngs = sorted(luik.rglob("*.png"))
+    for keys, dest in (
+        (("sleep",), "login-sleep.png"),
+        (("restart",), "login-restart.png"),
+        (("shutdown", "shut_down", "power"), "login-shutdown.png"),
+    ):
+        cands = [p for p in all_pngs if any(k in p.name.lower() for k in keys)]
+        hi = [p for p in cands if "@2x" in p.name.lower()]
+        pick = hi[0] if hi else (cands[0] if cands else None)
+        if pick:
+            shutil.copyfile(pick, images_dir / dest)
+    logos = sorted(luik.rglob("apple_s1@2x.png")) or sorted(luik.rglob("apple_s1.png"))
+    if not logos:
+        return
+    w, h = 2560, 1600
+    gw, gh = 640, 400
+    cx, cy = gw / 2.0, gh * 0.295
+    max_dist = math.hypot(cx, gh - cy)
+    grad = Image.new("RGB", (gw, gh))
+    px = grad.load()
+    for y in range(gh):
+        for x in range(gw):
+            t = min(1.0, math.hypot(x - cx, y - cy) / max_dist) ** 1.1
+            px[x, y] = (int(79 + (49 - 79) * t), int(81 + (51 - 81) * t), int(87 + (56 - 87) * t))
+    bg = grad.resize((w, h), Image.Resampling.BILINEAR)
+    logo = Image.open(logos[0]).convert("RGBA")
+    bg.paste(logo, ((w - logo.width) // 2, int((h * 0.295) - (logo.height / 2.0))), logo)
+    bg.save(images_dir / "login-wallpaper.png", "PNG")
+
+
 def copy_window_overview_pictures(resources_dir, images_dir):
     """Copies the window overview's pictures, at both densities."""
     target_dir = images_dir / "window_overview"
@@ -1360,6 +1452,7 @@ description = "The look of OS X 10.9 Mavericks."
 format = 0
 
 [fonts]
+exclude_font_dirs = ["mojave"]
 interface    = {{ family = "{TITLE_FONT_FAMILY}", size = {TITLE_FONT_SIZE} }}
 window_title = {{ family = "{TITLE_FONT_FAMILY}", size = {TITLE_FONT_SIZE} }}
 panel        = {{ family = "{TITLE_FONT_FAMILY}", size = {PANEL_FONT_SIZE} }}
@@ -2282,6 +2375,7 @@ def main():
     make_app_pictures(root, artwork_dir, images_dir)
     copy_app_grid_pictures(root / DOCK_RESOURCES, images_dir)
     copy_window_overview_pictures(root / DOCK_RESOURCES, images_dir)
+    extract_dashboard_assets(root, images_dir)
 
     copy_desktop_pictures(root / DESKTOP_PICTURES,
         arguments.output / THEME_DESKTOP_PICTURES)
@@ -2292,6 +2386,15 @@ def main():
     copy_about_picture(root, images_dir)
     banner_backgrounds = copy_notification_pictures(root, images_dir)
     copy_notification_list_pictures(root, images_dir)
+    make_login_pictures(root, images_dir)
+    copy_user_pictures(root, arguments.output)
+    import make_app_assets
+    app_asset_count = make_app_assets.populate_app_assets(
+        root, images_dir, arguments.output,
+        design_prefix="sl",
+        is_dark=False,
+    )
+    print(f"wrote {app_asset_count} app-assets into {arguments.output / 'app-assets'}")
     status_icons["preferences-system-notifications"] = "images/notifications/list-status.png"
     (arguments.output / "theme.toml").write_text(
         build_theme_text(colors, picture_size, status_icons, dialog_icons, banner_backgrounds))

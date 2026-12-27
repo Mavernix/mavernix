@@ -1,0 +1,23 @@
+#!/bin/sh
+SHELL_DIR=/usr/share/mavernix/shell
+
+restart_finder() {
+    if command -v mavernix-finder >/dev/null 2>&1; then
+        pkill -x mavernix-finder 2>/dev/null
+        sleep 0.5
+        nohup setsid mavernix-finder --dbus >/dev/null 2>&1 &
+        echo "Finder restarted."
+    fi
+}
+
+[ "$1" = "--shell" ] || restart_finder
+
+pkill -x qs 2>/dev/null
+i=0
+while [ $i -lt 6 ]; do
+    sleep 0.5
+    pgrep -x qs >/dev/null && { echo "Shell restarted."; exit 0; }
+    i=$((i + 1))
+done
+nohup setsid qs -p "$SHELL_DIR" >/dev/null 2>&1 &
+echo "Shell restarted."

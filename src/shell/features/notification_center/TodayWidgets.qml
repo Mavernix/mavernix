@@ -114,6 +114,24 @@ Item {
                     anchors.verticalCenter: parent.verticalCenter
                     spacing: 10
 
+                    Item {
+                        width: 16
+                        height: 16
+                        anchors.verticalCenter: parent.verticalCenter
+                        visible: dndMoonImg.status === Image.Ready
+
+                        Image {
+                            id: dndMoonImg
+                            anchors.centerIn: parent
+                            width: 14
+                            height: 14
+                            source: today.list.themeDirectory !== ""
+                                ? ("file://" + today.list.themeDirectory + "/images/notifications/dnd-moon.png")
+                                : ""
+                            asynchronous: false
+                        }
+                    }
+
                     Column {
                         anchors.verticalCenter: parent.verticalCenter
                         Text {
@@ -132,7 +150,72 @@ Item {
                     }
                 }
 
+                Item {
+                    id: dndSpriteSwitch
+                    visible: switchTrackImg.status === Image.Ready
+                    anchors.right: parent.right
+                    anchors.rightMargin: 18
+                    anchors.verticalCenter: parent.verticalCenter
+                    width: 57
+                    height: 21
+
+                    Image {
+                        id: switchTrackImg
+                        anchors.fill: parent
+                        source: today.list.themeDirectory !== ""
+                            ? ("file://" + today.list.themeDirectory + "/images/notifications/"
+                               + (today.banners.doNotDisturb ? "switch-on.png" : "switch-off.png"))
+                            : ""
+                        asynchronous: false
+                    }
+
+                    Text {
+                        visible: today.banners.doNotDisturb
+                        anchors.left: parent.left
+                        anchors.leftMargin: 9
+                        anchors.verticalCenter: parent.verticalCenter
+                        text: "ON"
+                        color: "#ffffff"
+                        font.family: today.fontFamily
+                        font.pixelSize: 10
+                        font.bold: true
+                    }
+
+                    Text {
+                        visible: !today.banners.doNotDisturb
+                        anchors.right: parent.right
+                        anchors.rightMargin: 8
+                        anchors.verticalCenter: parent.verticalCenter
+                        text: "OFF"
+                        color: today.fgSecondary
+                        font.family: today.fontFamily
+                        font.pixelSize: 10
+                        font.bold: true
+                    }
+
+                    Image {
+                        x: today.banners.doNotDisturb ? parent.width - width : 0
+                        y: 0
+                        width: 20
+                        height: 21
+                        source: today.list.themeDirectory !== ""
+                            ? ("file://" + today.list.themeDirectory + "/images/notifications/"
+                               + (dndSpriteMouse.pressed ? "switch-knob-pressed.png" : "switch-knob.png"))
+                            : ""
+                        asynchronous: false
+                        Behavior on x { NumberAnimation { duration: 140; easing.type: Easing.OutCubic } }
+                    }
+
+                    MouseArea {
+                        id: dndSpriteMouse
+                        anchors.fill: parent
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: today.banners.doNotDisturb = !today.banners.doNotDisturb
+                    }
+                }
+
                 ThemedCheckBox {
+                    visible: switchTrackImg.status !== Image.Ready
                     anchors.right: parent.right
                     anchors.rightMargin: 18
                     anchors.verticalCenter: parent.verticalCenter

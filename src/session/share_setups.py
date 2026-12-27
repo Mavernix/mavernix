@@ -74,6 +74,7 @@ PORTABLE = {
     },
     "gtk": {"button_side": "text", "button_order": "texts", "use_theme": "switch"},
     "icons": {"programs": "text", "dock_and_menu_bar": "text"},
+    "interface": {"scroll_bars": "text"},
     "notifications": {"banner_seconds": (0, 3600)},
     "panel": {"translucent_menu_bar": "switch", "hidden": "texts"},
     "qt": {"use_theme": "switch"},

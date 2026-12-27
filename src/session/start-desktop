@@ -179,8 +179,9 @@ add_config_dir "$state_dir/app-theme/xdg"
 # they are.
 session_settings="$state_dir/settings"
 rm -rf "$session_settings"
-mkdir -p "$session_settings/xdg-desktop-portal"
+mkdir -p "$session_settings/xdg-desktop-portal" "$session_settings/xdg-desktop-portal-wlr"
 ln -s "$session_dir/portals/mavernix-portals.conf" "$session_settings/xdg-desktop-portal/mavernix-portals.conf"
+printf '[screencast]\nforce_mod_linear=1\n' > "$session_settings/xdg-desktop-portal-wlr/config"
 ln -s "$session_dir/kded6rc" "$session_settings/kded6rc"
 # KDE programs list the installed programs from this file (Dolphin's "Open
 # With"); without Plasma there is none, and the list stays empty.

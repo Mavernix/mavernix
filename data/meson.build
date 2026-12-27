@@ -3,6 +3,8 @@
 
 install_subdir('config', install_dir: mavernix_datadir)
 install_subdir('themes', install_dir: mavernix_datadir)
+install_subdir('sddm/mavernix', install_dir: get_option('datadir') / 'sddm' / 'themes')
+install_subdir('sddm/mavernix-sea-lion', install_dir: get_option('datadir') / 'sddm' / 'themes')
 subdir('icons')
 
 # The keys the theme documents name, which check_theme.py holds themes to.

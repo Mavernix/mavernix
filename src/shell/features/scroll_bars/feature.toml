@@ -1,0 +1,14 @@
+api = 1
+title = "Scroll Bars"
+summary = "Whether scroll bars hide when idle or stay visible."
+area = "Appearance"
+
+[variants.when_scrolling]
+title = "When scrolling"
+summary = "Overlay scroll bars appear while scrolling or hovering."
+set = { interface = { scroll_bars = "when_scrolling" } }
+
+[variants.always]
+title = "Always"
+summary = "Scroll bars remain visible beside scrollable views."
+set = { interface = { scroll_bars = "always" } }

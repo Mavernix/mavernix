@@ -47,6 +47,7 @@ ShellRoot {
             showsFiles: modelData === shell.mainScreen
             // (Not named `userChoices` there, which would shadow this id.)
             choices: userChoices
+            sounds: sounds
         }
     }
 

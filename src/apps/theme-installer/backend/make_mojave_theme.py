@@ -1108,6 +1108,28 @@ def stacked_frames(strip):
     return stacked
 
 
+def extract_notification_center_assets(catalogs, images_dir):
+    """Extracts Mojave Notification Center DND moon and ON/OFF switch sprites."""
+    cat = catalogs.get("notification-center")
+    if cat is None:
+        return
+    target = images_dir / "notifications"
+    target.mkdir(parents=True, exist_ok=True)
+    mapping = {
+        "dnd-moon": "DNDMoon",
+        "switch-on": "switch_on",
+        "switch-off": "switch_off",
+        "switch-knob": "switch_knob",
+        "switch-knob-pressed": "switch_knob_pressed",
+    }
+    for out_name, car_name in mapping.items():
+        found = catalog_pictures(cat, car_name, "light")
+        for scale, suffix in ((1, ""), (2, "@2x")):
+            src = found.get(scale)
+            if src is not None and src.is_file():
+                shutil.copyfile(src, target / f"{out_name}{suffix}.png")
+
+
 def extract_controls(catalogs, palette, images_dir):
     """Extracts 9-slice Mojave controls from CoreUI catalogs with clean state images."""
     controls_dir = images_dir / "controls"
@@ -1385,6 +1407,7 @@ description = "{palette["description"]}"
 format = 0
 
 [fonts]
+exclude_font_dirs = ["sea-lion", "lucida-grande"]
 interface    = {{ family = "{font_family}", size = 13 }}
 window_title = {{ family = "{font_family}", size = 13 }}
 panel        = {{ family = "{font_family}", size = 14 }}
@@ -2339,6 +2362,44 @@ def link_dark_shared_assets(light_dir, output_dir):
             sounds_link.symlink_to(Path("..") / ".." / light_dir.name / "share" / "sounds")
 
 
+def copy_user_pictures(root: Path, output: Path):
+    """Copies User Pictures categories if present in the installer."""
+    src = root / "Library/User Pictures"
+    if not src.is_dir():
+        return
+    dest = output / "user-pictures"
+    for pic in sorted(src.rglob("*")):
+        if not pic.is_file() or pic.suffix.lower() not in (".png", ".jpg", ".jpeg", ".tif", ".tiff"):
+            continue
+        rel = pic.relative_to(src)
+        out_path = (dest / rel).with_suffix(".png" if pic.suffix.lower() in (".tif", ".tiff") else pic.suffix.lower())
+        out_path.parent.mkdir(parents=True, exist_ok=True)
+        if pic.suffix.lower() in (".tif", ".tiff"):
+            Image.open(pic).convert("RGBA").save(out_path, "PNG")
+        else:
+            shutil.copyfile(pic, out_path)
+
+
+def extract_login_assets(root: Path, output: Path, images_dir: Path, wallpaper_name: str):
+    """Copies LoginUIKit sleep/restart/shutdown icons and links login-wallpaper."""
+    luik = root / "System/Library/PrivateFrameworks/LoginUIKit.framework"
+    if luik.is_dir():
+        all_pngs = sorted(luik.rglob("*.png"))
+        for keys, dest in (
+            (("sleep",), "login-sleep.png"),
+            (("restart",), "login-restart.png"),
+            (("shutdown", "shut_down", "power"), "login-shutdown.png"),
+        ):
+            cands = [p for p in all_pngs if any(k in p.name.lower() for k in keys)]
+            hi = [p for p in cands if "@2x" in p.name.lower()]
+            pick = hi[0] if hi else (cands[0] if cands else None)
+            if pick:
+                shutil.copyfile(pick, images_dir / dest)
+    wp = output / "wallpapers" / wallpaper_name
+    if wp.is_file():
+        shutil.copyfile(wp, images_dir / ("login-wallpaper" + wp.suffix))
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("work", type=Path, help="work folder with root/ and artwork/")
@@ -2373,6 +2434,9 @@ def main():
     status_icons, dialog_icons, has_volume_pictures = extract_status_and_dialog_icons(root, catalogs, palette, images_dir)
     extract_dock_assets(root, catalogs, palette, images_dir, variant=variant)
     extract_controls(catalogs, palette, images_dir)
+    extract_notification_center_assets(catalogs, images_dir)
+    import make_theme
+    make_theme.extract_dashboard_assets(root, images_dir)
     make_app_pictures(root, catalogs, variant, images_dir)
 
     if variant == "light" or arguments.light_theme is None:
@@ -2392,6 +2456,15 @@ def main():
         else:
             font_family, display_font_family = detect_font_families(output / "fonts")
 
+    extract_login_assets(root, output, images_dir, wallpaper_name)
+    copy_user_pictures(root, output)
+    import make_app_assets
+    app_asset_count = make_app_assets.populate_app_assets(
+        root, images_dir, output,
+        design_prefix="moj",
+        is_dark=(variant == "dark"),
+    )
+    print(f"wrote {app_asset_count} app-assets into {output / 'app-assets'}")
     theme_text = build_theme_text(
         variant, palette, font_family, button_size, status_icons, dialog_icons, wallpaper_name,
         has_volume_pictures=has_volume_pictures, display_font_family=display_font_family,

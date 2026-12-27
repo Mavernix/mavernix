@@ -583,12 +583,15 @@ PanelWindow {
             }
         }
         MultiEffect {
+            readonly property real baseOffset: overview.theme.blur?.offset ?? 1.7
+            readonly property real chosenOffset: overview.userChoices.value("blur", "offset") ?? baseOffset
+            readonly property real blurScale: baseOffset > 0 ? chosenOffset / baseOffset : 1.0
             visible: (overview.looks.stage_blur ?? 0) > 0
             anchors.fill: parent
             source: blurredStageSource
             blurEnabled: visible
-            blur: 1.0
-            blurMax: Math.min(64, Math.round(3 * (overview.looks.stage_blur ?? 0)))
+            blurMax: 64
+            blur: Math.min(1, (3 * (overview.looks.stage_blur ?? 0) * blurScale) / 64)
             layer.enabled: visible
             layer.textureSize: Qt.size(Math.max(1, Math.round(overview.stageWidth / 2)),
                                        Math.max(1, Math.round(overview.stageHeight / 2)))

@@ -997,3 +997,6 @@ end_session = { key = "<ctrl> <alt> KEY_BACKSPACE", run = ["sh", "-c", "kill \"$
 # part and `wl-clipboard` for the clipboard).
 screenshot = { key = "KEY_SYSRQ", run = ["sh", "-c", "f=\"$HOME/Desktop/Screenshot $(date +'%Y-%m-%d at %H.%M.%S').png\"; grim \"$f\" && { wl-copy --type image/png < \"$f\"; mavernix-sound screen-capture; }"] }
 screenshot_part = { key = "<shift> KEY_SYSRQ", run = ["sh", "-c", "f=\"$HOME/Desktop/Screenshot $(date +'%Y-%m-%d at %H.%M.%S').png\"; grim -g \"$(slurp)\" \"$f\" && { wl-copy --type image/png < \"$f\"; mavernix-sound screen-capture; }"] }
+
+[interface]
+scroll_bars = "when_scrolling"

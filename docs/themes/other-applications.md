@@ -131,3 +131,12 @@ on = { normal = "…", pressed = "…", disabled = "…" }
 As everywhere else, pictures can come with an "@2x" version.
 
 These colours also reach KDE's programs. Those take their colours from their own settings rather than from the Qt style, so the translator writes them a colour scheme with the window, list, selection and text colours.
+
+## Application names
+
+A theme can supply default display names for applications by desktop entry ID under `[apps.names]`. User choices in `[app_names]` take precedence.
+
+```toml
+[apps.names]
+# "app-id" = "Display Name"
+```
