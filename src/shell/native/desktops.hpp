@@ -21,6 +21,7 @@ class Desktops : public QObject
     Q_PROPERTY(int current READ current NOTIFY changed)
     // In points; also the offset from one desktop to the next.
     Q_PROPERTY(qreal screenWidth READ screenWidth NOTIFY changed)
+    Q_PROPERTY(bool titlebarHovered READ titlebarHovered NOTIFY titlebarHoveredChanged)
 
   public:
     explicit Desktops(QObject* parent = nullptr);
@@ -28,6 +29,7 @@ class Desktops : public QObject
     int count() const;
     int current() const;
     qreal screenWidth() const;
+    bool titlebarHovered() const;
 
     Q_INVOKABLE void show(int index);
     // The compositor sends no event when the count changes; whoever
@@ -47,6 +49,10 @@ class Desktops : public QObject
   signals:
     void changed();
     void gapClosed();
+    void titlebarHoveredChanged();
+
+  private slots:
+    void onClientTitlebarHover(const QString& output, bool hovered);
 
   private:
     void startWatching();
@@ -59,4 +65,5 @@ class Desktops : public QObject
     int desktopCount = 1;
     int currentDesktop = 0;
     qreal width = 0;
+    bool clientTitlebarHovered = false;
 };
