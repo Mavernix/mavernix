@@ -1747,7 +1747,7 @@ class TestShellBlur(SessionTestCase):
         kept_pos = folder_overlay.index("keptMade")
         # The root full-screen window keeps keptMade; desktop-folder must live on gridWindow below it.
         self.assertLess(kept_pos, ns_pos)
-        grid_block = folder_overlay[ns_pos:ns_pos + 300]
+        grid_block = folder_overlay[ns_pos:ns_pos + 400]
         self.assertIn('visible: overlay.showing && overlay.view === "grid"', grid_block)
         self.assertNotIn("keptMade", grid_block)
 
