@@ -15,7 +15,7 @@ install_subdir('qml', install_dir: qml_install_dir, strip_directory: true)
 executable(
     'mavernix-theme-installer',
     ['main.cpp', 'import-job.cpp', moc_sources],
-    dependencies: [qt_quick],
+    dependencies: [qt_quick, qt_widgets],
     cpp_args: [
         # Where the program finds its QML files and the back end, as installed.
         '-DQML_DIRECTORY="' + (get_option('prefix') / qml_install_dir) + '"',

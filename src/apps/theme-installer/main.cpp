@@ -14,7 +14,7 @@
 
 #include <QFile>
 #include <QFileInfo>
-#include <QGuiApplication>
+#include <QApplication>
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QQmlApplicationEngine>
@@ -48,9 +48,10 @@ static QVariantMap read_settings()
 
 int main(int argc, char** argv)
 {
-    QGuiApplication application(argc, argv);
+    // Not QGuiApplication: without a portal, file dialogs are Qt Widgets'.
+    QApplication application(argc, argv);
     // The dock and the panel recognise the window by its desktop entry.
-    QGuiApplication::setDesktopFileName(QStringLiteral("mavernix-theme-installer"));
+    QApplication::setDesktopFileName(QStringLiteral("mavernix-theme-installer"));
 
     const QVariantMap settings = read_settings();
     const QString first_argument = argc > 1 ? QString::fromLocal8Bit(argv[1]) : QString();

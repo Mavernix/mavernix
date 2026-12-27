@@ -4,7 +4,7 @@
 // through the JSON file named by DESKTOP_SHELL_SETTINGS.
 
 #include <QFile>
-#include <QGuiApplication>
+#include <QApplication>
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QQmlApplicationEngine>
@@ -16,9 +16,10 @@
 
 int main(int argc, char** argv)
 {
-    QGuiApplication application(argc, argv);
+    // Not QGuiApplication: without a portal, file dialogs are Qt Widgets'.
+    QApplication application(argc, argv);
     // The dock and the panel recognise the window by its desktop entry.
-    QGuiApplication::setDesktopFileName(QStringLiteral("mavernix-setups"));
+    QApplication::setDesktopFileName(QStringLiteral("mavernix-setups"));
 
     const QString path = qEnvironmentVariable("DESKTOP_SHELL_SETTINGS");
     QFile file(path);
