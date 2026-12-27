@@ -35,6 +35,7 @@
 - Themes can lay a repeating picture, such as stripes, over menus, dialogs, bars and the Dock, not only over title bars.
 - A theme can have more than one window frame, such as a metal one, and the config says which programs' windows take it.
 - Dock labels without a bubble, and a default button that pulses, for themes that want them.
+- "Open With" in Dolphin and other KDE programs lists the installed programs without Plasma too; the list was empty.
 
 ## 0.8.2 (2026-12-13)
 

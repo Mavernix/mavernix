@@ -182,6 +182,10 @@ rm -rf "$session_settings"
 mkdir -p "$session_settings/xdg-desktop-portal"
 ln -s "$session_dir/portals/mavernix-portals.conf" "$session_settings/xdg-desktop-portal/mavernix-portals.conf"
 ln -s "$session_dir/kded6rc" "$session_settings/kded6rc"
+# KDE programs list the installed programs from this file (Dolphin's "Open
+# With"); without Plasma there is none, and the list stays empty.
+mkdir -p "$session_settings/menus"
+ln -s "$session_dir/applications.menu" "$session_settings/menus/applications.menu"
 add_config_dir "$session_settings"
 
 add_config_dir "$state_dir/default-programs"

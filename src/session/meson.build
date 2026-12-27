@@ -42,6 +42,7 @@ install_data(
     'toml_text.py',
     'user_choices.py',
     'write_interface_settings.py',
+    'applications.menu',
     'kded6rc',
     install_dir: session_dir,
 )
