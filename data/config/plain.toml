@@ -333,6 +333,8 @@ drag_to_edge_ms = 900
 still = ["dock", "panel"]
 # Fingers for a sideways touchpad swipe between desktops; 0 for none.
 swipe_fingers = 3
+# Dragged window sizing in the overview: "off", "toward_strip", or "immediate".
+window_overview_drag = "off"
 
 [gestures]
 # Three- and four-finger swipes and pinches ("in", "out"): an action named

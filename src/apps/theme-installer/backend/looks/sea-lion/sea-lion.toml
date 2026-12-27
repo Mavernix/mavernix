@@ -14,6 +14,9 @@ description = "The desktop of OS X 10.9, with its Notification Center beside the
 order = 10
 first_choices = "plain"
 
+[features]
+window_overview_drag = "toward_strip"
+
 [strings]
 about_computer = "About This PC"
 settings = "System Preferences"

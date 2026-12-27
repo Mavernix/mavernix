@@ -15,6 +15,7 @@ first_choices = "plain"
 [features]
 app_grid_folders = "popup"
 zoom_button = "full_screen"
+window_overview_drag = "immediate"
 
 [strings]
 about_computer = "About This PC"
