@@ -252,6 +252,10 @@ ShellRoot {
         lockScreen: lockScreen
     }
 
+    BackgroundPause {
+        settings: shell.settings
+    }
+
     ThemeSchedule {
         settings: shell.settings
         choices: userChoices

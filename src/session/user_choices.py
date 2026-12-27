@@ -38,6 +38,7 @@ SHARED_KEYS = {
 # Of the shared tables, what is a setup's own all the same: a feature.
 OWN_KEYS = {
     "input": {"shake_to_find"},
+    "power": {"background_pause"},
 }
 
 # In a config's text, the word of [strings] called NAME.
