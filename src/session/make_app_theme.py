@@ -399,7 +399,9 @@ def write_kvantum_theme(theme, theme_directory, output_directory):
         text_color = kvantum_color(controls.get("text_color", "#000000"))
         for state in ("normal", "focus", "press"):
             section[f"text.{state}.color"] = text_color
-        section["text.toggle.color"] = kvantum_color(tabs.get("selected_text_color", controls.get("text_color", "#000000")))
+        selected_text_color = kvantum_color(tabs.get("selected_text_color", controls.get("text_color", "#000000")))
+        section["text.toggle.color"] = selected_text_color
+        section["text.toggle.inactive.color"] = selected_text_color
         section["text.bold"] = "false"
 
         general = settings["%General"]

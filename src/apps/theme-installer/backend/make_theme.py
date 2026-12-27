@@ -1154,12 +1154,12 @@ def make_volume_display_pictures(root, images_dir):
                                    images_dir / f"volume-display-{name}{suffix}.png", density)
 
 
-def make_status_pictures(root, images_dir):
+def make_status_pictures(root, images_dir, pictures=STATUS_PICTURES):
     """Writes the panel's status pictures; returns {icon name: theme path}."""
     status_dir = images_dir / "status"
     status_dir.mkdir(parents=True, exist_ok=True)
     icons = {}
-    for icon_name, source in STATUS_PICTURES.items():
+    for icon_name, source in pictures.items():
         file_name = Path(source).stem.lower().replace("_", "-") + ".png"
         for density, suffix in ((1, ""), (2, "@2x")):
             target = status_dir / file_name.replace(".png", f"{suffix}.png")
@@ -1195,7 +1195,7 @@ def make_status_pictures(root, images_dir):
     return icons
 
 
-def make_dialog_pictures(root, images_dir):
+def make_dialog_pictures(root, images_dir, sources=DIALOG_PICTURES):
     """Writes the dialogs' pictures; returns {icon name: theme path}.
 
     The 128-pixel picture serves dense screens; ordinary ones get it halved.
@@ -1203,7 +1203,7 @@ def make_dialog_pictures(root, images_dir):
     dialog_dir = images_dir / "dialog"
     dialog_dir.mkdir(parents=True, exist_ok=True)
     icons = {}
-    for icon_name, file_name in DIALOG_PICTURES.items():
+    for icon_name, file_name in sources.items():
         source = root / DIALOG_PICTURES_DIR / file_name
         if not source.is_file():
             fail(f"{source} is missing")

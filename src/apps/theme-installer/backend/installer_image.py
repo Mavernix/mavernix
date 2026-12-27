@@ -96,6 +96,41 @@ class Member:
 
     path: str
     size: int
+    # The type 7-Zip has to be told to find it, where its own guess shows
+    # another part of the disc (HYBRID_DISC_TYPE).
+    archive_type: str | None = None
+
+
+# A Mac install disc may hold two volumes: one for PCs, which 7-Zip opens by
+# itself, and the Mac's, a partition of an Apple partition map ("NAME.hfs").
+HYBRID_DISC_TYPE = "apm"
+# The disc's first block says how large its blocks are; the map is the next one.
+DRIVER_MAP_SIGNATURE = b"ER"
+PARTITION_MAP_SIGNATURE = b"PM"
+MAC_PARTITION_SUFFIX = ".hfs"
+
+
+def is_hybrid_disc(image):
+    """Whether an image has an Apple partition map and an ISO 9660 volume."""
+    with open(image, "rb") as file:
+        if file.read(2) != DRIVER_MAP_SIGNATURE:
+            return False
+        file.seek(int.from_bytes(file.read(2), "big"))
+        if file.read(2) != PARTITION_MAP_SIGNATURE:
+            return False
+        file.seek(16 * 2048 + 1)
+        return file.read(5) == b"CD001"
+
+
+def list_image(image):
+    """Every file in an installer image; for a hybrid disc, also its Mac
+    partitions, each as one file."""
+    members = list_archive(image)
+    if is_hybrid_disc(image):
+        members += [Member(member.path, member.size, HYBRID_DISC_TYPE)
+                    for member in list_archive(image, HYBRID_DISC_TYPE)
+                    if member.path.endswith(MAC_PARTITION_SUFFIX)]
+    return members
 
 
 def list_archive(archive, archive_type=None):
@@ -136,7 +171,7 @@ def file_checksum(path):
     return digest.hexdigest()
 
 
-def differing_files(files, root):
+def differing_files(files, root, source_name="the OS X 10.9.5 installer"):
     """The files of {path: SHA-256} under `root` whose content is not the
     expected one. Checksum "*" accepts any content. Refuses the installer
     if a DECODED_BY_POSITION file differs."""
@@ -147,7 +182,7 @@ def differing_files(files, root):
     decoded = [path for path in differing if path in DECODED_BY_POSITION]
     if decoded:
         raise InstallerProblem(
-            "This is not the OS X 10.9.5 installer the Theme Installer is made for: "
+            f"This is not the installer this look is made from ({source_name}): "
             f"{Path(decoded[0]).name} differs from the one in that version.")
     return differing
 
@@ -174,7 +209,7 @@ def find_installer(source, work, report, known_listing=None, look=None):
 
     members = known_listing(source) if known_listing else None
     if members is None:
-        members = list_archive(source)
+        members = list_image(source)
     parts = match_parts(members, expected_parts)
     if parts:
         return source, parts
@@ -228,8 +263,13 @@ def match_parts(members, expected_parts=None):
 def copy_member(archive, member, destination, report):
     """Copies one file out of an archive, reporting how far it has come."""
     destination.parent.mkdir(parents=True, exist_ok=True)
+    free = shutil.disk_usage(destination.parent).free
+    if free < member.size:
+        raise InstallerProblem(f"The import needs {member.size / 1e9:.1f} GB free in {destination.parent} "
+                               f"to take {Path(member.path).name} out, and there are {free / 1e9:.1f} GB.")
+    type_switch = [f"-t{member.archive_type}"] if member.archive_type else []
     with open(destination, "wb") as output:
-        reader = subprocess.Popen(["7z", "x", WITHOUT_STREAMS, "-so", str(archive), member.path],
+        reader = subprocess.Popen(["7z", "x", *type_switch, WITHOUT_STREAMS, "-so", str(archive), member.path],
                                   stdout=subprocess.PIPE, stderr=subprocess.PIPE)
         copied = 0
         for chunk in iter(lambda: reader.stdout.read(CHUNK_BYTES), b""):

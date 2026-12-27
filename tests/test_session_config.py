@@ -1970,6 +1970,11 @@ class TestMojaveTheme(SessionTestCase):
         import installer_image
 
         listings = {
+            # A disc for PCs and Macs: the Mac's volume is one file in its list.
+            "disc.iso": [
+                installer_image.Member("Boot Camp/setup.exe", 1),
+                installer_image.Member("Mac_OS_X.hfs", 6000, installer_image.HYBRID_DISC_TYPE),
+            ],
             "mavericks.dmg": [
                 installer_image.Member("BaseSystem.dmg", 10),
                 installer_image.Member("Packages/Essentials.pkg", 20),
@@ -1996,6 +2001,7 @@ class TestMojaveTheme(SessionTestCase):
         self.assertEqual(import_theme.identify(dummy_dir / "mavericks.dmg", list_image=fake_list), "sea-lion")
         self.assertEqual(import_theme.identify(dummy_dir / "mojave-esd.dmg", list_image=fake_list), "mojave")
         self.assertEqual(import_theme.identify(dummy_dir / "Install-Mojave.iso", list_image=fake_list), "mojave")
+        self.assertEqual(import_theme.identify(dummy_dir / "disc.iso", list_image=fake_list), "snow-leopard")
         with self.assertRaises(installer_image.InstallerProblem):
             import_theme.identify(dummy_dir / "not-macos.iso", list_image=fake_list)
 
@@ -2010,7 +2016,7 @@ class TestMojaveTheme(SessionTestCase):
             for step in look["decode"]:
                 self.assertTrue(any(fnmatch.fnmatch(step["file"], pattern) for pattern in needed), step["file"])
             self.assertLessEqual({step["stage"] for step in look["make"]},
-                                 {"theme", "icons", "cursors", "sounds", "dark"})
+                                 {"theme", "icons", "cursors", "sounds", "dark", "double-size"})
 
     def test_a_look_can_bring_its_own_tool(self):
         sys.path.insert(0, str(LOOKS_DIR.parent))

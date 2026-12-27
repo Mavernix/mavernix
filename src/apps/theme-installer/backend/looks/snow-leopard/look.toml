@@ -1,0 +1,82 @@
+# The Snow Leopard look (docs/looks.md). Mac OS X 10.6 keeps its artwork in
+# older layouts of 10.9's files; what is made from it is in this folder's
+# scripts.
+
+name = "Snow Leopard"
+description = "The desktop of Mac OS X 10.6 Snow Leopard: Aqua buttons, the translucent menu bar, the glass dock, icons, pointers, sounds and desktop pictures."
+source = "the Mac OS X 10.6 install disc"
+drop_hint = "a disk image (.iso or .dmg) of the Mac OS X 10.6 Snow Leopard install disc"
+licence_note = "It contains Apple's artwork, so please don't share the finished themes."
+
+themes = ["snow-leopard"]
+desktops = ["snow-leopard"]
+
+recognise = ["System/Installation/Packages/BaseSystem.pkg", "System/Installation/Packages/Essentials.pkg"]
+# The disc has a volume for Boot Camp in front of this one.
+wrapped_in = "Mac_OS_X.hfs"
+
+version = "10.6"
+
+part_order = ["BaseSystem", "Essentials", "AdditionalEssentials", "MediaFiles", "Safari", "Mail", "iTunes", "AddressBook", "iCal", "iChat", "DVDPlayer", "Automator"]
+
+[parts]
+BaseSystem = "System/Installation/Packages/BaseSystem.pkg"
+Essentials = "System/Installation/Packages/Essentials.pkg"
+AdditionalEssentials = "System/Installation/Packages/AdditionalEssentials.pkg"
+MediaFiles = "System/Installation/Packages/MediaFiles.pkg"
+Safari = "System/Installation/Packages/Safari.pkg"
+Mail = "System/Installation/Packages/Mail.pkg"
+iTunes = "System/Installation/Packages/iTunes.pkg"
+AddressBook = "System/Installation/Packages/AddressBook.pkg"
+iCal = "System/Installation/Packages/iCal.pkg"
+iChat = "System/Installation/Packages/iChat.pkg"
+DVDPlayer = "System/Installation/Packages/DVDPlayer.pkg"
+Automator = "System/Installation/Packages/Automator.pkg"
+
+[[decode]]
+what = "the controls' artwork"
+tool = "artfile.py"
+file = "System/Library/PrivateFrameworks/CoreUI.framework/Versions/A/Resources/ArtFile.bin"
+into = "{work}/artwork/artfile-1x"
+
+[[decode]]
+what = "the shared artwork"
+tool = "sartfile.py"
+file = "System/Library/PrivateFrameworks/CoreUI.framework/Versions/A/Resources/SArtFile.bin"
+into = "{work}/artwork/sartfile"
+
+[[decode]]
+what = "the colour table"
+tool = "coreui_colors.py"
+file = "System/Library/PrivateFrameworks/CoreUI.framework/Versions/A/CoreUI"
+into = "{work}/coreui-colors.json"
+
+[[make]]
+stage = "theme"
+what = "Window frames, the menu bar, the dock, menus and controls"
+tool = "make_snow_leopard_theme.py"
+arguments = ["{work}", "{themes}/snow-leopard"]
+
+[[make]]
+stage = "icons"
+what = "Icons for files, folders and programs"
+tool = "make_icons.py"
+arguments = ["{work}", "{themes}/snow-leopard", "--theme-name", "SnowLeopard", "--allow-missing", "--older-gamma"]
+
+[[make]]
+stage = "cursors"
+what = "The arrow, the text beam, the hands and the other pointers"
+tool = "make_snow_leopard_cursors.py"
+arguments = ["{work}", "{themes}/snow-leopard"]
+
+[[make]]
+stage = "sounds"
+what = "The alert and event sounds"
+tool = "make_sounds.py"
+arguments = ["{work}", "{themes}/snow-leopard", "--theme-name", "SnowLeopard"]
+
+[[make]]
+stage = "double-size"
+what = "Pictures for dense screens"
+tool = "enlarge.py"
+arguments = ["{themes}/snow-leopard/images"]

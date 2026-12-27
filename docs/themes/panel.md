@@ -9,6 +9,7 @@ panel = { family = "DejaVu Sans", size = 13 }
 [panel]
 height = 28                           # including the separator lines
 background = { color = "#e8e8e8" }    # any fill
+background_translucent = { color = "#ffffffc0" }   # optional: drawn instead while the menu bar is translucent
 # Optional one-pixel lines along the panel's inner edge, the one facing the
 # desktop. The first colour is the outermost line. The background fill
 # covers the rest of the height.

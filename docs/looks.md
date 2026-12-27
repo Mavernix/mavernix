@@ -10,6 +10,8 @@ looks/sea-lion/
   sea-lion-dark.toml
 ```
 
+`snow-leopard/` also shows a look with scripts of its own (`make_snow_leopard_theme.py`, `make_snow_leopard_cursors.py`).
+
 ## look.toml
 
 ```toml
@@ -37,10 +39,22 @@ into = "{work}/artwork/sartfile"
 optional = false                                   # optional: true skips it if the file is missing
 
 [[make]]                                           # makes the themes from what was read; in this order
-stage = "theme"                                    # the step the window shows: theme, icons, cursors, sounds or dark
+stage = "theme"                                    # the step the window shows: theme, icons, cursors, sounds, dark or double-size
 what = "Window frames, the panel, the dock, menus and the programs"
 tool = "make_theme.py"
 arguments = ["{work}", "{themes}/sea-lion"]        # {work}: the unpacked and read files; {themes}: where the themes go
+```
+
+`wrapped_in` and `inside_program` are optional. An install disc with a volume for PCs and one for Macs, such as Mac OS X 10.6's, is listed with both: the Mac's as one file named after its partition, so `wrapped_in = "Mac_OS_X.hfs"` finds it.
+
+Where the files are inside the installer, if not where 10.9 has them, is said with `part_order` and `[parts]`. A part is a package (`.pkg`) or a disk image (`.dmg`):
+
+```toml
+part_order = ["BaseSystem", "Essentials"]
+
+[parts]
+BaseSystem = "System/Installation/Packages/BaseSystem.pkg"
+Essentials = "System/Installation/Packages/Essentials.pkg"
 ```
 
 A `tool` is a Python script in the look's own folder or, if there is none of that name, in `backend/`. A look's own script can import the ones in `backend/`. So a new look needs no change to the importer.
@@ -86,4 +100,4 @@ Everything the Theme Installer does goes into `~/.cache/mavernix/theme-installer
 
 ## Not yet
 
-The generators (`make_theme.py`, `make_mojave_theme.py`) each make a whole theme, and Mojave's borrows from Sea Lion's. What looks share will move into a common part when a third one shows what that is.
+The generators (`make_theme.py`, `make_mojave_theme.py`) each make a whole theme, and Mojave's borrows from Sea Lion's. Snow Leopard's starts from the whole of Sea Lion's and says only what is different. What the three share could now move into a common part.

@@ -20,6 +20,7 @@ import sys
 import tempfile
 from pathlib import Path
 
+from older_gamma import displayed
 from PIL import Image
 
 import carfile
@@ -487,7 +488,38 @@ def bundle_info(bundle):
 
 
 # Sources that were renamed in later macOS releases (e.g. Mojave).
+# What stands for them in OS X 10.6, whose side bars had the coloured folders.
+OLDER_SIDE_BAR_ICONS = {
+    "SidebarHomeFolder.icns": "HomeFolderIcon.icns",
+    "SidebarDesktopFolder.icns": "ToolbarDesktopFolderIcon.icns",
+    "SidebarGenericFolder.icns": "GenericFolderIcon.icns",
+    "SidebarDocumentsFolder.icns": "ToolbarDocumentsFolderIcon.icns",
+    "SidebarDownloadsFolder.icns": "ToolbarDownloadsFolderIcon.icns",
+    "SidebarMusicFolder.icns": "ToolbarMusicFolderIcon.icns",
+    "SidebarPicturesFolder.icns": "ToolbarPicturesFolderIcon.icns",
+    "SidebarMoviesFolder.icns": "ToolbarMovieFolderIcon.icns",
+    "SidebarSmartFolder.icns": "SmartFolderIcon.icns",
+    "SidebarNetwork.icns": "GenericNetworkIcon.icns",
+    "SidebarRecents.icns": "RecentItemsIcon.icns",
+    "SidebarInternalDisk.icns": "System/Library/Extensions/IOStorageFamily.kext/Contents/Resources/Internal.icns",
+    "SidebarRemovableDisk.icns": "System/Library/Extensions/IOStorageFamily.kext/Contents/Resources/Removable.icns",
+    "SidebarOpticalDisk.icns": "CDAudioVolumeIcon.icns",
+    "SidebarLaptop.icns": "com.apple.macbookpro-15-unibody.icns",
+}
 SOURCE_FALLBACKS = {
+    **{name: [older] for name, older in OLDER_SIDE_BAR_ICONS.items()},
+    # The names these programs and preferences had in OS X 10.6.
+    "Applications/Calendar.app": ["Applications/iCal.app"],
+    "Applications/Contacts.app": ["Applications/Address Book.app"],
+    "Applications/App Store.app": ["System/Library/CoreServices/Software Update.app"],
+    "Applications/Launchpad.app": ["ApplicationsFolderIcon.icns"],
+    "Applications/Utilities/System Information.app": ["Applications/Utilities/System Profiler.app"],
+    "System/Library/PreferencePanes/PrintAndScan.prefPane": ["System/Library/PreferencePanes/PrintAndFax.prefPane"],
+    "System/Library/PreferencePanes/Expose.prefPane/Contents/Resources/MissionControlPrefPane.icns": [
+        "System/Library/PreferencePanes/Expose.prefPane",
+    ],
+    "com.apple.iphone-4-black.icns": ["com.apple.iphone-3g.icns"],
+    "com.apple.ipod-touch-4-black.icns": ["com.apple.ipod-touch-2.icns"],
     "Applications/Utilities/Grab.app": ["Applications/Utilities/Screenshot.app"],
     "Applications/Utilities/AppleScript Editor.app": ["Applications/Utilities/Script Editor.app"],
     "Applications/iBooks.app": ["Applications/Books.app"],
@@ -734,6 +766,8 @@ def main():
                         help=f"icon theme directory/name (default: {ICON_THEME_NAME})")
     parser.add_argument("--allow-missing", action="store_true",
                         help="skip installer icons that are absent or use unsupported formats")
+    parser.add_argument("--older-gamma", action="store_true",
+                        help="the icons are made for a gamma of 1.8, as up to Mac OS X 10.6")
     arguments = parser.parse_args()
 
     root = arguments.work / "root"
@@ -746,13 +780,20 @@ def main():
     written = 0
     with tempfile.TemporaryDirectory() as scratch:
 
+        def pictures_of(icns_file):
+            pictures = extract_sizes(icns_file, Path(scratch) / str(len(converted)))
+            if arguments.older_gamma:
+                for picture in pictures.values():
+                    displayed(Image.open(picture)).save(picture)
+            return pictures
+
         def sizes_of(icon_name, source):
             resolved = resolve_source(root, source)
             icns_file = icns_file_for(root, resolved, allow_missing=arguments.allow_missing)
             if icns_file is not None and icns_file.is_file():
                 if icns_file not in converted:
                     try:
-                        converted[icns_file] = extract_sizes(icns_file, Path(scratch) / str(len(converted)))
+                        converted[icns_file] = pictures_of(icns_file)
                     except SystemExit:
                         if arguments.allow_missing:
                             converted[icns_file] = {}
@@ -822,13 +863,11 @@ def main():
             if side_bar_file not in converted:
                 try:
                     nested_set(whole_file, SIDE_BAR_SET_TYPE, side_bar_file)
-                    converted[side_bar_file] = extract_sizes(
-                        side_bar_file, Path(scratch) / str(len(converted)))
+                    converted[side_bar_file] = pictures_of(side_bar_file)
                 except SystemExit:
                     if arguments.allow_missing:
                         try:
-                            converted[side_bar_file] = extract_sizes(
-                                whole_file, Path(scratch) / str(len(converted)))
+                            converted[side_bar_file] = pictures_of(whole_file)
                         except SystemExit:
                             converted[side_bar_file] = {}
                     else:

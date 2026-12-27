@@ -4,6 +4,7 @@
 
 ### Added
 
+- Snow Leopard: the Theme Installer makes a theme and a desktop from a disk image of the Mac OS X 10.6 install disc, with Aqua buttons, the translucent menu bar and the glass Dock. It behaves as 10.6 did.
 - Setups: a window with whole desktops to switch between, each with changes of its own. Build your own on a theme you imported, pick what it does feature by feature, and go back to the original, whole or one feature at a time.
 - Eight more features to pick per setup: badges, hiding, window reflections and the click on the front app's icon in the Dock, the translucent menu bar, the search field above the apps, what Quit closes, and shaking the mouse to find the pointer.
 - A window that goes full screen gets a desktop of its own, as on macOS from 10.7, to swipe to and from; it is named after its program in the window overview. Each setup can also keep it over the desktop it is on.

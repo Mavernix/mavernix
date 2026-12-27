@@ -1,6 +1,7 @@
 // Paints a "slab" shelf: a flat board seen from above and in front, with a
 // lit top surface, a front face and a bright line between them. Shapes come
-// from SlabGeometry.js, sizes and colours from the theme.
+// from SlabGeometry.js, sizes and colours from the theme. The surface and the
+// front can be pictures instead of colours.
 
 import QtQuick
 import "SlabGeometry.js" as SlabGeometry
@@ -10,6 +11,44 @@ Canvas {
     id: shelf
 
     required property var looks
+    property string themeDirectory: ""
+
+    readonly property bool inPerspective: looks.perspective !== undefined
+    readonly property real clearAbove: looks.clear_above ?? 0
+    readonly property real frontHeight: looks.face_height + looks.line_height
+
+    // Read at the size they are drawn at: a canvas shrinks a picture without
+    // smoothing it, which leaves steps in slanted edges.
+    component Picture: Image {
+        required property string file
+        property real shownHeight: 0
+        visible: false
+        source: file !== "" ? "file://" + shelf.themeDirectory + "/" + file : ""
+        sourceSize: Qt.size(Math.max(1, Math.ceil(shelf.width * Screen.devicePixelRatio)),
+                            Math.max(1, Math.ceil(shownHeight * Screen.devicePixelRatio)))
+        onStatusChanged: shelf.requestPaint()
+    }
+    Picture {
+        id: surfacePicture
+        file: shelf.looks.surface_image ?? ""
+        shownHeight: shelf.height - shelf.clearAbove - (shelf.inPerspective ? 0 : shelf.frontHeight)
+    }
+    Picture {
+        id: frontPicture
+        file: shelf.looks.front_image ?? ""
+        shownHeight: shelf.frontHeight
+    }
+
+    // On whole rows, down to `bottom`; the outline cuts a part of a row off.
+    function drawPicture(context, picture, chain, bottom) {
+        const rows = Math.ceil(picture.shownHeight)
+        context.save()
+        context.beginPath()
+        addMirroredOutline(context, chain)
+        context.clip()
+        context.drawImage(picture, 0, bottom - rows, width, rows)
+        context.restore()
+    }
 
     // No devicePixelRatio scaling here: the canvas already paints at the
     // screen's resolution, and scaling again doubles the shelf's size.
@@ -71,7 +110,7 @@ Canvas {
         const context = getContext("2d")
         context.reset()
 
-        const end = SlabGeometry.leftEnd(looks, height)
+        const end = SlabGeometry.leftEnd(looks, width, height)
 
         // The rim: stroke at twice its width, then cut away the inner half.
         if (looks.outline !== undefined) {
@@ -79,7 +118,7 @@ Canvas {
             if (looks.back_outline === false) {
                 // Keep the side/front rim; omit only the dark horizontal rear edge.
                 context.beginPath()
-                context.rect(0, (looks.clear_above ?? 0) + looks.outline_width, width, height)
+                context.rect(0, shelf.clearAbove + looks.outline_width, width, height)
                 context.clip()
             }
             context.beginPath()
@@ -95,10 +134,19 @@ Canvas {
             context.globalCompositeOperation = "source-over"
         }
 
-        context.beginPath()
-        addMirroredOutline(context, end.surface)
-        context.fillStyle = frontToBackGradient(context, looks.surface)
-        context.fill()
+        if (surfacePicture.status === Image.Ready) {
+            drawPicture(context, surfacePicture, end.surface, inPerspective ? height : height - frontHeight)
+        } else {
+            context.beginPath()
+            addMirroredOutline(context, end.surface)
+            context.fillStyle = frontToBackGradient(context, looks.surface)
+            context.fill()
+        }
+
+        if (end.front !== undefined && frontPicture.status === Image.Ready) {
+            drawPicture(context, frontPicture, end.front, height)
+            return
+        }
 
         context.beginPath()
         addMirroredOutline(context, end.face)

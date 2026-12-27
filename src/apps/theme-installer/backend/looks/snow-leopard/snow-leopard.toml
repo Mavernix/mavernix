@@ -1,0 +1,472 @@
+# The Snow Leopard desktop: the plain desktop with the layout, keys and words
+# of Mac OS X 10.6 and the Snow Leopard theme, which the Theme Installer makes.
+# Only what differs from plain.toml is here.
+
+based_on = "plain"
+theme = "snow-leopard"
+
+# A setup of its own (docs/features.md), with the habits of its time: no
+# notification list, no snapping, windows that zoom instead of full screen.
+[setup]
+title = "Snow Leopard"
+description = "The desktop of Mac OS X 10.6: Aqua, a glass dock and a translucent menu bar."
+order = 5
+behaves_as = "10.6"
+
+[strings]
+about_computer = "About This PC"
+settings = "System Preferences"
+trash = "Trash"
+
+[window]
+button_side = "left"
+button_order = ["close", "minimize", "maximize"]
+joined_tool_bar_apps = ["mavernix-settings", "mavernix-app-store", "bandstand", "org.kde.dolphin", "org.kde.konsole"]
+quick_open_close_ms = 120
+
+# GTK header bars draw the same traffic lights, so they go where the
+# compositor's do, not where plain.toml's [gtk] puts them.
+[gtk]
+button_side = "left"
+button_order = ["close", "minimize", "maximize"]
+
+[panel]
+left = ["logo", "app_name", "menus"]
+right = ["tray", "bluetooth", "volume", "network", "battery", "clock", "search"]
+quit_label = "Quit %1"
+logo_menu = [
+    { label = "{string:about_computer}", command = ["mavernix-about"] },
+    { separator = true },
+    { label = "{string:settings}…", command = ["mavernix-settings"] },
+    { label = "{string:app_store}…", command = ["mavernix-app-store"] },
+    { separator = true },
+    { label = "Dock", special = "dock" },
+    { separator = true },
+    { label = "Recent Items", special = "recent_items" },
+    { separator = true },
+    { label = "Force Quit…", action = "force_quit", shortcut = ["Alt", "Super", "⎋"] },
+    { separator = true },
+    { label = "Sleep", command = ["systemctl", "suspend"] },
+    { label = "Restart…", command = ["systemctl", "reboot"], confirm = { title = "Are you sure you want to restart your computer now?", text = "If you do nothing, the computer will restart automatically in %1 seconds.", button = "Restart", cancel = "Cancel", icon = "system-reboot", seconds = 60 } },
+    { label = "Shut Down…", command = ["systemctl", "poweroff"], confirm = { title = "Are you sure you want to shut down your computer now?", text = "If you do nothing, the computer will shut down automatically in %1 seconds.", button = "Shut Down", cancel = "Cancel", icon = "system-shutdown", seconds = 60 } },
+    { separator = true },
+    { label = "Log Out {user}…", command = ["sh", "-c", "kill \"$DESKTOP_SESSION_PID\""], shortcut = ["Shift", "Super", "Q"], confirm = { title = "Are you sure you want to quit all applications and log out now?", text = "If you do nothing, you will be logged out automatically in %1 seconds.", button = "Log Out", cancel = "Cancel", icon = "system-log-out", seconds = 60 } },
+]
+clock_format = "ddd h:mm AP"
+clock_menu_date_format = "dddd, MMMM d, yyyy"
+
+# The first menu opens from the desktop's name, plain's "Desktop" unless it
+# is changed in System Preferences, Desktop.
+[[desktop_menus.menus]]
+entries = [
+    { label = "{string:settings}…", command = ["mavernix-settings", "desktop"] },
+    { separator = true },
+    { label = "Empty {string:trash}…", action = "empty_trash" },
+]
+
+[[desktop_menus.menus]]
+title = "File"
+entries = [
+    { label = "New Window", command = ["gio", "open", "~"] },
+    { label = "New Folder", command = ["mavernix-file-action", "new-folder", "~/Desktop", "untitled folder"] },
+    { separator = true },
+    { label = "Find", action = "search" },
+]
+
+[[desktop_menus.menus]]
+title = "Go"
+entries = [
+    { label = "Home", command = ["gio", "open", "~"] },
+    { label = "Desktop", command = ["gio", "open", "~/Desktop"] },
+    { label = "Documents", command = ["gio", "open", "~/Documents"] },
+    { label = "Downloads", command = ["gio", "open", "~/Downloads"] },
+    { label = "Pictures", command = ["gio", "open", "~/Pictures"] },
+    { separator = true },
+    { label = "Applications", action = "app_grid" },
+    { label = "{string:trash}", command = ["gio", "open", "trash:///"] },
+]
+
+[[desktop_menus.menus]]
+title = "Window"
+entries = [
+    { label = "{string:window_overview}", action = "window_overview" },
+]
+
+[shortcuts]
+# F3, F4 and F11 as on the original, and the Mission Control and Launchpad
+# keys of an Apple keyboard. Games get the function keys (src/compositor/game-keys).
+app_grid = "KEY_F4 | KEY_ALL_APPLICATIONS"
+window_overview = "KEY_F3 | KEY_SCALE | <ctrl> KEY_UP"
+show_desktop = "KEY_F11 | <super> KEY_SCALE"
+close_window = "<super> KEY_Q"
+switch_window = "<super> KEY_GRAVE"
+minimize_window = "<super> KEY_M"
+fullscreen_window = "<ctrl> <super> KEY_F"
+force_quit = "<alt> <super> KEY_ESC"
+lock = "<ctrl> <super> KEY_L"
+tile_top_left = "<ctrl> <alt> KEY_U"
+tile_top_right = "<ctrl> <alt> KEY_I"
+tile_bottom_left = "<ctrl> <alt> KEY_J"
+tile_bottom_right = "<ctrl> <alt> KEY_K"
+# Not Ctrl+arrows as on the original: there those move by words in text
+# fields on Linux, which the Mac does with Option.
+previous_desktop = "<ctrl> <alt> KEY_LEFT"
+next_desktop = "<ctrl> <alt> KEY_RIGHT"
+
+[desktops]
+count = 1
+still = ["dock"]
+slides_as_two = ["panel"]
+
+[gestures]
+swipe_up_4 = "window_overview"
+pinch_out_4 = "show_desktop"
+
+[window_overview]
+desktop_name = "Desktop"
+desktop_numbered_name = "Desktop %1"
+
+[screenshot]
+flash = false
+
+[search]
+top_hit_label = "Top Hit"
+web_label = "Web Searches"
+web = [
+    { label = "Search Web for “%s”", address = "https://www.google.com/search?q=%s", icon = "web-browser" },
+    { label = "Search Wikipedia for “%s”", address = "https://en.wikipedia.org/wiki/Special:Search?search=%s", icon = "web-browser" },
+]
+
+[notifications]
+none_label = "No New Notifications"
+time_minutes = "%1m ago"
+time_hours = "%1h ago"
+
+[dock]
+# Dock & Menu Bar settings: windows reflected in the glass. Off at first.
+window_reflections = false
+window_reflection_blur = 9.0
+window_reflection_opacity = 0.63
+window_reflection_compression = 0.22
+rear_outline = true
+groups = [
+    [
+        { name = "Home", icon = "user-home", folder = "~", view = "list", order = "name" },
+        "foot",
+        "mavernix-app-store",
+        "mavernix-settings",
+    ],
+    [
+        # Utilities gathers the programs of the System category, as the
+        # original's holds Terminal, Activity Monitor and Disk Utility.
+        { name = "Applications", icon = "folder-applications", programs = true, view = "grid", subfolders = [{ name = "Utilities", icon = "folder-utilities", categories = ["System"] }] },
+        { name = "Downloads", icon = "folder-download", folder = "~/Downloads", view = "fan", order = "added" },
+    ],
+]
+last_group_at_end = true
+trash_label = "{string:trash}"
+new_folder_view = "fan"
+# A program's own menu entries only while it runs, as on the original.
+actions_when_closed = false
+# Minimised windows get their own tile next to the trash, as on OS X
+# ("Minimize windows into application icon" is off by default).
+minimize_into_app_icon = false
+
+[dock.trash_empty.confirm]
+title = "Are you sure you want to permanently erase the items in the {string:trash}?"
+text = "You can’t undo this action."
+button = "Empty {string:trash}"
+
+[dock.words]
+keep = "Keep in Dock"
+remove = "Remove from Dock"
+open_named = "Open “%1”"
+empty_trash = "Empty {string:trash}"
+magnification_on = "Turn Magnification On"
+magnification_off = "Turn Magnification Off"
+minimize_into_app_icon = "Minimize windows into application icon"
+settings = "Dock Preferences…"
+sort_added = "Date Added"
+sort_modified = "Date Modified"
+sort_created = "Date Created"
+display_as = "Display as"
+display_stack = "Stack"
+display_folder = "Folder"
+view_as = "View content as"
+view_fan = "Fan"
+programs_folder = "Applications"
+open_app_grid = "Open {string:app_grid}"
+
+[desktop_files.words]
+new_folder_name = "untitled folder"
+change_background = "Change Desktop Background…"
+clean_up = "Clean Up"
+sort_by_name = "Sort By Name"
+sort_by_kind = "Sort By Kind"
+sort_by_modified = "Sort By Date Modified"
+sort_by_added = "Sort By Date Added"
+
+[settings]
+name = "{string:settings}"
+
+[settings.words]
+icons_title = "App Icons\n& Names"
+bluetooth_on = "Bluetooth On"
+bluetooth_not_connected = "Not Connected"
+bluetooth_not_paired = "Not Paired"
+bluetooth_forget = "Remove"
+bluetooth_searching = "Searching for devices…"
+bluetooth_none = "Bluetooth: Not Available"
+extensions_group_on = "Turned On"
+extensions_group_off = "Turned Off"
+extensions_switch = "Turn On %1"
+extensions_open_folder = "Open Extensions Folder…"
+desktops_title = "Overview"
+desktops_swipe_three = "Swipe left or right with three fingers"
+desktops_swipe_four = "Swipe left or right with four fingers"
+desktops_drag_to_edge = "A window held at the screen’s edge moves to the next desktop"
+windows_snap = "Snap windows to the screen’s edges"
+windows_snap_note = "Dragging a window to an edge, a corner or the top resizes it, so it fills that half, quarter or the whole screen."
+windows_drag_key_super = "Super (Command)"
+windows_drag_key_alt = "Alt (Option)"
+keyboard_title = "Keyboard"
+keyboard_category_desktops = "Overview"
+keyboard_category_launching = "App Grid & Search"
+keyboard_category_programs = "App Shortcuts"
+keyboard_tab_input_sources = "Input Sources"
+keyboard_tab_shortcuts = "Shortcuts"
+shortcut_window_overview = "Overview"
+shortcut_show_desktop = "Show Desktop"
+shortcut_previous_desktop = "Move left a space"
+shortcut_next_desktop = "Move right a space"
+shortcut_window_to_previous_desktop = "Move window to the space on the left"
+shortcut_window_to_next_desktop = "Move window to the space on the right"
+shortcut_app_grid = "Show the app grid"
+shortcut_search = "Show search"
+shortcut_switch_window = "Move focus to next window"
+shortcut_switch_program = "Switch to the next application"
+shortcut_switch_program_back = "Switch to the previous application"
+shortcut_force_quit = "Force Quit Applications"
+shortcut_notification_list = "Show notifications"
+shortcut_lock = "Lock Screen"
+shortcut_mod_ctrl = "⌃"
+shortcut_mod_alt = "⌥"
+shortcut_mod_shift = "⇧"
+shortcut_mod_super = "⌘"
+shortcut_mod_join = ""
+shortcut_mod_ctrl_name = "Control"
+shortcut_mod_alt_name = "Option"
+shortcut_mod_shift_name = "Shift"
+shortcut_mod_super_name = "Command"
+shortcut_key_KEY_UP = "↑"
+shortcut_key_KEY_DOWN = "↓"
+shortcut_key_KEY_LEFT = "←"
+shortcut_key_KEY_RIGHT = "→"
+shortcut_key_KEY_TAB = "⇥"
+shortcut_key_KEY_ENTER = "↩"
+shortcut_key_KEY_ESC = "⎋"
+shortcut_key_KEY_BACKSPACE = "⌫"
+shortcut_key_KEY_DELETE = "⌦"
+shortcut_key_KEY_PAGEUP = "⇞"
+shortcut_key_KEY_PAGEDOWN = "⇟"
+shortcut_key_KEY_HOME = "↖"
+shortcut_key_KEY_END = "↘"
+shortcut_key_KEY_SCALE = "Exposé"
+shortcut_key_KEY_ALL_APPLICATIONS = "Launchpad"
+command_terminal = "Open Terminal"
+command_end_session = "End Session"
+command_brightness_up = "Brighter"
+command_brightness_down = "Dimmer"
+command_play_pause = "Play/Pause"
+command_next_track = "Next Track"
+command_previous_track = "Previous Track"
+command_screenshot = "Screen Shot of the Screen"
+command_screenshot_part = "Screen Shot of a Selection"
+command_screenshot_to_clipboard = "Copy Screen Shot of the Screen"
+command_screenshot_part_to_clipboard = "Copy Screen Shot of a Selection"
+defaults_title = "Default\nApps"
+defaults_intro = "Choose the program that opens each kind of file or web address."
+defaults_web = "Default web browser:"
+defaults_mail = "Default email reader:"
+dock_minimize_into_app_icon = "Minimize windows into application icon"
+show_all = "Show All"
+search = ""
+menu_view = "View"
+menu_back = "Back"
+menu_forward = "Forward"
+menu_show_all = "Show All Preferences"
+menu_search = "Search"
+menu_window = "Window"
+menu_minimize = "Minimize"
+menu_close = "Close"
+dock_size = "Size:"
+dock_magnification = "Magnification:"
+dock_autohide = "Automatically hide and show the Dock"
+dock_magnification_min = "Min"
+dock_magnification_max = "Max"
+windows_double_click = "Double-click a window’s title bar to"
+windows_double_click_none = "do nothing"
+windows_double_click_minimize = "minimize"
+windows_double_click_maximize = "zoom"
+desktop_picture = "Desktop picture:"
+desktop_picture_choose = "Choose a Picture…"
+desktop_picture_default = "Use the Default"
+trackpad_title = "Trackpad"
+trackpad_tap_note = "A light tap on the trackpad clicks, so you don't have to press it down."
+trackpad_natural_scroll = "Scroll direction: natural"
+trackpad_natural_scroll_note = "The page moves the way your fingers move, as on a touchscreen."
+mouse_natural_scroll = "Scroll direction: natural"
+# The original says nothing under these.
+mouse_natural_scroll_note = ""
+mouse_acceleration_note = ""
+mouse_speed = "Tracking speed"
+mouse_scroll_speed = "Scrolling speed"
+display_title = "Displays"
+display_size = "Resolution:"
+display_automatic = "Best for display"
+display_chosen = "Scaled"
+display_larger = "Larger Text"
+display_smaller = "More Space"
+display_looks_like = "Looks like %1 × %2"
+display_note = "Between the two ends the desktop's pictures are drawn less sharply."
+display_arrangement_note = "To rearrange the displays, drag them to the desired position. To relocate the menu bar, drag it to a different display. Click a display to change its settings."
+display_main_here = "Show the menu bar on this display"
+display_built_in = "Built-in Display"
+display_one_screen = "Connect another display to arrange your displays and choose settings for each one."
+display_resolution = "Display mode:"
+display_refresh = "Refresh Rate:"
+display_recommended = "%1 (Default)"
+display_keep = "Do you want to keep these display settings?"
+display_keep_countdown = "If you don’t respond in %1 seconds, the display returns to its previous settings."
+display_keep_button = "Keep"
+display_revert_button = "Revert"
+startup_title = "Login\nItems"
+startup_intro = "These items open automatically when you log in:"
+startup_add_heading = "Add Login Item"
+startup_none = "No Login Items"
+energy_title = "Energy\nSaver"
+energy_screen_off = "Display sleep:"
+energy_sleep = "Computer sleep:"
+energy_lid = "When the lid is closed:"
+energy_lid_lock = "Lock Screen"
+energy_lid_nothing = "Do Nothing"
+energy_lock = "Require password after sleep or screen saver begins"
+energy_lock_note = "Waking the computer or the screen asks for your password, so nobody else can use it."
+sound_enabled = "Play user interface sound effects"
+sound_alert = "Select an alert sound:"
+sound_alert_default = "Funk (the default)"
+sound_volume_feedback = "Play feedback when volume is changed"
+sound_try = "Play a Sound"
+desktop_note = "The desktop changes at once. Windows that are open keep their look until you open them again."
+
+[input]
+keyboard_switch_key = "ctrl_space"
+tap_to_click = false
+natural_scroll = false
+secondary_click = "two_fingers"
+
+[commands.screenshot]
+key = "<super> <shift> KEY_3"
+run = [
+    "sh",
+    "-c",
+    "f=\"$HOME/Desktop/Screen Shot $(date +'%Y-%m-%d at %H.%M.%S').png\"; grim \"$f\" && { wl-copy --type image/png < \"$f\"; mavernix-sound screen-capture; }",
+]
+
+[commands.screenshot_part]
+key = "<super> <shift> KEY_4"
+run = [
+    "sh",
+    "-c",
+    "f=\"$HOME/Desktop/Screen Shot $(date +'%Y-%m-%d at %H.%M.%S').png\"; grim -g \"$(slurp)\" \"$f\" && { wl-copy --type image/png < \"$f\"; mavernix-sound screen-capture; }",
+]
+
+[commands.screenshot_to_clipboard]
+key = "<ctrl> <super> <shift> KEY_3"
+run = ["sh", "-c", "grim - | wl-copy --type image/png && mavernix-sound screen-capture"]
+
+[commands.screenshot_part_to_clipboard]
+key = "<ctrl> <super> <shift> KEY_4"
+run = [
+    "sh",
+    "-c",
+    "grim -g \"$(slurp)\" - | wl-copy --type image/png && mavernix-sound screen-capture",
+]
+
+[status.volume]
+settings_label = "Sound Preferences…"
+
+[status.bluetooth]
+on_label = "Bluetooth: On"
+off_label = "Bluetooth: Off"
+turn_off_label = "Turn Bluetooth Off"
+turn_on_label = "Turn Bluetooth On"
+settings_label = "Open Bluetooth Preferences…"
+
+[status.battery]
+show_percentage = false
+charged_label = "Battery Is Charged"
+until_full_label = "%1 Until Full"
+remaining_label = "%1 Remaining"
+on_battery_label = "Power Source: Battery"
+on_adapter_label = "Power Source: Power Adapter"
+show_percentage_label = "Show Percentage"
+settings_label = "Open Energy Saver Preferences…"
+low_title = "Your battery is running low."
+low_text = "%1% left. Plug your computer into a power outlet soon."
+critical_title = "You are now running on reserve battery power."
+critical_text = "Your computer will sleep soon unless plugged into a power outlet."
+
+[app_store.words]
+# OS X's search field shows nothing until you type.
+search = ""
+
+[about]
+# The About This Computer window (mavernix-about): the original's About This
+# Mac, on a PC. Its name is the window's title and the program's name in the
+# dock.
+name = "{string:about_computer}"
+# The line under the picture: one of these at a time, a press on it shows
+# the next. In braces, facts about the machine: {os_name}, {os_version},
+# {kernel}, {host_name}, {computer}, {processor}, {memory}, {graphics},
+# {startup_disk}. A line that asks for a fact this machine does not tell
+# is left out (a system without version numbers has no {os_version}).
+# (OS X shows its version, then its build, then the serial number.)
+version_lines = ["{os_name}", "Version {os_version}", "Kernel {kernel}", "{host_name}"]
+# The rows, by the facts' names, and the rows the second button adds
+# while it has no program to start (`more_command`). OS X has Processor,
+# Memory and Startup Disk, and its second button opens a program with
+# everything else; the further rows stand in for that program.
+rows = ["processor", "memory", "startup_disk"]
+more_rows = ["graphics", "computer"]
+# What the two buttons start: a program with its arguments. The second
+# one without a program shows `more_rows` instead. OS X keeps a button
+# that has nothing to start, greyed.
+keep_idle_buttons = true
+# update_command = ["…"]
+# more_command = ["…"]
+# The closing lines, with facts in braces as above.
+footer = ["Mavernix", "A desktop for Linux, after Mac OS X 10.6"]
+
+[about.words]
+processor = "Processor"
+memory = "Memory"
+startup_disk = "Startup Disk"
+graphics = "Graphics"
+computer = "Computer"
+update = "Software Update…"
+more = "More Info…"
+
+# The menu bar and shelf can blur what is behind them; checkboxes in the Dock
+# & Menu Bar pane (menu_bar, dock_shelf) switch it on, off at first.
+[blur]
+panel = true
+dock = true
+# The theme's translucent bar is already as clear as it should be.
+panel_opacity = 1.0
+dock_opacity = 1.0
+method = "gaussian"
+iterations = 2
+degrade = 1
+offset = 1.85
+saturation = 1.0

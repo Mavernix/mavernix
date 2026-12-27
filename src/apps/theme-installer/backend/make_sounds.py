@@ -17,6 +17,8 @@ from pathlib import Path
 SOUND_THEME_NAME = "SeaLion"
 
 SYSTEM_SOUNDS = "System/Library/Components/CoreAudio.component/Contents/SharedSupport/SystemSounds"
+# Where OS X 10.6 keeps them.
+OLDER_SYSTEM_SOUNDS = "System/Library/Components/CoreAudio.component/Contents/Resources/SystemSounds"
 
 # Event name -> the installer's file, from the unpacked system's root.
 EVENT_SOUNDS = {
@@ -84,6 +86,9 @@ def main():
     event_count = 0
     for event, source_path in EVENT_SOUNDS.items():
         source = root / source_path
+        if not source.is_file():
+            older = root / source_path.replace(SYSTEM_SOUNDS, OLDER_SYSTEM_SOUNDS)
+            source = older if older.is_file() else source
         if not source.is_file() and arguments.allow_missing:
             continue
         convert(source, sounds_directory / f"{event}.wav")

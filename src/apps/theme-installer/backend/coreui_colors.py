@@ -8,6 +8,7 @@ Usage:
 CoreUI draws some parts (window title bars among them) from colours it looks
 up by number. Colours 0 to 231 are in the generic RGB table, 232 to 385 in the
 sRGB table; each entry is four doubles, red, green, blue, alpha, from 0 to 1.
+OS X 10.6's CoreUI has a single table, all of it generic RGB.
 The file is only read, never run.
 """
 
@@ -22,6 +23,10 @@ from macho import MachO
 # Names of the two tables in CoreUI's symbol table.
 GENERIC_RGB_TABLE = "__CUIColorGetComponents.kGenericRGBColorTable"
 SRGB_TABLE = "__CUIColorGetComponents.kSRGBColorTable"
+
+# The one table of OS X 10.6, and how many colours it holds.
+SINGLE_TABLE = "__ZZ22_CUIColorGetComponentslPbE11kColorTable"
+SINGLE_TABLE_LENGTH = 255
 
 HIGHEST_COLOR_NUMBER = 0x181
 # Numbers from here on are in the sRGB table.
@@ -47,12 +52,17 @@ def to_hex(red, green, blue):
 
 
 def read_colors(binary):
-    generic_table = address_of(binary, GENERIC_RGB_TABLE)
-    srgb_table = address_of(binary, SRGB_TABLE)
+    if any(symbol.name == SINGLE_TABLE for symbol in binary.symbols):
+        generic_table, srgb_table = address_of(binary, SINGLE_TABLE), None
+        count = SINGLE_TABLE_LENGTH
+    else:
+        generic_table = address_of(binary, GENERIC_RGB_TABLE)
+        srgb_table = address_of(binary, SRGB_TABLE)
+        count = HIGHEST_COLOR_NUMBER + 1
 
     colors = []
-    for number in range(HIGHEST_COLOR_NUMBER + 1):
-        if number < FIRST_SRGB_NUMBER:
+    for number in range(count):
+        if srgb_table is None or number < FIRST_SRGB_NUMBER:
             entry_address = generic_table + number * ENTRY.size
             color_space = "generic RGB"
         else:
