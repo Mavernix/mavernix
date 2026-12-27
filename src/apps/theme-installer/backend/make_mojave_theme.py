@@ -87,6 +87,12 @@ VARIANT_DEFAULTS = {
         "panel_fill": "#f4f4f6",
         "panel_separator": "#b4b4b8",
         "window_rim_top": "#00000026",
+        "window_rim_sides": "#00000042",
+        "window_rim_bottom": "#00000054",
+        "window_rim_inactive_top": "#0000001c",
+        "window_rim_inactive_sides": "#0000002b",
+        "window_rim_inactive_bottom": "#00000029",
+        "window_inner_rim_lines": "",
         "panel_highlight": "#ffffff59",
         "panel_text": "#000000",
         "menu_bg": "#f4f4f6cc",
@@ -166,6 +172,12 @@ VARIANT_DEFAULTS = {
         "panel_fill": "#1c1c1e",
         "panel_separator": "#0a0a0b",
         "window_rim_top": "#00000059",
+        "window_rim_sides": "#00000099",
+        "window_rim_bottom": "#000000b3",
+        "window_rim_inactive_top": "#00000073",
+        "window_rim_inactive_sides": "#00000066",
+        "window_rim_inactive_bottom": "#00000080",
+        "window_inner_rim_lines": 'inner_rim          = ["#ffffff38", "#ffffff2e", "#ffffff29"]\ninner_rim_inactive = ["#ffffff24", "#ffffff1c", "#ffffff18"]\n',
         "panel_highlight": "#ffffff18",
         "panel_text": "#ffffff",
         "menu_bg": "#28282acc",
@@ -1339,8 +1351,9 @@ resize_grip_in_title_bar = 3
 resize_corner = 15
 corner_radius = 6
 bottom_corner_radius = 5
-rim          = ["{palette["window_rim_top"]}", "#00000042", "#00000054"]
-rim_inactive = ["#ffffff14", "#00000028", "#00000028"]
+rim          = ["{palette["window_rim_top"]}", "{palette["window_rim_sides"]}", "{palette["window_rim_bottom"]}"]
+rim_inactive = ["{palette["window_rim_inactive_top"]}", "{palette["window_rim_inactive_sides"]}", "{palette["window_rim_inactive_bottom"]}"]
+{palette["window_inner_rim_lines"]}
 
 [window.snap_preview]
 color = "#0a60ff33"

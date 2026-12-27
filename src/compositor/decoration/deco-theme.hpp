@@ -88,6 +88,15 @@ class decoration_theme_t
     /** The rim's bottom, like the top turned upside down. */
     cairo_surface_t *render_rim_bottom(int width, int height, double scale, bool active) const;
 
+    /** @return Whether the theme has an inner hairline rim for windows in this state. */
+    bool has_inner_rim(bool active) const;
+    /** The colour of one part of the inner rim. Only valid if has_inner_rim(). */
+    wf::color_t get_inner_rim_color(rim_part_t part, bool active) const;
+    /** The inner rim's top line and rounded corners; height is get_rim_corner_height(). */
+    cairo_surface_t *render_inner_rim_top(int width, int height, double scale, bool active) const;
+    /** The inner rim's bottom line and rounded corners; height is get_rim_bottom_corner_height(). */
+    cairo_surface_t *render_inner_rim_bottom(int width, int height, double scale, bool active) const;
+
     /** The title bar's fill, clipped to rounded top corners, with its frame line. */
     cairo_surface_t *render_titlebar(int width, int height, double scale, bool active) const;
 
