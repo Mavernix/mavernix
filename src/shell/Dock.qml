@@ -66,18 +66,22 @@ PanelWindow {
 
     // Publish shelf geometry as its size, screen or visibility changes.
     readonly property bool windowReflections: choices.value("dock", "window_reflections") ?? false
-    readonly property string reflectedShelf: JSON.stringify({
-        output: dock.screen?.name ?? "",
-        x: Math.round(dock.shelfEdges.left),
-        y: Math.round(dock.screen.height - dock.shelfHeight + dock.sunk * dock.restingHeight),
-        width: dock.visible && dock.shelfIsSlab ? Math.round(dock.shelfEdges.right - dock.shelfEdges.left) : 0,
-        height: dock.visible && dock.sunk < 1 ? Math.round(dock.shelfHeight) : 0,
-        opacity: dock.choices.value("dock", "window_reflection_opacity") ?? 0.35,
-        compression: dock.choices.value("dock", "window_reflection_compression") ?? 0.32,
-        slant: dock.looks.shelf.slant ?? 0.6,
-        // A whole number: the compositor reads it as one.
-        face: Math.round((dock.looks.shelf.face_height ?? 3) + (dock.looks.shelf.line_height ?? 1))
-    })
+    readonly property string reflectedShelf: {
+        if (!windowReflections)
+            return ""
+        return JSON.stringify({
+            output: dock.screen?.name ?? "",
+            x: Math.round(dock.shelfEdges.left),
+            y: Math.round(dock.screen.height - dock.shelfHeight + dock.sunk * dock.restingHeight),
+            width: dock.visible && dock.shelfIsSlab ? Math.round(dock.shelfEdges.right - dock.shelfEdges.left) : 0,
+            height: dock.visible && dock.sunk < 1 ? Math.round(dock.shelfHeight) : 0,
+            opacity: dock.choices.value("dock", "window_reflection_opacity") ?? 0.35,
+            compression: dock.choices.value("dock", "window_reflection_compression") ?? 0.32,
+            slant: dock.looks.shelf.slant ?? 0.6,
+            // A whole number: the compositor reads it as one.
+            face: Math.round((dock.looks.shelf.face_height ?? 3) + (dock.looks.shelf.line_height ?? 1))
+        })
+    }
     // Settle related bindings once per event-loop turn, including during continuous resizing.
     function sendReflectedShelf() {
         if (reflectionBridge.running) reflectionBridge.write(dock.reflectedShelf + "\n")
@@ -1005,8 +1009,12 @@ PanelWindow {
     property real sunk: inView ? 0 : 1
     Behavior on sunk {
         NumberAnimation {
-            duration: dock.hideMotion.duration_ms ?? 0
-            easing.type: ThemeValues.easing(dock.hideMotion.curve ?? "ease-in-out")
+            duration: (dock.fullscreenApplication || dock.wasFullscreen)
+                ? Math.max(dock.hideMotion.duration_ms ?? 220, 400)
+                : (dock.hideMotion.duration_ms ?? 220)
+            easing.type: (dock.fullscreenApplication || dock.wasFullscreen)
+                ? Easing.OutCubic
+                : ThemeValues.easing(dock.hideMotion.curve ?? "ease-in-out")
         }
     }
     // The contents move down, not the window: moving the window by a negative
