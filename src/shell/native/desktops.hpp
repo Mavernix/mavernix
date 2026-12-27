@@ -1,16 +1,10 @@
 // The compositor's desktops (Wayfire workspaces in one row): how many, which
-// is shown, and switching. The count is a session setting; this class only
-// moves windows out of the way before it shrinks. Only the first screen is
-// followed.
-//
-// Usage in QML:
-//   Desktops { id: desktops }
-//   desktops.show(1)        (the first desktop is 0)
-//   desktops.closeGap(1)    then, on `gapClosed`, lower the setting by one
+// is shown, fullscreen spaces, reordering, and switching.
 
 #pragma once
 
 #include <QObject>
+#include <QVariantList>
 
 #include "compositor-socket.hpp"
 
@@ -21,6 +15,9 @@ class Desktops : public QObject
     Q_PROPERTY(int current READ current NOTIFY changed)
     // In points; also the offset from one desktop to the next.
     Q_PROPERTY(qreal screenWidth READ screenWidth NOTIFY changed)
+    Q_PROPERTY(QVariantList fullscreenSpaces READ fullscreenSpaces NOTIFY changed)
+    Q_PROPERTY(bool currentHasFullscreen READ currentHasFullscreen NOTIFY changed)
+    Q_PROPERTY(bool titlebarHovered READ titlebarHovered NOTIFY titlebarHoveredChanged)
 
   public:
     explicit Desktops(QObject* parent = nullptr);
@@ -28,6 +25,9 @@ class Desktops : public QObject
     int count() const;
     int current() const;
     qreal screenWidth() const;
+    QVariantList fullscreenSpaces() const;
+    bool currentHasFullscreen() const;
+    bool titlebarHovered() const;
 
     Q_INVOKABLE void show(int index);
     // The compositor sends no event when the count changes; whoever
@@ -36,7 +36,12 @@ class Desktops : public QObject
     // Before a desktop is removed: shifts the windows of it and every later
     // desktop one to the left so that the last one is empty, then emits
     // `gapClosed`.
-    Q_INVOKABLE void closeGap(int index);
+    Q_INVOKABLE void closeGap(int index, int firstDesktop = 0);
+    // Reorders space at column `from` to column `to` on the current screen.
+    Q_INVOKABLE void moveSpace(int from, int to);
+    // Animates the top bar of server-decorated fullscreen windows on `output`.
+    Q_INVOKABLE void setFullscreenBar(
+        const QString& output, bool shown, qreal panelHeight, int durationMs, const QString& curve);
 
     // Coordinates are relative to the desktop shown.
     Q_INVOKABLE void placeWindow(int id, qreal x, qreal y, qreal windowWidth, qreal windowHeight);
@@ -47,6 +52,7 @@ class Desktops : public QObject
   signals:
     void changed();
     void gapClosed();
+    void titlebarHoveredChanged();
 
   private:
     void startWatching();
@@ -59,4 +65,7 @@ class Desktops : public QObject
     int desktopCount = 1;
     int currentDesktop = 0;
     qreal width = 0;
+    QVariantList fullscreenSpaceList;
+    bool hasFullscreenOnCurrent = false;
+    bool fullscreenTitlebarHovered = false;
 };

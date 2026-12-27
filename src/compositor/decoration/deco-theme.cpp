@@ -309,7 +309,7 @@ wf::color_t decoration_theme_t::get_border_color(bool active) const
 }
 
 cairo_surface_t*decoration_theme_t::render_titlebar(int width, int height, double scale,
-    bool active) const
+    bool active, bool square_corners) const
 {
     auto surface = cairo_image_surface_create(CAIRO_FORMAT_ARGB32, width, height);
     if ((width <= 0) || (height <= 0))
@@ -320,7 +320,7 @@ cairo_surface_t*decoration_theme_t::render_titlebar(int width, int height, doubl
     auto cr = cairo_create(surface);
     cairo_set_antialias(cr, CAIRO_ANTIALIAS_BEST);
 
-    const double radius = theme->corner_radius * scale;
+    const double radius = square_corners ? 0.0 : theme->corner_radius * scale;
     const themed::corner_radii_t top_corners = {radius, radius, 0.0, 0.0};
 
     cairo_save(cr);
@@ -374,7 +374,7 @@ cairo_surface_t*decoration_theme_t::render_titlebar(int width, int height, doubl
 
     cairo_restore(cr);
 
-    if (theme->border_width > 0)
+    if (!square_corners && (theme->border_width > 0))
     {
         const double line  = theme->border_width * scale;
         const double inset = line / 2.0;

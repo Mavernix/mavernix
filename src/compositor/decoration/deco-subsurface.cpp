@@ -5,6 +5,9 @@
 #include "wayfire/scene.hpp"
 #include "wayfire/signal-provider.hpp"
 #include "wayfire/toplevel.hpp"
+#include <algorithm>
+#include <chrono>
+#include <cmath>
 #include <memory>
 #define GLM_FORCE_RADIANS
 #include <glm/gtc/matrix_transform.hpp>
@@ -12,10 +15,12 @@
 #include <linux/input-event-codes.h>
 
 #include <wayfire/nonstd/wlroots.hpp>
+#include <wayfire/output-layout.hpp>
 #include <wayfire/output.hpp>
 #include <wayfire/seat.hpp>
 #include <wayfire/opengl.hpp>
 #include <wayfire/core.hpp>
+#include <wayfire/render-manager.hpp>
 #include <wayfire/view-transform.hpp>
 #include <wayfire/signal-definitions.hpp>
 #include <wayfire/toplevel-view.hpp>
@@ -81,7 +86,7 @@ class simple_decoration_node_t : public wf::scene::node_t, public wf::pointer_in
         bool drawn_active = false;
     } title_texture;
 
-    void update_titlebar(int width, int height, double scale, bool active)
+    void update_titlebar(int width, int height, double scale, bool active, bool square_corners)
     {
         wf::dimensions_t target_size = {
             static_cast<int32_t>(width * scale),
@@ -90,22 +95,26 @@ class simple_decoration_node_t : public wf::scene::node_t, public wf::pointer_in
 
         const bool unchanged =
             (titlebar_texture.tex.get_size() == target_size) &&
-            (titlebar_texture.drawn_active == active);
+            (titlebar_texture.drawn_active == active) &&
+            (titlebar_texture.drawn_square == square_corners);
         if (unchanged)
         {
             return;
         }
 
-        auto surface = theme.render_titlebar(target_size.width, target_size.height, scale, active);
+        auto surface = theme.render_titlebar(target_size.width, target_size.height, scale, active,
+            square_corners);
         titlebar_texture.tex = wf::owned_texture_t{surface};
         cairo_surface_destroy(surface);
         titlebar_texture.drawn_active = active;
+        titlebar_texture.drawn_square = square_corners;
     }
 
     struct
     {
         wf::owned_texture_t tex;
         bool drawn_active = false;
+        bool drawn_square = false;
     } titlebar_texture;
 
     struct shadow_piece_t
@@ -368,13 +377,132 @@ class simple_decoration_node_t : public wf::scene::node_t, public wf::pointer_in
     int current_thickness;
     int current_titlebar;
 
-    simple_decoration_node_t(wayfire_toplevel_view view, const std::string& style) :
+    bool is_fullscreen = false;
+    double fullscreen_reveal = 0.0;
+    double fullscreen_panel_height = 0.0;
+    double start_reveal = 0.0;
+    double target_reveal = 0.0;
+    std::chrono::milliseconds anim_duration{0};
+    std::chrono::steady_clock::time_point anim_started;
+    std::string anim_curve = "ease-in-out";
+    bool animating = false;
+    wf::output_t *anim_output = nullptr;
+    bool bar_hovered = false;
+    std::function<void(bool)> on_hover_changed;
+
+    static double along_curve(const std::string& curve, double t)
+    {
+        if (curve == "linear")
+        {
+            return t;
+        }
+        if (curve == "ease-in")
+        {
+            return t * t;
+        }
+        if (curve == "ease-out")
+        {
+            return t * (2.0 - t);
+        }
+        return (t < 0.5) ? (2.0 * t * t) : (1.0 - 2.0 * (1.0 - t) * (1.0 - t));
+    }
+
+    void set_bar_hovered(bool hovered)
+    {
+        if (bar_hovered == hovered)
+        {
+            return;
+        }
+        bar_hovered = hovered;
+        if (on_hover_changed)
+        {
+            on_hover_changed(bar_hovered);
+        }
+    }
+
+    void damage_fullscreen_strip(const wf::geometry_t& extra = {0, 0, 0, 0})
+    {
+        wf::geometry_t box = get_bounding_box();
+        if ((extra.width > 0) && (extra.height > 0))
+        {
+            if ((box.width > 0) && (box.height > 0))
+            {
+                const double x1 = std::min(box.x, extra.x);
+                const double y1 = std::min(box.y, extra.y);
+                const double x2 = std::max(box.x + box.width, extra.x + extra.width);
+                const double y2 = std::max(box.y + box.height, extra.y + extra.height);
+                box = {x1, y1, x2 - x1, y2 - y1};
+            } else
+            {
+                box = extra;
+            }
+        }
+
+        if ((box.width > 0) && (box.height > 0))
+        {
+            wf::scene::damage_node(shared_from_this(), box);
+        }
+    }
+
+    void stop_animation()
+    {
+        if (animating && anim_output)
+        {
+            const auto outs = wf::get_core().output_layout->get_outputs();
+            if (std::find(outs.begin(), outs.end(), anim_output) != outs.end())
+            {
+                anim_output->render->rem_effect(&next_frame);
+            }
+        }
+        animating = false;
+        anim_output = nullptr;
+    }
+
+    wf::effect_hook_t next_frame = [=] ()
+    {
+        const auto elapsed = std::chrono::steady_clock::now() - anim_started;
+        const double progress = (anim_duration.count() > 0)
+            ? std::min(1.0, std::chrono::duration<double>(elapsed) / anim_duration)
+            : 1.0;
+
+        const wf::geometry_t old_box = get_bounding_box();
+        fullscreen_reveal = start_reveal + (target_reveal - start_reveal) * along_curve(anim_curve, progress);
+        if (fullscreen_reveal <= 0.001)
+        {
+            set_bar_hovered(false);
+        }
+        update_decoration_size();
+        damage_fullscreen_strip(old_box);
+
+        if (progress < 1.0)
+        {
+            if (anim_output)
+            {
+                anim_output->render->schedule_redraw();
+            }
+            return;
+        }
+
+        fullscreen_reveal = target_reveal;
+        if (fullscreen_reveal <= 0.001)
+        {
+            layout.handle_focus_lost();
+            set_bar_hovered(false);
+        }
+        update_decoration_size();
+        damage_fullscreen_strip(old_box);
+        stop_animation();
+    };
+
+    simple_decoration_node_t(wayfire_toplevel_view view, const std::string& style,
+        std::function<void(bool)> hover_cb = nullptr) :
         node_t(false),
         theme{style},
         layout{theme, [=] (wf::geometry_t box)
         {
             wf::scene::damage_node(shared_from_this(), box + get_offset());
-        }}
+        }},
+        on_hover_changed(std::move(hover_cb))
     {
         this->_view = view->weak_from_this();
         view->connect(&title_set);
@@ -392,15 +520,124 @@ class simple_decoration_node_t : public wf::scene::node_t, public wf::pointer_in
         update_decoration_size();
     }
 
+    ~simple_decoration_node_t() override
+    {
+        stop_animation();
+        bar_hovered = false;
+    }
+
+    void set_fullscreen_reveal(bool shown, double panel_height, int duration_ms, const std::string& curve)
+    {
+        auto view = _view.lock();
+        if (!view || !view->toplevel()->current().fullscreen)
+        {
+            stop_fullscreen_reveal();
+            return;
+        }
+
+        const double wanted = shown ? 1.0 : 0.0;
+        if ((std::abs(fullscreen_panel_height - panel_height) < 0.5) &&
+            (std::abs(target_reveal - wanted) < 0.001) &&
+            (animating || (std::abs(fullscreen_reveal - wanted) < 0.001)))
+        {
+            return;
+        }
+
+        const wf::geometry_t old_box = get_bounding_box();
+        fullscreen_panel_height = panel_height;
+        start_reveal = fullscreen_reveal;
+        target_reveal = wanted;
+        anim_duration = std::chrono::milliseconds(std::max(0, duration_ms));
+        anim_started = std::chrono::steady_clock::now();
+        anim_curve = curve;
+
+        if (!shown)
+        {
+            set_bar_hovered(false);
+        }
+
+        if (anim_duration.count() <= 0)
+        {
+            stop_animation();
+            fullscreen_reveal = target_reveal;
+            if (fullscreen_reveal <= 0.001)
+            {
+                layout.handle_focus_lost();
+            }
+            update_decoration_size();
+            damage_fullscreen_strip(old_box);
+            return;
+        }
+
+        wf::output_t *out = view->get_output();
+        if (!out)
+        {
+            stop_animation();
+            fullscreen_reveal = target_reveal;
+            update_decoration_size();
+            damage_fullscreen_strip(old_box);
+            return;
+        }
+
+        if (animating && (anim_output != out))
+        {
+            stop_animation();
+        }
+        if (!animating)
+        {
+            anim_output = out;
+            anim_output->render->add_effect(&next_frame, wf::OUTPUT_EFFECT_PRE);
+            animating = true;
+        }
+        update_decoration_size();
+        damage_fullscreen_strip(old_box);
+        out->render->schedule_redraw();
+    }
+
+    void stop_fullscreen_reveal()
+    {
+        const wf::geometry_t old_box = get_bounding_box();
+        stop_animation();
+        fullscreen_reveal = 0.0;
+        target_reveal = 0.0;
+        start_reveal = 0.0;
+        layout.handle_focus_lost();
+        set_bar_hovered(false);
+        update_decoration_size();
+        damage_fullscreen_strip(old_box);
+    }
+
     wf::pointf_t get_offset()
     {
+        if (is_fullscreen)
+        {
+            const double tb_h = theme.get_top_margin();
+            return {0.0, std::round((fullscreen_panel_height + tb_h) * fullscreen_reveal - tb_h)};
+        }
         return {(double)-current_thickness, (double)-current_titlebar};
     }
 
     void render(const wf::scene::render_instruction_t& data)
     {
+        if (is_fullscreen && (current_titlebar <= 0))
+        {
+            return;
+        }
+
+        wf::scene::render_instruction_t pass_data = data;
+        if (is_fullscreen)
+        {
+            const double min_y = std::round(fullscreen_panel_height * fullscreen_reveal);
+            wf::regionf_t pass_damage = data.damage & wf::geometry_t{0.0, min_y, (double)size.width, (double)size.height};
+            if (pass_damage.empty())
+            {
+                return;
+            }
+            pass_data.damage = std::move(pass_damage);
+        }
+
         auto origin = get_offset();
-        const double scale = data.target.scale;
+        const double scale = pass_data.target.scale;
 
         bool activated = false;
         if (auto view = _view.lock())
@@ -409,22 +646,22 @@ class simple_decoration_node_t : public wf::scene::node_t, public wf::pointer_in
         }
 
         /* The shadow first: everything else lies on top of it. */
-        if ((current_titlebar > 0) && theme.has_shadow())
+        if (!is_fullscreen && (current_titlebar > 0) && theme.has_shadow())
         {
-            render_shadow(data, origin, activated);
+            render_shadow(pass_data, origin, activated);
         }
 
         if (current_titlebar > 0)
         {
             wf::geometry_t titlebar_geometry{origin.x, origin.y,
                 (double)size.width, (double)current_titlebar};
-            update_titlebar(size.width, current_titlebar, scale, activated);
-            data.pass->add_texture(titlebar_texture.tex.get_texture(), data.target,
-                titlebar_geometry, data.damage);
+            update_titlebar(size.width, current_titlebar, scale, activated, is_fullscreen);
+            pass_data.pass->add_texture(titlebar_texture.tex.get_texture(), pass_data.target,
+                titlebar_geometry, pass_data.damage);
         }
 
         /* The top part of the frame line belongs to the title bar's picture. */
-        if (current_thickness > 0)
+        if (!is_fullscreen && (current_thickness > 0))
         {
             const wf::color_t line_color = theme.get_border_color(activated);
             const double below_titlebar  = origin.y + current_titlebar;
@@ -439,13 +676,13 @@ class simple_decoration_node_t : public wf::scene::node_t, public wf::pointer_in
 
             for (const auto& line : {left_line, right_line, bottom_line})
             {
-                data.pass->add_rect(line_color, data.target, line, data.damage);
+                pass_data.pass->add_rect(line_color, pass_data.target, line, pass_data.damage);
             }
         }
 
-        if ((current_titlebar > 0) && theme.has_rim(activated))
+        if (!is_fullscreen && (current_titlebar > 0) && theme.has_rim(activated))
         {
-            render_rim(data, origin, activated);
+            render_rim(pass_data, origin, activated);
         }
 
         /* Draw title & buttons */
@@ -462,12 +699,12 @@ class simple_decoration_node_t : public wf::scene::node_t, public wf::pointer_in
                     window_center);
                 if (title_texture.tex.get_texture() != NULL)
                 {
-                    data.pass->add_texture(title_texture.tex.get_texture(), data.target,
-                        title_geometry, data.damage);
+                    pass_data.pass->add_texture(title_texture.tex.get_texture(), pass_data.target,
+                        title_geometry, pass_data.damage);
                 }
             } else // button
             {
-                item->as_button().render(data, item->get_geometry() + origin);
+                item->as_button().render(pass_data, item->get_geometry() + origin);
             }
         }
     }
@@ -547,6 +784,16 @@ class simple_decoration_node_t : public wf::scene::node_t, public wf::pointer_in
 
     wf::geometry_t get_bounding_box() override
     {
+        if (is_fullscreen)
+        {
+            if (current_titlebar <= 0)
+            {
+                return {0, 0, 0, 0};
+            }
+            const wf::pointf_t origin = get_offset();
+            return wf::geometry_t{0.0, origin.y - 2.0, (double)size.width, (double)current_titlebar + 4.0};
+        }
+
         // Includes the rim, the shadow and the undrawn resize strip: a press
         // is only looked for inside this box.
         const double drawn_outside = theme.has_shadow()
@@ -560,12 +807,17 @@ class simple_decoration_node_t : public wf::scene::node_t, public wf::pointer_in
     /* wf::compositor_surface_t implementation */
     void handle_pointer_enter(wf::pointf_t point) override
     {
+        if (is_fullscreen)
+        {
+            set_bar_hovered(true);
+        }
         point -= get_offset();
         layout.handle_motion(point.x, point.y);
     }
 
     void handle_pointer_leave() override
     {
+        set_bar_hovered(false);
         layout.handle_focus_lost();
     }
 
@@ -611,6 +863,19 @@ class simple_decoration_node_t : public wf::scene::node_t, public wf::pointer_in
     {
         if (auto view = _view.lock())
         {
+            if (view->toplevel()->current().fullscreen)
+            {
+                if (action.action == wf::decor::DECORATION_ACTION_CLOSE)
+                {
+                    return view->close();
+                }
+                if (action.action == wf::decor::DECORATION_ACTION_TOGGLE_FULLSCREEN)
+                {
+                    return wf::get_core().default_wm->fullscreen_request(view, view->get_output(), false);
+                }
+                return;
+            }
+
             switch (action.action)
             {
               case wf::decor::DECORATION_ACTION_MOVE:
@@ -679,11 +944,9 @@ class simple_decoration_node_t : public wf::scene::node_t, public wf::pointer_in
             view->damage();
             size = dims;
             layout.set_fixed_size(has_fixed_size(view));
+            layout.set_fullscreen(view->toplevel()->current().fullscreen);
             layout.resize(size.width, size.height);
-            if (!view->toplevel()->current().fullscreen)
-            {
-                this->cached_region = layout.calculate_region();
-            }
+            update_decoration_size();
 
             view->damage();
         }
@@ -700,12 +963,23 @@ class simple_decoration_node_t : public wf::scene::node_t, public wf::pointer_in
 
     void update_decoration_size()
     {
-        bool fullscreen = _view.lock()->toplevel()->current().fullscreen;
-        if (fullscreen)
+        auto view = _view.lock();
+        if (!view)
+        {
+            return;
+        }
+        is_fullscreen = view->toplevel()->current().fullscreen;
+        layout.set_fullscreen(is_fullscreen);
+        layout.resize(size.width, size.height);
+        if (is_fullscreen)
         {
             current_thickness = 0;
-            current_titlebar  = 0;
+            current_titlebar  = (fullscreen_reveal > 0.001) ? theme.get_top_margin() : 0;
             this->cached_region.clear();
+            if (current_titlebar > 0)
+            {
+                this->cached_region |= wf::geometry_t{0.0, 0.0, (double)size.width, (double)current_titlebar};
+            }
         } else
         {
             current_thickness = theme.get_border_size();
@@ -716,14 +990,20 @@ class simple_decoration_node_t : public wf::scene::node_t, public wf::pointer_in
 };
 
 wf::simple_decorator_t::simple_decorator_t(wayfire_toplevel_view view, bool tool_bar_joined,
-    const std::string& style)
+    const std::string& style, std::function<void(bool)> hover_callback)
 {
     this->view = view;
     view_while_alive = view->weak_from_this();
-    deco = std::make_shared<simple_decoration_node_t>(view, style);
+    deco = std::make_shared<simple_decoration_node_t>(view, style, std::move(hover_callback));
     deco->theme.set_tool_bar_joined(tool_bar_joined);
     deco->resize(wf::dimensions(view->get_pending_geometry()));
-    wf::scene::add_back(view->get_surface_root_node(), deco);
+    if (view->toplevel()->current().fullscreen)
+    {
+        wf::scene::add_front(view->get_surface_root_node(), deco);
+    } else
+    {
+        wf::scene::add_back(view->get_surface_root_node(), deco);
+    }
 
     if (deco->theme.get_bottom_corner_radius() > 0)
     {
@@ -750,12 +1030,32 @@ wf::simple_decorator_t::simple_decorator_t(wayfire_toplevel_view view, bool tool
     on_view_fullscreen = [this] (auto)
     {
         update_corner_clip();
-        deco->update_decoration_size();
-        if (!this->view->toplevel()->current().fullscreen)
+        if (this->view->toplevel()->current().fullscreen)
         {
-            deco->resize(wf::dimensions(this->view->get_geometry()));
+            wf::scene::readd_front(this->view->get_surface_root_node(), deco);
+        } else
+        {
+            wf::scene::readd_back(this->view->get_surface_root_node(), deco);
         }
+        deco->stop_fullscreen_reveal();
+        deco->resize(wf::dimensions(this->view->get_geometry()));
     };
+}
+
+void wf::simple_decorator_t::set_fullscreen_reveal(bool shown, double panel_height,
+    int duration_ms, const std::string& curve)
+{
+    deco->set_fullscreen_reveal(shown, panel_height, duration_ms, curve);
+}
+
+void wf::simple_decorator_t::stop_fullscreen_reveal()
+{
+    deco->stop_fullscreen_reveal();
+}
+
+bool wf::simple_decorator_t::is_fullscreen_bar_hovered() const
+{
+    return deco->bar_hovered;
 }
 
 wf::simple_decorator_t::~simple_decorator_t()

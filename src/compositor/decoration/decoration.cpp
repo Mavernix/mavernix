@@ -1,9 +1,15 @@
+#include <wayfire/output-layout.hpp>
+#include <wayfire/output.hpp>
 #include <wayfire/per-output-plugin.hpp>
+#include <wayfire/plugin.hpp>
+#include <wayfire/plugins/common/shared-core-data.hpp>
+#include <wayfire/plugins/ipc/ipc-helpers.hpp>
+#include <wayfire/plugins/ipc/ipc-method-repository.hpp>
+#include <wayfire/seat.hpp>
 #include <wayfire/view.hpp>
 #include <wayfire/workarea.hpp>
 #include <wayfire/matcher.hpp>
 #include <wayfire/workspace-set.hpp>
-#include <wayfire/output.hpp>
 #include <wayfire/signal-definitions.hpp>
 #include <wayfire/txn/transaction-manager.hpp>
 
@@ -14,9 +20,11 @@ extern "C"
 #include <wlr/types/wlr_xdg_decoration_v1.h>
 }
 
+#include <algorithm>
 #include <cstdlib>
 #include <fstream>
 #include <sstream>
+#include <vector>
 
 #include "deco-subsurface.hpp"
 #include "wayfire/core.hpp"
@@ -60,6 +68,110 @@ class wayfire_decoration : public wf::plugin_interface_t
     wf::option_wrapper_t<bool> force_preferred_mode{"workarounds/force_preferred_decoration_mode"};
     wf::option_wrapper_t<std::string> style_apps{"themed-decoration/style_apps"};
     std::string looks_in_use;
+
+    wf::shared_data::ref_ptr_t<wf::ipc::method_repository_t> ipc_repo;
+    std::vector<wf::ipc::client_interface_t*> watchers;
+    bool last_hover_state = false;
+
+    void broadcast_hover_state()
+    {
+        bool any_hovered = false;
+        for (auto& view : wf::get_core().get_all_views())
+        {
+            auto toplevel = wf::toplevel_cast(view);
+            if (!toplevel)
+            {
+                continue;
+            }
+            if (auto deco = toplevel->toplevel()->get_data<wf::simple_decorator_t>())
+            {
+                if (deco->is_fullscreen_bar_hovered())
+                {
+                    any_hovered = true;
+                    break;
+                }
+            }
+        }
+        if (any_hovered == last_hover_state)
+        {
+            return;
+        }
+        last_hover_state = any_hovered;
+        if (watchers.empty())
+        {
+            return;
+        }
+        wf::json_t msg;
+        msg["event"] = "fullscreen-titlebar-hover";
+        msg["hovered"] = any_hovered;
+        for (auto *client : watchers)
+        {
+            client->send_json(msg);
+        }
+    }
+
+    wf::ipc::method_callback_full on_watch = [=] (const wf::json_t&, wf::ipc::client_interface_t *client)
+    {
+        if (std::find(watchers.begin(), watchers.end(), client) == watchers.end())
+        {
+            watchers.push_back(client);
+            wf::json_t msg;
+            msg["event"] = "fullscreen-titlebar-hover";
+            msg["hovered"] = last_hover_state;
+            client->send_json(msg);
+        }
+        return wf::ipc::json_ok();
+    };
+
+    wf::ipc::method_callback on_set_fullscreen_bar = [=] (const wf::json_t& data)
+    {
+        const std::string output_name = wf::ipc::json_get_optional_string(data, "output").value_or("");
+        const bool shown = wf::ipc::json_get_optional_bool(data, "shown").value_or(false);
+        const double panel_height = wf::ipc::json_get_optional_double(data, "panel_height").value_or(0.0);
+        const int duration_ms = int(wf::ipc::json_get_optional_int64(data, "duration_ms").value_or(0));
+        const std::string curve = wf::ipc::json_get_optional_string(data, "curve").value_or("ease-in-out");
+
+        wf::output_t *out = nullptr;
+        if (!output_name.empty())
+        {
+            out = wf::get_core().output_layout->find_output(output_name);
+        }
+        if (!out)
+        {
+            out = wf::get_core().seat->get_active_output();
+        }
+        if (!out)
+        {
+            return wf::ipc::json_error("unknown output");
+        }
+
+        auto wset = out->wset();
+        const auto cur_ws = wset->get_current_workspace();
+        for (auto& view : wset->get_views(wf::WSET_MAPPED_ONLY))
+        {
+            auto deco = view->toplevel()->get_data<wf::simple_decorator_t>();
+            if (!deco)
+            {
+                continue;
+            }
+            const bool on_current = (wset->get_view_main_workspace(view) == cur_ws);
+            const bool want_bar = shown && on_current && view->toplevel()->current().fullscreen;
+            deco->set_fullscreen_reveal(want_bar, panel_height, duration_ms, curve);
+        }
+        return wf::ipc::json_ok();
+    };
+
+    wf::signal::connection_t<wf::ipc::client_disconnected_signal> on_client_disconnected =
+        [=] (wf::ipc::client_disconnected_signal *ev)
+    {
+        watchers.erase(std::remove(watchers.begin(), watchers.end(), ev->client), watchers.end());
+    };
+
+    wf::signal::connection_t<wf::view_unmapped_signal> on_view_unmapped =
+        [=] (wf::view_unmapped_signal*)
+    {
+        broadcast_hover_state();
+    };
 
     /** What frames are made from: a change of it needs new ones. */
     std::string wanted_looks()
@@ -151,6 +263,10 @@ class wayfire_decoration : public wf::plugin_interface_t
         wf::get_core().connect(&on_view_tiled);
         looks_in_use = wanted_looks();
         wf::get_core().connect(&on_config_reloaded);
+        wf::get_core().connect(&on_view_unmapped);
+        ipc_repo->register_method("themed-decoration/watch", on_watch);
+        ipc_repo->register_method("themed-decoration/set-fullscreen-bar", on_set_fullscreen_bar);
+        ipc_repo->connect(&on_client_disconnected);
 
         for (auto& view : wf::get_core().get_all_views())
         {
@@ -180,6 +296,11 @@ class wayfire_decoration : public wf::plugin_interface_t
 
     void fini() override
     {
+        on_view_unmapped.disconnect();
+        on_client_disconnected.disconnect();
+        ipc_repo->unregister_method("themed-decoration/set-fullscreen-bar");
+        ipc_repo->unregister_method("themed-decoration/watch");
+        watchers.clear();
         for (auto view : wf::get_core().get_all_views())
         {
             if (auto toplevel = wf::toplevel_cast(view))
@@ -252,7 +373,8 @@ class wayfire_decoration : public wf::plugin_interface_t
 
         toplevel->store_data(std::make_unique<wf::simple_decorator_t>(view,
             joined_views.matches(view) || app_asks_to_join(view->get_app_id()),
-            style_of(view->get_app_id())));
+            style_of(view->get_app_id()),
+            [this] (bool) { broadcast_hover_state(); }));
         auto deco     = toplevel->get_data<wf::simple_decorator_t>();
         auto& pending = toplevel->pending();
         pending.margins = deco->get_margins(pending);
@@ -277,6 +399,7 @@ class wayfire_decoration : public wf::plugin_interface_t
         }
 
         pending.margins = {0, 0, 0, 0};
+        broadcast_hover_state();
     }
 
     bool is_toplevel_decorated(const std::shared_ptr<wf::toplevel_t>& toplevel)

@@ -89,7 +89,8 @@ class decoration_theme_t
     cairo_surface_t *render_rim_bottom(int width, int height, double scale, bool active) const;
 
     /** The title bar's fill, clipped to rounded top corners, with its frame line. */
-    cairo_surface_t *render_titlebar(int width, int height, double scale, bool active) const;
+    cairo_surface_t *render_titlebar(int width, int height, double scale, bool active,
+        bool square_corners = false) const;
 
     /**
      * @param preferred_center Where a centred title's middle should be: the

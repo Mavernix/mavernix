@@ -3,6 +3,8 @@
 
 #include "wayfire/object.hpp"
 #include "wayfire/toplevel.hpp"
+#include <functional>
+#include <string>
 #include <wayfire/signal-definitions.hpp>
 #include <wayfire/toplevel-view.hpp>
 
@@ -32,9 +34,14 @@ class simple_decorator_t : public wf::custom_data_t
   public:
     /** @param tool_bar_joined  The window matches the plugin's joined_views.
      *  @param style            The theme's window style for it; empty for the ordinary one. */
-    simple_decorator_t(wayfire_toplevel_view view, bool tool_bar_joined, const std::string& style);
+    simple_decorator_t(wayfire_toplevel_view view, bool tool_bar_joined, const std::string& style,
+        std::function<void(bool)> hover_callback = nullptr);
     ~simple_decorator_t();
     wf::decoration_margins_t get_margins(const wf::toplevel_state_t& state);
+
+    void set_fullscreen_reveal(bool shown, double panel_height, int duration_ms, const std::string& curve);
+    void stop_fullscreen_reveal();
+    bool is_fullscreen_bar_hovered() const;
 };
 }
 
