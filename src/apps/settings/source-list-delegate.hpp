@@ -1,4 +1,4 @@
-// How the Extensions and App Icons panes draw their list rows: an icon, a
+// How the Extensions pane draws its list rows: an icon, a
 // title and an optional smaller line, or a small bold group heading.
 // Background and highlight are left to the style.
 

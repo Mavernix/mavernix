@@ -1,0 +1,12 @@
+api = 1
+title = "Qt Programs"
+summary = "Qt programs are drawn in the desktop's look. Shows after the next login."
+area = "App Style"
+
+[variants.off]
+title = "Their own look"
+set = { qt = { use_theme = false } }
+
+[variants.on]
+title = "The desktop's look"
+set = { qt = { use_theme = true } }

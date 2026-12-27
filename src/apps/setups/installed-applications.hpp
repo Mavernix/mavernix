@@ -1,5 +1,5 @@
 // The applications installed on this computer, as their desktop entries
-// describe them: what the App Icons pane lists.
+// describe them: what the Icons page lists.
 
 #pragma once
 

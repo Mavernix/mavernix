@@ -4,9 +4,9 @@
 moc_sources = qt.compile_moc(
     headers: ['settings-window.hpp', 'overview.hpp', 'dock-pane.hpp', 'desktop-pane.hpp', 'theme-pane.hpp', 'sound-pane.hpp',
         'trackpad-pane.hpp', 'mouse-pane.hpp', 'network-pane.hpp', 'picture-chooser.hpp', 'energy-pane.hpp', 'display-pane.hpp',
-        'desktops-pane.hpp', 'windows-pane.hpp', 'toolkits-pane.hpp', 'extensions-pane.hpp', 'source-list-delegate.hpp', 'bluetooth-pane.hpp',
-        'icons-pane.hpp', 'keyboard-pane.hpp', 'defaults-pane.hpp', 'shortcut-editor.hpp', 'program-shortcut-dialog.hpp',
-        'shortcut-recorder.hpp', 'compositor-link.hpp', 'input-sources-pane.hpp', 'icon-chooser.hpp', 'startup-pane.hpp', 'display-modes.hpp', 'screen-arrangement.hpp'],
+        'desktops-pane.hpp', 'windows-pane.hpp', 'moved-pane.hpp', 'extensions-pane.hpp', 'source-list-delegate.hpp', 'bluetooth-pane.hpp',
+        'keyboard-pane.hpp', 'defaults-pane.hpp', 'shortcut-editor.hpp', 'program-shortcut-dialog.hpp',
+        'shortcut-recorder.hpp', 'compositor-link.hpp', 'input-sources-pane.hpp', 'startup-pane.hpp', 'display-modes.hpp', 'screen-arrangement.hpp'],
     dependencies: qt_widgets,
 )
 
@@ -30,14 +30,10 @@ executable(
         'panel-modes.cpp',
         'desktops-pane.cpp',
         'windows-pane.cpp',
-        'toolkits-pane.cpp',
+        'moved-pane.cpp',
         'extensions-pane.cpp',
         'source-list-delegate.cpp',
         'bluetooth-pane.cpp',
-        'icons-pane.cpp',
-        'icon-chooser.cpp',
-        'icon-theme-names.cpp',
-        'installed-applications.cpp',
         'sound-devices.cpp',
         'pane-parts.cpp',
         'pane-resets.cpp',

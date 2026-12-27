@@ -14,6 +14,7 @@
 #include <QPixmap>
 #include <QStackedWidget>
 #include <QPropertyAnimation>
+#include <QProcess>
 #include <QPushButton>
 #include <QRegularExpression>
 #include <QScreen>
@@ -43,11 +44,10 @@
 #include "pane-resets.hpp"
 #include "extensions-pane.hpp"
 #include "theme-pane.hpp"
-#include "icons-pane.hpp"
 #include "mouse-pane.hpp"
+#include "moved-pane.hpp"
 #include "network-pane.hpp"
 #include "trackpad-pane.hpp"
-#include "toolkits-pane.hpp"
 #include "windows-pane.hpp"
 
 // A small magnifying glass in one colour, for the search field: icon themes'
@@ -110,6 +110,15 @@ static const KnownPane known_panes[] = {
     {"defaults", "applications-other", "Default Apps", "default programs browser mail open with"},
     {"startup", "preferences-system-startup", "Startup", "login autostart start programs items"},
 };
+
+// The icon themes the user picked for programs and for the Dock and menu bar
+// (in Setups), as their file holds them now.
+static QStringList icon_theme_choices(const Choices& choices)
+{
+    const QString table = QStringLiteral("icons");
+    return {choices.current(table, QStringLiteral("programs")).toString(),
+        choices.current(table, QStringLiteral("dock_and_menu_bar")).toString()};
+}
 
 SettingsWindow::SettingsWindow(Choices& choices) : choices(choices)
 {
@@ -334,17 +343,10 @@ void SettingsWindow::restoreDefaults(const QString& name)
     {
         return;
     }
-    // The icon themes are the choices here that the session must rewrite its
-    // files for at once; the others are read at the next login or by the shell.
-    const QStringList icon_themes = icon_theme_choices(choices);
     const QString problem = choices.remove(pane_choices(name));
     if (!problem.isEmpty())
     {
         QMessageBox::warning(this, windowTitle(), problem);
-    }
-    if (icon_theme_choices(choices) != icon_themes)
-    {
-        apply_icon_theme(choices);
     }
     remakePane(name);
 }
@@ -362,8 +364,8 @@ void SettingsWindow::resetAll()
     {
         return;
     }
-    // As in restoreDefaults; this also covers an icon theme picked just
-    // before, whose wait to apply ends with its pane.
+    // The icon themes are what the session must rewrite its files for at
+    // once; the rest is read at the next login or by the shell.
     const QStringList icon_themes = icon_theme_choices(choices);
     const QString problem = choices.removeAll();
     if (!problem.isEmpty())
@@ -372,7 +374,8 @@ void SettingsWindow::resetAll()
     }
     if (icon_theme_choices(choices) != icon_themes)
     {
-        apply_icon_theme(choices);
+        // As a switch to the running desktop does.
+        QProcess::startDetached(QStringLiteral("mavernix-switch"), {choices.runningDesktop()});
     }
     for (const QString& name : pane_widgets.keys())
     {
@@ -446,7 +449,7 @@ QWidget* SettingsWindow::makePane(const QString& name)
     }
     if (name == QLatin1String("icons"))
     {
-        return new IconsPane(choices);
+        return new MovedPane(choices, name, QStringLiteral("icons"));
     }
     if (name == QLatin1String("theme"))
     {
@@ -494,7 +497,7 @@ QWidget* SettingsWindow::makePane(const QString& name)
     }
     if (name == QLatin1String("toolkits"))
     {
-        return new ToolkitsPane(choices);
+        return new MovedPane(choices, name, QStringLiteral("style"));
     }
     if (name == QLatin1String("bluetooth"))
     {

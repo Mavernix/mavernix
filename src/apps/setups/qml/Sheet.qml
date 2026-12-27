@@ -22,11 +22,13 @@ Item {
     // What a sheet shows beside its texts, between them and the name.
     default property alias content: extra.data
     property int boxWidth: 420
+    // Off for one that only tells something.
+    property bool asks: true
     signal accepted()
     signal refused()
 
     readonly property var looks: window.buttonLooks
-    readonly property bool answerable: !wantsName || name !== ""
+    property bool answerable: !wantsName || name !== ""
 
     anchors.fill: parent
     visible: open || box.y > -box.height
@@ -132,6 +134,7 @@ Item {
                 anchors.right: parent.right
                 spacing: sheet.window.buttonGap
                 ThemedButton {
+                    visible: sheet.asks
                     window: sheet.window
                     text: sheet.window.word("cancel", "Cancel")
                     onClicked: sheet.refused()

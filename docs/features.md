@@ -48,6 +48,10 @@ Each choice should have one obvious place:
 - **Setups** is about what makes one desktop different from another: how
   windows, the Dock and the overview behave, and what programs look like.
 
+Icons are a setup's own: the icon themes, and the icon and name given to single
+apps (Setups, Icons). "Use Icons From…" copies those of another setup. In
+System Preferences, App Icons & Names and App Style only lead to Setups.
+
 The Dock's size, magnification and hiding are in both, because the Dock pane
 is where anybody looks for them. Both places change the same value.
 
@@ -196,6 +200,28 @@ What the user changes is kept per setup, in `~/.config/mavernix/NAME.json`;
 (keyboard, pointer, screens, power, the programs in the Dock and so on:
 `SHARED_TABLES` and `SHARED_KEYS` in `src/session/user_choices.py`) goes along
 from one setup to the next.
+
+## A setup for others
+
+**Export…** writes a setup as a file, **Import…** in the gallery adds one
+(`src/session/share_setups.py`). It is a `setup.toml`; with the user's own icon
+pictures, which the export asks about, a zip archive of it and a folder
+`icons/`.
+
+- In it: the features, the look settings in `PORTABLE`, words, `behaves_as`,
+  icons and names of apps. Every `set` key of a feature goes along by itself; a
+  new setting that is no feature's needs a line in `PORTABLE`.
+- Not in it: `SHARED_TABLES` and `SHARED_KEYS`, anything that names a program,
+  the user's own desktop picture, icon themes and variants of one's own (only
+  their names). A picture from an imported theme is named, not copied.
+- An import takes nothing else either, whatever the file says, since it comes
+  from somebody else.
+- A missing theme, a damaged file or one from a newer format ends the import
+  before anything is written. Smaller gaps are listed, with what is used
+  instead, and the user decides. Then the session's scripts try the setup in a
+  folder of its own; only one that would start is added.
+- It is always a new setup, with its dark look if the theme has one. Its
+  pictures are in `~/.local/share/mavernix/setup-icons/NAME/`.
 
 ## Words
 

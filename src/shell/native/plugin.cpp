@@ -34,7 +34,7 @@
 #include "window-pictures.hpp"
 
 // The shell's own icon theme, which the user may pick apart from the
-// programs' (Settings, App Style). Set here, inside the shell alone: the
+// programs' (Setups, Icons). Set here, inside the shell alone: the
 // environment's QT_QPA_SYSTEM_ICON_THEME stays the programs', as the Dock
 // hands its environment to every program it starts. This runs as shell.qml
 // is read, before any icon is drawn.

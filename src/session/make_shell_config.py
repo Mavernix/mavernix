@@ -142,7 +142,7 @@ def main():
         sys.exit(f"make_shell_config: {arguments.config} does not name a theme")
     theme_dir = find_theme(config["theme"])
     theme = load_toml(theme_dir / "theme.toml")
-    # The icon themes picked in Settings, App Style, each in the theme's place.
+    # The icon themes picked in Setups, Icons, each in the theme's place.
     picked_icons = config.get("icons", {})
     shell_theme = usable_icon_theme(theme, theme_dir, picked_icons.get("dock_and_menu_bar"))
 

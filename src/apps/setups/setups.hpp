@@ -19,6 +19,8 @@ class Setups : public QObject
     Q_PROPERTY(QVariantList all READ all NOTIFY changed)
     // The versions of Mac OS X a new setup can start as.
     Q_PROPERTY(QStringList versions READ versions NOTIFY changed)
+    // The programs left out of the application grid, in every setup.
+    Q_PROPERTY(QStringList hiddenApps READ hiddenApps NOTIFY changed)
     // The desktop that runs: a setup's name, or one of its appearances'.
     Q_PROPERTY(QString running READ running NOTIFY changed)
     Q_PROPERTY(bool busy READ busy NOTIFY busyChanged)
@@ -29,6 +31,7 @@ class Setups : public QObject
 
     QVariantList all() const { return setup_list; }
     QStringList versions() const { return known_versions; }
+    QStringList hiddenApps() const { return hidden_apps; }
     QString running() const { return running_desktop; }
     // While a setup is switched to, made or put back. A picked feature and
     // reading the list anew hold up nobody.
@@ -50,8 +53,13 @@ class Setups : public QObject
     void changed();
     void busyChanged();
     void problemChanged();
-    // `create` or `copy` made a setup of this name.
+    // `create`, `copy` or `import` made a setup of this name.
     void created(const QString& name);
+    // `inspect` read a file: { file, title, description, theme, behaves_as,
+    // icons, names, notes }.
+    void offered(const QVariantMap& setup);
+    // `export` wrote one: { file, notes }.
+    void exported(const QVariantMap& result);
 
   private:
     void startNext();
@@ -63,6 +71,7 @@ class Setups : public QObject
     QList<QStringList> waiting;
     QVariantList setup_list;
     QStringList known_versions;
+    QStringList hidden_apps;
     QString running_desktop;
     QString problem_text;
 };

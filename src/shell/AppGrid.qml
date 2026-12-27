@@ -899,7 +899,7 @@ PanelWindow {
             } else if (id === grid.keepId) {
                 grid.dock.setKept(entry.id, !grid.dock.keeps(entry.id))
             } else if (id === grid.hideId) {
-                // Settings, App Icons shows it again.
+                // Setups, Icons shows it again.
                 const hidden = grid.choices.value("app_grid", "hidden") ?? []
                 grid.choices.set("app_grid", "hidden", hidden.concat([entry.id]))
             }

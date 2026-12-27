@@ -23,6 +23,7 @@ import textwrap
 import tomllib
 import unittest
 import unittest.mock
+import zipfile
 from pathlib import Path
 
 SESSION_SOURCE_DIR = Path(os.environ["SESSION_SOURCE_DIR"])
@@ -661,6 +662,265 @@ class TestSetups(SessionTestCase):
         for config in [*CONFIG_DIR.glob("*.toml"), *LOOKS_DIR.glob("*/*.toml")]:
             for name in re.findall(r"\{string:([^}]*)\}", config.read_text()):
                 self.assertTrue(name in known or name == "NAME", f"{config.name} asks for {name}")
+
+
+PNG = b"\x89PNG\r\n\x1a\n" + b"picture"
+
+
+class SetupsTestCase(SessionTestCase):
+    """What tests of setups.py need, without TestSetups' own tests."""
+
+    import_sea_lion = TestPickedDesktop.import_sea_lion
+    setups = TestSetups.setups
+    named = TestSetups.named
+    config_of = TestSetups.config_of
+    settle = TestSetups.settle
+    held = TestSetups.held
+
+    def setUp(self):
+        super().setUp()
+        self.choices = self.home / ".config" / "mavernix"
+        self.choices.mkdir(parents=True)
+        self.environment.pop("DESKTOP_SHELL_SETTINGS", None)
+
+
+class TestSetupIcons(SetupsTestCase):
+    """The programs' icons and names, which are each setup's own."""
+
+    def test_icons_and_names_stay_with_their_setup(self):
+        self.settle("plain")
+        self.setups("app-icon", "plain", "firefox", "web-browser")
+        answer = self.setups("app-name", "plain", "firefox", "  The   Web ")
+        self.assertEqual(self.named(answer, "plain")["app_names"], {"firefox": "The Web"})
+        self.settle("plain-remix")
+        self.assertEqual(self.named(self.setups("list"), "plain-remix")["app_icons"], {})
+        answer = self.setups("icons-from", "plain-remix", "plain")
+        self.assertEqual(self.named(answer, "plain-remix")["app_icons"], {"firefox": "web-browser"})
+        # A copy: later changes stay where they are made.
+        self.setups("app-icon", "plain", "firefox", "")
+        self.setups("app-name", "plain", "firefox", "")
+        self.assertEqual(self.held("plain"), {})
+        self.assertEqual(self.held("plain-remix")["app_names"], {"firefox": "The Web"})
+
+    def test_everyones_icons_go_to_every_setup_once(self):
+        self.import_sea_lion()
+        icons = {"app_icons": {"firefox": "new"}, "app_names": {"firefox": "Web"}}
+        (self.choices / "sea-lion.json").write_text(json.dumps(icons))
+        (self.choices / "sea-lion-remix.json").write_text(json.dumps(
+            {"app_icons": {"firefox": "old", "gimp": "taken-back"}, "window": {"snap_distance": 5}}))
+        (self.choices / ".setups.json").write_text(json.dumps(
+            {"last": "sea-lion", "known": ["sea-lion", "sea-lion-remix"]}))
+        self.settle("sea-lion-remix")
+        self.assertEqual(self.held("sea-lion-remix"), {**icons, "window": {"snap_distance": 5}})
+        self.assertEqual(self.held("sea-lion-classic"), icons)
+        # Only once: what is changed after that stays.
+        self.setups("app-icon", "sea-lion-remix", "firefox", "")
+        self.settle("sea-lion")
+        self.settle("sea-lion-remix")
+        self.assertNotIn("app_icons", self.held("sea-lion-remix"))
+        self.assertEqual(self.held("sea-lion"), icons)
+
+    def test_an_icon_theme_for_one_setup(self):
+        answer = self.setups("icon-theme", "plain", "programs", "Papirus")
+        self.assertTrue(answer["restart"])
+        self.assertEqual(self.named(answer, "plain")["icon_themes"], {"programs": "Papirus", "dock_and_menu_bar": ""})
+        self.setups("icon-theme", "plain", "programs", "")
+        self.assertEqual(self.held("plain"), {})
+        self.assertIn("problem", self.setups("icon-theme", "plain", "other", "Papirus"))
+
+    def test_hidden_in_the_app_grid_is_hidden_in_every_setup(self):
+        self.assertEqual(self.setups("app-shown", "plain", "gimp", "no")["hidden_apps"], ["gimp"])
+        self.assertEqual(self.setups("app-shown", "plain", "gimp", "yes")["hidden_apps"], [])
+
+
+class TestSharedSetups(SetupsTestCase):
+    """share_setups.py: a setup as a file for others."""
+
+    def setUp(self):
+        super().setUp()
+        self.file = self.home / "mix.zip"
+
+    def everything(self):
+        """Every file of the user's, to see that nothing was changed."""
+        return {path: path.read_bytes() for path in self.home.rglob("*")
+                if path.is_file() and path != self.file and ".cache" not in path.parts}
+
+    def shared(self, text, **pictures):
+        with zipfile.ZipFile(self.file, "w", zipfile.ZIP_DEFLATED) as archive:
+            archive.writestr("setup.toml", text)
+            for name, data in pictures.items():
+                archive.writestr(f"icons/{name}.png", data)
+
+    def refused(self, saying):
+        before = self.everything()
+        for command in (("inspect", self.file), ("import", self.file, "Mix")):
+            self.assertIn(saying, self.setups(*command).get("problem", ""), command)
+        self.assertEqual(self.everything(), before)
+
+    def make_mix(self):
+        self.import_sea_lion()
+        name = self.setups("create", "sea-lion", "Mix", "10.6")["created"]
+        picture = self.home / "Pictures" / "web.png"
+        picture.parent.mkdir()
+        picture.write_bytes(PNG)
+        (self.choices / f"{name}.json").write_text(json.dumps({
+            "features": {"notification_center": "today"}, "dock": {"magnification": True, "groups": [["private"]],
+                                                                   "trash_command": ["evil"]},
+            "commands": {"terminal": {"run": ["evil"]}}, "input": {"keyboard_layout": "de"},
+            "desktop": {"picture": "/home/me/secret.jpg"}, "strings": {"trash": "Bin"},
+            "app_icons": {"firefox": str(picture), "gimp": "web-browser", "gone": "/no/such.png"},
+            "app_names": {"firefox": "Web"}}))
+        return name
+
+    def test_there_and_back(self):
+        name = self.make_mix()
+        answer = self.setups("export", name, self.file, "pictures")
+        self.assertEqual(self.named(answer, name)["own_pictures"], 1)
+        self.assertEqual(len(answer["exported"]["notes"]), 2)
+        with zipfile.ZipFile(self.file) as archive:
+            self.assertEqual(sorted(archive.namelist()), ["icons/1.png", "setup.toml"])
+            text = archive.read("setup.toml").decode()
+        for private in ("private", "evil", "keyboard", "secret", str(self.home), "trash_command"):
+            self.assertNotIn(private, text)
+
+        offered = self.setups("inspect", self.file)["offered"]
+        self.assertEqual((offered["title"], offered["theme"], offered["icons"]), ("Mix 2", "Sea Lion", 2))
+        answer = self.setups("import", self.file, offered["title"])
+        made = self.named(answer, answer["created"])
+        self.assertEqual([one["name"] for one in made["appearances"]], ["my-mix-2", "my-mix-2-dark"])
+        chosen = {one["name"]: one["chosen"] for one in made["features"]}
+        mine = {one["name"]: one["chosen"] for one in self.named(answer, name)["features"]}
+        self.assertEqual(chosen, mine)
+        self.assertEqual((chosen["notification_center"], chosen["window_snapping"]), ("today", "off"))
+        self.assertEqual(made["strings"]["trash"]["text"], "Bin")
+        self.assertEqual((made["changed"], made["own"], made["app_names"]), (False, True, {"firefox": "Web"}))
+        # The picture is a copy of its own.
+        picture = Path(made["app_icons"]["firefox"])
+        self.assertEqual(picture.read_bytes(), PNG)
+        self.assertNotEqual(picture.parent, self.home / "Pictures")
+        # It stays while another setup uses it.
+        self.setups("icons-from", "sea-lion", made["name"])
+        self.setups("remove", made["name"])
+        self.assertTrue(picture.is_file())
+        again = self.setups("import", self.file, "Again")["created"]
+        self.assertEqual(len(list(picture.parent.parent.iterdir())), 2)
+        self.setups("remove", again)
+        self.assertEqual(list(picture.parent.parent.iterdir()), [picture.parent])
+
+    def test_without_the_pictures_it_is_a_text(self):
+        name = self.make_mix()
+        file = self.home / "mix.toml"
+        notes = self.setups("export", name, file)["exported"]["notes"]
+        self.assertTrue(any("of your own was left out" in note for note in notes), notes)
+        self.assertEqual(tomllib.loads(file.read_text())["app_icons"], {"gimp": "web-browser"})
+        self.assertIn("created", self.setups("import", file, "Text"))
+
+    def test_a_themes_own_pictures_are_named_not_copied(self):
+        self.import_sea_lion()
+        theme = self.home / ".local" / "share" / "mavernix" / "themes" / "sea-lion"
+        (theme / "own.png").write_bytes(PNG)
+        self.setups("app-icon", "sea-lion", "firefox", theme / "own.png")
+        self.setups("export", "sea-lion", self.file, "pictures")
+        self.assertEqual(tomllib.loads(self.file.read_text())["app_icons"], {"firefox": "theme:sea-lion/own.png"})
+        answer = self.setups("import", self.file, "Named")
+        self.assertEqual(self.named(answer, answer["created"])["app_icons"], {"firefox": str(theme / "own.png")})
+
+    def test_a_missing_theme_ends_it_before_anything(self):
+        self.setups("list")
+        self.shared('format = 1\nbase = "sea-lion"\nbase_title = "Sea Lion"\n[app_icons]\na = "icons/a.png"\n', a=PNG)
+        self.refused("needs the theme “Sea Lion”")
+        self.shared('format = 1\nbase = "../../etc/passwd"\n')
+        self.refused("needs the theme")
+
+    def test_files_that_are_no_setups(self):
+        self.setups("list")
+        self.refused("There is no file")
+        for content in (b"", b"\x00\xff nothing", b"title = 5\n", b"[broken", PNG):
+            self.file.write_bytes(content)
+            self.refused("is not a setup")
+        self.shared('format = 2\nbase = "plain"\n')
+        self.refused("newer Mavernix")
+        with zipfile.ZipFile(self.file, "w") as archive:
+            archive.writestr("other.txt", "x")
+        self.refused("is not a setup")
+        self.shared('format = 1\nbase = "plain"\n', a=b"\0" * 10_000_001)
+        self.refused("too large")
+        self.shared('format = 1\nbase = "plain"\n' + "# long\n" * 200)
+        damaged = bytearray(self.file.read_bytes())
+        damaged[45:60] = b"\xff" * 15
+        self.file.write_bytes(damaged)
+        self.refused("damaged")
+
+    def test_a_strangers_file_brings_no_commands_and_no_other_files(self):
+        self.shared(textwrap.dedent("""
+            format = 1
+            title = "<img src='http://x'>Nice\\nname"
+            base = "plain"
+            theme = "other"
+            based_on = "other"
+            behaves_as = "10.6; rm"
+            [settings.commands.terminal]
+            run = ["evil"]
+            [settings.dock]
+            trash_command = ["evil"]
+            icon_size = 100000
+            magnification = 1
+            autohide = true
+            [settings.window]
+            button_side = "left\\n[command]\\nbinding_x = <super> KEY_X"
+            [settings.desktop]
+            picture = "../../../etc/passwd"
+            [settings.strings]
+            trash = "<b>Bin</b>"
+            unknown = "x"
+            [app_icons]
+            a = "/etc/passwd"
+            b = "theme:plain/../../x.png"
+            c = "icons/../../x.png"
+            d = "icons/d.png"
+            "../e" = "web-browser"
+            f = "web-browser"
+        """), d=b"#!/bin/sh")
+        with zipfile.ZipFile(self.file, "a") as archive:
+            archive.writestr("icons/../../x.png", PNG)
+            archive.writestr("/tmp/x.png", PNG)
+        offered = self.setups("inspect", self.file)["offered"]
+        self.assertEqual(offered["title"], "img src='http://x'Nice name")
+        answer = self.setups("import", self.file, "Odd")
+        config = tomllib.loads(self.config_of(answer["created"]).read_text())
+        self.assertEqual({key: value for key, value in config.items() if key != "setup"},
+                         {"based_on": "plain", "dock": {"autohide": True}, "strings": {"trash": "bBin/b"},
+                          "app_icons": {"f": "web-browser"}, "app_names": {}})
+        self.assertNotIn("behaves_as", config["setup"])
+        self.assertFalse((self.home / ".local/share/mavernix/setup-icons").exists())
+
+    def test_smaller_gaps_are_told(self):
+        self.shared(textwrap.dedent("""
+            format = 1
+            title = "Gaps"
+            base = "plain"
+            [settings.features]
+            notification_center = "mine"
+            no_such = "on"
+            [settings.icons]
+            programs = "No-Such-Icons"
+            [settings.sounds]
+            pack = "No-Such-Pack"
+            [app_names]
+            "no.such.app" = "Mine"
+        """))
+        notes = " ".join(self.setups("inspect", self.file)["offered"]["notes"])
+        for part in ("Notification Center", "No Such", "No-Such-Icons", "No-Such-Pack", "no.such.app"):
+            self.assertIn(part, notes)
+        answer = self.setups("import", self.file, "Gaps")
+        self.assertEqual(self.named(answer, answer["created"])["icon_themes"]["programs"], "")
+
+    def test_what_would_not_start_is_not_added(self):
+        self.setups("list")
+        self.shared('format = 1\nbase = "plain"\n[settings.window]\nbutton_side = "middle"\n')
+        before = self.everything()
+        self.assertIn("would not start here", self.setups("import", self.file, "Bad")["problem"])
+        self.assertEqual(self.everything(), before)
 
 
 class TestNoThemeInTheCode(unittest.TestCase):

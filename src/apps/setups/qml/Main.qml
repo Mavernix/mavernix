@@ -7,6 +7,7 @@
 
 import QtQuick
 import QtQuick.Window
+import Qt.labs.platform as Platform
 import "../../../shell" as Shell
 import "../../../shell/ThemeValues.js" as ThemeValues
 
@@ -46,12 +47,17 @@ Window {
     property string wantedAppearance: ""
     // "gallery", or "edit" for the chosen one's features.
     property string page: "gallery"
-    // "create", "copy", "reset" or "remove" while its question shows.
+    // Where the edit page opens, "" for all features.
+    property string wantedPlace: ""
+    // "create", "copy", "reset", "remove", "export", "import", "icon" or
+    // "icons-from" while its question shows.
     property string asking: ""
     function edit(name) {
         chosenName = name
         page = "edit"
     }
+
+    property string openAt: ["icons", "style"].includes(startPlace) ? startPlace : ""
 
     title: page === "edit" && chosen !== null ? chosen.title : (settings.config.setups ?? ({})).name ?? "Setups"
     width: 820
@@ -67,6 +73,12 @@ Window {
             if (root.chosen === null) {
                 root.page = "gallery"
                 root.chosenName = (root.runningSetup ?? setups.all[0])?.name ?? ""
+            }
+            // Opened at a place (main.cpp), once there is a list.
+            if (root.openAt !== "" && root.runningSetup !== null) {
+                root.wantedPlace = root.openAt === "icons" ? "icons" : root.word("style_area", "App Style")
+                root.openAt = ""
+                root.edit(root.runningSetup.name)
             }
         }
         function onCreated(name) {
@@ -111,6 +123,7 @@ Window {
         title: root.word("problem", "That did not work.")
         text: setups.problem
         action: root.word("ok", "OK")
+        asks: false
         onAccepted: seen = true
         onRefused: seen = true
         Connections {
@@ -139,7 +152,7 @@ Window {
             : shown === "reset" ? root.word("reset_question", "Set “%1” back to how it came?")
             : root.word("remove_question", "Remove “%1” for good?")).arg(root.chosen?.title ?? "")
         text: shown === "copy" ? root.word("copy_text", "It starts with everything as it is now, and keeps its own changes from then on.")
-            : shown === "reset" ? root.word("reset_text", "Your changes to its features and words are lost. Keyboard, screens and the programs in the Dock stay.")
+            : shown === "reset" ? root.word("reset_text", "Your changes to its features, icons and words are lost. Keyboard, screens and the programs in the Dock stay.")
             : root.word("remove_text", "You can’t undo this.")
         action: shown === "copy" ? root.word("copy", "Duplicate")
             : shown === "reset" ? root.word("reset", "Restore") : root.word("remove", "Remove")
@@ -161,6 +174,129 @@ Window {
             root.asking = ""
             root.useCreated = useAtOnce
             setups.run(["create", base.name, name].concat(startAs !== "" ? [startAs] : []))
+        }
+    }
+
+    // --- Setups as files -------------------------------------------------------------
+
+    function chooseImport() {
+        openFile.open()
+    }
+    Platform.FileDialog {
+        id: openFile
+        title: root.word("import_title", "Choose a Setup")
+        nameFilters: [root.word("setup_files", "Setups") + " (*.zip *.toml)"]
+        // Looked through first; the sheet then says what it would add.
+        onAccepted: setups.run(["inspect", setups.pathOf(file)])
+    }
+    Platform.FileDialog {
+        id: saveFile
+        property bool withPictures: false
+        fileMode: Platform.FileDialog.SaveFile
+        title: root.word("export_title", "Save This Setup")
+        defaultSuffix: withPictures ? "zip" : "toml"
+        nameFilters: [root.word("setup_files", "Setups") + (withPictures ? " (*.zip)" : " (*.toml)")]
+        onAccepted: setups.run(["export", root.chosenName, setups.pathOf(file)].concat(withPictures ? ["pictures"] : []))
+    }
+    Connections {
+        target: setups
+        function onOffered(setup) {
+            importSheet.found = setup
+            root.asking = "import"
+        }
+        function onExported(result) {
+            doneSheet.result = result
+            doneSheet.open = true
+        }
+    }
+
+    Sheet {
+        id: exportSheet
+        window: root
+        open: root.asking === "export"
+        readonly property int pictures: root.chosen?.own_pictures ?? 0
+        title: root.word("export_question", "Export “%1” for others?").arg(root.chosen?.title ?? "")
+        text: root.word("export_text", "The file holds its features, look, words, and the icons and names of apps. "
+            + "Your keyboard, shortcuts, commands, Dock and own desktop picture stay with you, and the theme’s artwork is left out.")
+        action: root.word("export", "Export…")
+        onOpenChanged: {
+            if (open) {
+                withPictures.checked = false
+            }
+        }
+        onRefused: root.asking = ""
+        onAccepted: {
+            root.asking = ""
+            saveFile.withPictures = withPictures.checked && pictures > 0
+            saveFile.open()
+        }
+        CheckBox {
+            id: withPictures
+            visible: exportSheet.pictures > 0
+            window: root
+            text: (exportSheet.pictures === 1 ? root.word("export_picture", "Include your own icon picture")
+                : root.word("export_pictures", "Include your %1 own icon pictures").arg(exportSheet.pictures))
+            onClicked: checked = !checked
+        }
+        Text {
+            visible: exportSheet.pictures > 0
+            width: parent.width
+            wrapMode: Text.Wrap
+            text: root.word("export_pictures_note", "Only include pictures you may pass on. The setup is then a zip archive.")
+            color: root.secondaryColor
+            font.family: root.fontFamily
+            font.pixelSize: root.smallFontSize
+        }
+    }
+    Sheet {
+        id: doneSheet
+        window: root
+        property var result: ({})
+        title: root.word("exported", "The setup was saved.")
+        text: [result.file ?? "", ...(result.notes ?? [])].join("\n")
+        action: root.word("ok", "OK")
+        asks: false
+        onAccepted: open = false
+        onRefused: open = false
+    }
+    ImportSheet {
+        id: importSheet
+        window: root
+        open: root.asking === "import"
+        onRefused: root.asking = ""
+        onAccepted: {
+            root.asking = ""
+            root.useCreated = false
+            setups.run(["import", found.file, name])
+        }
+    }
+
+    // --- Icons -----------------------------------------------------------------------
+
+    // The program an icon is chosen for: { id, name, icon }.
+    property var iconFor: null
+    IconSheet {
+        window: root
+        open: root.asking === "icon"
+        onRefused: root.asking = ""
+        onAccepted: {
+            root.asking = ""
+            setups.run(["app-icon", root.chosenName, root.iconFor.id, picked])
+        }
+    }
+    // The setup whose icons are taken over.
+    property var iconsSource: null
+    Sheet {
+        window: root
+        open: root.asking === "icons-from"
+        title: root.word("icons_from_question", "Use the icons of “%1” here?").arg(root.iconsSource?.title ?? "")
+        text: root.word("icons_from_text", "They take the place of the app icons and names this setup has now. "
+            + "Later changes in one setup don’t show in the other.")
+        action: root.word("icons_from_do", "Use Icons")
+        onRefused: root.asking = ""
+        onAccepted: {
+            root.asking = ""
+            setups.run(["icons-from", root.chosenName, root.iconsSource.name])
         }
     }
 

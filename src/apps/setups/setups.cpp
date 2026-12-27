@@ -147,12 +147,21 @@ void Setups::finished(int exit_code, QProcess::ExitStatus status)
         {
             setup_list = answer.value(QStringLiteral("setups")).toList();
             known_versions = answer.value(QStringLiteral("versions")).toStringList();
+            hidden_apps = answer.value(QStringLiteral("hidden_apps")).toStringList();
             running_desktop = answer.value(QStringLiteral("running")).toString();
             emit changed();
         }
         if (answer.contains(QStringLiteral("created")))
         {
             emit created(answer.value(QStringLiteral("created")).toString());
+        }
+        if (answer.contains(QStringLiteral("offered")))
+        {
+            emit offered(answer.value(QStringLiteral("offered")).toMap());
+        }
+        if (answer.contains(QStringLiteral("exported")))
+        {
+            emit exported(answer.value(QStringLiteral("exported")).toMap());
         }
         // The shell reads some things only as it starts; windows stay open.
         if (answer.value(QStringLiteral("restart")).toBool())

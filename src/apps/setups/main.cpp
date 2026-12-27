@@ -2,6 +2,9 @@
 // does, feature by feature (docs/features.md). Its look comes from the
 // theme's [controls] and [dialog] tables and its words from the config's
 // [setups.words], through the JSON file named by DESKTOP_SHELL_SETTINGS.
+//
+//   mavernix-setups [icons|style]    opens the setup in use at its icons, or
+//                                    at what programs look like
 
 #include <QFile>
 #include <QApplication>
@@ -12,6 +15,7 @@
 
 #include <cstdio>
 
+#include "programs.hpp"
 #include "setups.hpp"
 
 // What the session says of its desktop; empty if the file cannot be read.
@@ -46,7 +50,11 @@ int main(int argc, char** argv)
     Setups setups;
     setups.run({QStringLiteral("list")});
 
+    Programs programs;
     QQmlApplicationEngine engine;
+    engine.addImageProvider(QStringLiteral("icon"), new IconPictures);
+    engine.rootContext()->setContextProperty(QStringLiteral("programs"), &programs);
+    engine.rootContext()->setContextProperty(QStringLiteral("startPlace"), QApplication::arguments().value(1));
     engine.rootContext()->setContextProperty(QStringLiteral("settings"), settings);
     engine.rootContext()->setContextProperty(QStringLiteral("setups"), &setups);
     // A switch to another desktop gives this window its looks too.

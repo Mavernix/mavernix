@@ -13,7 +13,7 @@ Item {
     required property var window
     readonly property var setup: window.chosen
 
-    // "all", "changed", "words", or a part of the desktop.
+    // "all", "changed", "icons", "words", or a part of the desktop.
     property string shown: "all"
     property string wanted: ""
     // The feature explained under the list.
@@ -22,6 +22,16 @@ Item {
     readonly property var features: setup?.features ?? []
     function isChanged(feature) {
         return feature.chosen !== feature.original
+    }
+    // The programs whose icon or name is not as the setup came.
+    readonly property int changedPrograms: {
+        if (setup === null) {
+            return 0
+        }
+        const differ = (held, original) => Object.keys(Object.assign({}, held, original))
+            .filter(id => held[id] !== original[id])
+        return new Set([...differ(setup.app_icons, setup.original_app_icons),
+            ...differ(setup.app_names, setup.original_app_names)]).size
     }
     readonly property var places: {
         const areas = [...new Set(features.map(one => one.area))].sort((one, other) => one.localeCompare(other))
@@ -32,6 +42,7 @@ Item {
             { name: "", title: "", count: 0 },
             ...areas.map(area => ({ name: area, title: area, count: count(features.filter(one => one.area === area)) })),
             { name: "", title: "", count: 0 },
+            { name: "icons", title: window.word("icons", "Icons"), count: changedPrograms },
             { name: "words", title: window.word("words", "Words"), count: 0 }
         ]
     }
@@ -57,7 +68,8 @@ Item {
 
     onVisibleChanged: {
         if (visible) {
-            shown = "all"
+            shown = window.wantedPlace !== "" ? window.wantedPlace : "all"
+            window.wantedPlace = ""
             search.text = ""
             explained = ""
         }
@@ -195,6 +207,8 @@ Item {
         anchors { left: side.right; leftMargin: 14; right: parent.right; rightMargin: 20; top: parent.top; bottom: parent.bottom }
         anchors { topMargin: 14; bottomMargin: 10 }
         readonly property bool showsWords: page.shown === "words" && page.wanted === ""
+        // The field searches the programs there.
+        readonly property bool showsIcons: page.shown === "icons"
 
         Words {
             anchors { left: parent.left; verticalCenter: search.verticalCenter }
@@ -210,14 +224,14 @@ Item {
             width: 190
             window: page.window
             placeholder: page.window.word("search", "Search")
-            onTextChanged: page.wanted = text
+            onTextChanged: page.wanted = main.showsIcons ? "" : text
             input.Keys.onEscapePressed: text = ""
         }
 
         Well {
             id: well
             anchors { top: search.bottom; topMargin: 10; bottom: about.top; bottomMargin: 8; left: parent.left; right: parent.right }
-            visible: !main.showsWords
+            visible: !main.showsWords && !main.showsIcons
             window: page.window
 
             ListView {
@@ -318,7 +332,7 @@ Item {
             id: about
             anchors { bottom: buttons.top; bottomMargin: 6; left: parent.left; right: parent.right }
             height: 52
-            visible: !main.showsWords && page.explainedFeature !== null
+            visible: !main.showsWords && !main.showsIcons && page.explainedFeature !== null
             readonly property var feature: page.explainedFeature
             readonly property var held: feature?.variants.find(one => one.name === feature.chosen)
             readonly property var original: feature?.variants.find(one => one.name === feature.original)
@@ -362,6 +376,14 @@ Item {
             window: page.window
         }
 
+        IconsPage {
+            anchors { top: search.bottom; topMargin: 10; bottom: buttons.top; bottomMargin: 8; left: parent.left; right: parent.right }
+            visible: main.showsIcons
+            setup: page.setup
+            window: page.window
+            wanted: main.showsIcons ? search.text : ""
+        }
+
         Row {
             id: buttons
             anchors { bottom: parent.bottom; right: parent.right; rightMargin: page.window.buttonMargin - 20 }
@@ -384,6 +406,12 @@ Item {
                 enabled: !setups.busy
                 text: page.window.word("copy_open", "Duplicate…")
                 onClicked: page.window.asking = "copy"
+            }
+            ThemedButton {
+                window: page.window
+                enabled: !setups.busy
+                text: page.window.word("export_open", "Export…")
+                onClicked: page.window.asking = "export"
             }
         }
     }

@@ -24,8 +24,8 @@ from themes import theme_available, theme_values
 
 # What every setup has in common: whole tables, and single keys of others.
 SHARED_TABLES = {
-    "app_icons", "app_names", "commands", "default_programs", "display", "extensions", "game_keys", "gestures",
-    "idle", "input", "power", "session", "shortcuts", "theme_schedule",
+    "commands", "default_programs", "display", "extensions", "game_keys", "gestures", "idle", "input", "power",
+    "session", "shortcuts", "theme_schedule",
 }
 SHARED_KEYS = {
     "app_grid": {"hidden", "order"},

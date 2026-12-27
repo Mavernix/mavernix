@@ -39,8 +39,8 @@ tests = {
         'dependencies': [],
     },
     'icon-theme-names': {
-        'sources': [test_sources / 'apps/settings/icon-theme-names.cpp'],
-        'include': test_sources / 'apps/settings',
+        'sources': [test_sources / 'apps/setups/icon-theme-names.cpp'],
+        'include': test_sources / 'apps/setups',
         'dependencies': [qt_widgets],
     },
     'screen-layout': {

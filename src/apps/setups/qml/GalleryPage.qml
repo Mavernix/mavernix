@@ -75,6 +75,12 @@ Item {
             text: page.window.word("more", "Get More Themes…")
             onClicked: setups.openThemeInstaller()
         }
+        ThemedButton {
+            window: page.window
+            enabled: !setups.busy
+            text: page.window.word("import_open", "Import…")
+            onClicked: page.window.chooseImport()
+        }
     }
     UseButton {
         anchors { right: parent.right; rightMargin: page.window.buttonMargin; bottom: parent.bottom; bottomMargin: 10 }

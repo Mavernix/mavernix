@@ -8,6 +8,8 @@
 - Eight more features to pick per setup: badges, hiding, window reflections and the click on the front app's icon in the Dock, the translucent menu bar, the search field above the apps, what Quit closes, and shaking the mouse to find the pointer.
 - A window that goes full screen gets a desktop of its own, as on macOS from 10.7, to swipe to and from; it is named after its program in the window overview. Each setup can also keep it over the desktop it is on.
 - A new setup can start with the habits of a version from 10.5 to 10.14, whatever its theme looks like: no Notification Center in 10.6, for one. It keeps them when a later Mavernix brings more features.
+- Setups can be shared: Export… writes one to a file, with your own icon pictures if you like, and Import… adds one. A file never brings commands or shortcuts, and what is missing on your computer is listed before anything is added.
+- Every setup has its own icons: the icon themes, and the icons and names of single apps, now under Icons in Setups. Take over those of another setup with Use Icons From…
 - What a theme cannot do, such as reflections in a Dock without glass, is grey in the Setups window, with the reason.
 - Do Not Disturb in the plain Notification Center: scroll the list down to its switch. Banners stay away, notifications are kept, and the icon in the menu bar is faint meanwhile.
 - The Notification Center opens in front of a full-screen window.
@@ -24,6 +26,7 @@
 
 ### Changed
 
+- App Icons & Names and App Style moved from System Preferences to Setups. Your icons and names go to every setup you have, and from then on each keeps its own.
 - Every setup keeps its settings in a file of its own. The keyboard, the pointer, screens, the Dock's programs and the like go along from one to the next.
 
 ### Fixed

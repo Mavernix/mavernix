@@ -115,7 +115,7 @@ take_turn() {
 write_application_themes() {
     local theme_directory icon_theme
     theme_directory=$(setting theme_directory "")
-    # The icon theme picked for programs in Settings, App Style; empty for the theme's.
+    # The icon theme picked for programs in Setups, Icons; empty for the theme's.
     icon_theme=$(setting config icons programs "")
     rm -rf "$app_theme"
     if ! python3 "$session_dir/make_app_theme.py" "$theme_directory" "$app_theme" --icon-theme "$icon_theme"; then

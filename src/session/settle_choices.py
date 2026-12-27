@@ -12,6 +12,9 @@ at login and at every switch, so it stays the same everywhere.
 have had the shared part before. A file that has not is only added to, and
 kept first as NAME.json.before-setups: it is from a version in which it was
 on its own.
+
+The programs' icons and names were shared once and are each setup's own now:
+the first time, every setup gets those of the one used last (`own_icons`).
 """
 
 import json
@@ -20,7 +23,10 @@ import shutil
 import sys
 from pathlib import Path
 
-from user_choices import choices_path, held_choices_path, settings_home, shared_part, without_shared
+from user_choices import (choices_path, desktop_names, find_desktop_config, held_choices_path, settings_home, shared_part,
+                          without_shared)
+
+ICON_TABLES = ("app_icons", "app_names")
 
 
 def state_path():
@@ -57,6 +63,28 @@ def joined(below, above):
     return result
 
 
+def hand_out_icons(source_path, known):
+    """Gives every setup the icons and names in the choices file at
+    `source_path`, which held for all of them until now."""
+    source = read_table(source_path) or {}
+    icons = {table: source[table] for table in ICON_TABLES if source.get(table)}
+    paths = {choices_path(find_desktop_config(name)): find_desktop_config(name) for name in desktop_names()}
+    for path, config_path in paths.items():
+        # One that reads an older setup's file until it is first used finds them there.
+        if path == source_path or (held_choices_path(config_path) != path and held_choices_path(config_path).is_file()):
+            continue
+        own = read_table(path)
+        if own is None:
+            continue
+        if path.stem in known:
+            # Carried over when it was last used, so maybe an older state of them.
+            given = {**{table: held for table, held in own.items() if table not in ICON_TABLES}, **icons}
+        else:
+            given = joined(icons, own)
+        if given != own:
+            write_table(path, given)
+
+
 def settle(config_path):
     own_path = choices_path(config_path)
     state = read_table(state_path()) or {}
@@ -77,13 +105,17 @@ def settle(config_path):
             print(f"settle_choices: {own_path} or the file used last ({last}.json) is damaged; "
                   "the shared settings are not carried over", file=sys.stderr)
         else:
-            if first and own:
+            if first and any(table not in ICON_TABLES for table in own):
                 shutil.copyfile(own_path, own_path.with_name(own_path.name + ".before-setups"))
             settled = joined(own if first else without_shared(own), shared_part(source))
             if settled != own:
                 write_table(own_path, settled)
 
-    write_table(state_path(), {"last": own_path.stem, "known": sorted({*known, own_path.stem})})
+    if not state.get("own_icons"):
+        used_last = settings_home() / f"{Path(last).name}.json" if isinstance(last, str) else own_path
+        hand_out_icons(used_last, known)
+
+    write_table(state_path(), {"last": own_path.stem, "known": sorted({*known, own_path.stem}), "own_icons": True})
 
 
 if __name__ == "__main__":
