@@ -6,7 +6,9 @@ moc_sources = qt.compile_moc(
         'trackpad-pane.hpp', 'mouse-pane.hpp', 'network-pane.hpp', 'picture-chooser.hpp', 'energy-pane.hpp', 'display-pane.hpp',
         'desktops-pane.hpp', 'windows-pane.hpp', 'moved-pane.hpp', 'extensions-pane.hpp', 'source-list-delegate.hpp', 'bluetooth-pane.hpp',
         'keyboard-pane.hpp', 'defaults-pane.hpp', 'shortcut-editor.hpp', 'program-shortcut-dialog.hpp',
-        'shortcut-recorder.hpp', 'compositor-link.hpp', 'input-sources-pane.hpp', 'startup-pane.hpp', 'display-modes.hpp', 'screen-arrangement.hpp'],
+        'shortcut-recorder.hpp', 'compositor-link.hpp', 'input-sources-pane.hpp', 'startup-pane.hpp', 'display-modes.hpp', 'screen-arrangement.hpp',
+        'locale-pane.hpp', 'security-pane.hpp', 'spotlight-pane.hpp', 'notifications-pane.hpp', 'printers-pane.hpp',
+        'update-pane.hpp', 'sharing-pane.hpp', 'users-pane.hpp', 'datetime-pane.hpp', 'accessibility-pane.hpp'],
     dependencies: qt_widgets,
 )
 
@@ -53,9 +55,22 @@ executable(
         'screen-arrangement.cpp',
         'screen-layout.cpp',
         'compositor-call.cpp',
+        'locale-pane.cpp',
+        'security-pane.cpp',
+        'spotlight-pane.cpp',
+        'notifications-pane.cpp',
+        'printers-pane.cpp',
+        'update-pane.cpp',
+        'sharing-pane.cpp',
+        'users-pane.cpp',
+        'datetime-pane.cpp',
+        'accessibility-pane.cpp',
         moc_sources,
     ],
     dependencies: [qt_widgets, dependency('qt6', modules: ['Concurrent']), gio],
+    cpp_args: [
+        '-DMAVERNIX_VERSION="' + meson.project_version() + '"',
+    ],
     install: true,
     install_dir: mavernix_bindir,
 )

@@ -1,0 +1,16 @@
+api = 1
+title = "Drag Window Modifier"
+summary = "Hold a key to move or resize a window by dragging anywhere on it."
+area = "Windows"
+
+[variants.none]
+title = "None"
+set = { window = { drag_key = "" } }
+
+[variants.alt]
+title = "Alt"
+set = { window = { drag_key = "<alt>" } }
+
+[variants.super]
+title = "Super"
+set = { window = { drag_key = "<super>" } }
