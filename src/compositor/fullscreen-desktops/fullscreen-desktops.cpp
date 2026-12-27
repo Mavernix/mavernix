@@ -689,32 +689,6 @@ class screen_t : public wf::per_output_plugin_instance_t
         }
         const int col = pending_collapse_col;
         pending_collapse_col = -1;
-        restore_vswitch_duration_now();
-        if (overlay_hook_active)
-        {
-            output->render->rem_effect(&paint_fs_overlays);
-            overlay_hook_active = false;
-        }
-        if (anim_hook_active)
-        {
-            output->render->rem_effect(&step_fs_anims);
-            anim_hook_active = false;
-        }
-        for (auto& ov : active_overlays)
-        {
-            if (auto v = ov->view.lock())
-            {
-                set_view_hidden(v, false);
-            }
-        }
-        active_overlays.clear();
-        active_anims.clear();
-        on_new_tx.disconnect();
-        on_resize_request.disconnect();
-        on_move_request.disconnect();
-        on_fullscreen_request.disconnect();
-        on_tile_request.disconnect();
-        on_geom_changed.disconnect();
         fit_timer.disconnect();
 
         collapse_column_views(col);
@@ -1345,6 +1319,32 @@ class screen_t : public wf::per_output_plugin_instance_t
 
     void fini() override
     {
+        restore_vswitch_duration_now();
+        if (overlay_hook_active)
+        {
+            output->render->rem_effect(&paint_fs_overlays);
+            overlay_hook_active = false;
+        }
+        if (anim_hook_active)
+        {
+            output->render->rem_effect(&step_fs_anims);
+            anim_hook_active = false;
+        }
+        for (auto& ov : active_overlays)
+        {
+            if (auto v = ov->view.lock())
+            {
+                set_view_hidden(v, false);
+            }
+        }
+        active_overlays.clear();
+        active_anims.clear();
+        on_new_tx.disconnect();
+        on_resize_request.disconnect();
+        on_move_request.disconnect();
+        on_fullscreen_request.disconnect();
+        on_tile_request.disconnect();
+        on_geom_changed.disconnect();
         fit_timer.disconnect();
         on_workspace_changed.disconnect();
         on_fullscreen.disconnect();

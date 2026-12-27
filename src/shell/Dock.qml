@@ -1023,7 +1023,7 @@ PanelWindow {
     }
     // What keeps the dock in view: the pointer, a menu or folder, a drag, a
     // resize, or the shell raising it.
-    readonly property bool keptInView: (!hidesItself && !overWindow) || pointerInside || atScreenEdge.hovered
+    readonly property bool keptInView: (!hidesItself && !overWindow && !fullscreenApplication) || pointerInside || atScreenEdge.hovered
         || edgeMouse.containsMouse
         || menuIndex >= 0 || folderIndex >= 0 || dragged !== null || draggedIconSize > 0 || raised
     property bool inView: true

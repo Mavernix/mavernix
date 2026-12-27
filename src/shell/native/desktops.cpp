@@ -1,6 +1,7 @@
 #include "desktops.hpp"
 
 #include <QDBusConnection>
+#include <QDBusMessage>
 #include <QJsonArray>
 
 #include <algorithm>
@@ -272,6 +273,11 @@ void Desktops::setFullscreenBar(
         {"curve", curve},
     };
     compositor.request("themed-decoration/set-fullscreen-bar", wish, [](const QJsonObject&) {});
+
+    QDBusMessage sig = QDBusMessage::createSignal(QStringLiteral("/org/mavernix/Shell/FullscreenBar"),
+        QStringLiteral("org.mavernix.Shell.FullscreenBar"), QStringLiteral("Changed"));
+    sig << output << shown << int(std::round(panelHeight)) << durationMs << curve;
+    QDBusConnection::sessionBus().send(sig);
 }
 
 void Desktops::closeGap(int index, int firstDesktop)
