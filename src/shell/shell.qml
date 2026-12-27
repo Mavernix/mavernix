@@ -224,31 +224,41 @@ ShellRoot {
 
     Variants {
         id: panelVariants
+        readonly property var rootShell: shell
+        readonly property var rootApplicationMenu: applicationMenu
+        readonly property var rootConfirmDialog: confirmDialog
+        readonly property var rootOutputVolume: outputVolume
+        readonly property var rootExtensions: extensions
+        readonly property var rootFeatures: features
+        readonly property var rootChoices: userChoices
+        readonly property var rootAppGrid: appGrid
+        readonly property var rootWindowOverview: windowOverview
         model: Quickshell.screens
         Scope {
             required property var modelData
             FullScreen {
                 id: screenFullScreen
                 screen: modelData
-                settings: shell.settings
-                choices: userChoices
+                settings: panelVariants.rootShell.settings
+                choices: panelVariants.rootChoices
             }
             Panel {
                 screen: modelData
                 fullScreen: screenFullScreen
-                settings: shell.settings
-                applicationMenu: applicationMenu
-                confirmDialog: confirmDialog
-                outputVolume: outputVolume
-                shell: shell
-                extensions: extensions
-                features: features
-                choices: userChoices
-                isActiveDisplay: shell.focusedScreenName === ""
-                    ? (modelData === shell.mainScreen)
-                    : (modelData.name === shell.focusedScreenName)
+                settings: panelVariants.rootShell.settings
+                applicationMenu: panelVariants.rootApplicationMenu
+                confirmDialog: panelVariants.rootConfirmDialog
+                outputVolume: panelVariants.rootOutputVolume
+                shell: panelVariants.rootShell
+                extensions: panelVariants.rootExtensions
+                features: panelVariants.rootFeatures
+                choices: panelVariants.rootChoices
+                isActiveDisplay: panelVariants.rootShell.focusedScreenName === ""
+                    ? (modelData === panelVariants.rootShell.mainScreen)
+                    : (modelData.name === panelVariants.rootShell.focusedScreenName)
                 // Out of sight while a full-screen overlay covers the main screen.
-                concealed: (modelData === shell.mainScreen) && (appGrid.open || windowOverview.showing)
+                concealed: (modelData === panelVariants.rootShell.mainScreen)
+                    && (panelVariants.rootAppGrid.open || panelVariants.rootWindowOverview.showing)
             }
         }
     }

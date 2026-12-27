@@ -67,10 +67,27 @@ PanelWindow {
 
 
     // Publish shelf geometry as its size, screen or visibility changes.
+    // Pause reflection captures during swipes, hide/show animations, and
+    // fullscreen spaces so the compositor doesn't re-capture FBOs every frame.
     readonly property bool windowReflections: choices.value("dock", "window_reflections") ?? false
+    readonly property bool reflectionsPaused: dockDesktops.swipeActive || dock.holdingSwipeTarget
+        || dock.fullscreenApplication || sunkAnim.running
     readonly property string reflectedShelf: {
         if (!windowReflections)
             return ""
+        if (reflectionsPaused || !dock.visible || dock.sunk >= 1) {
+            return JSON.stringify({
+                output: dock.screen?.name ?? "",
+                x: 0,
+                y: 0,
+                width: 0,
+                height: 0,
+                opacity: 0,
+                compression: 0.32,
+                slant: 0.6,
+                face: 4
+            })
+        }
         return JSON.stringify({
             output: dock.screen?.name ?? "",
             x: Math.round(dock.shelfEdges.left),
@@ -1216,17 +1233,24 @@ PanelWindow {
     // bottom corner stays alive and moving up onto an icon never slips off.
     Region {
         id: edgeMask
-        item: screenEdge
+        x: 0
+        y: dock.height - screenEdge.rows
+        width: dock.width
+        height: screenEdge.rows
     }
     Region {
         id: activeMask
         item: pointerArea
         Region {
-            item: screenEdge
+            x: 0
+            y: dock.height - screenEdge.rows
+            width: dock.width
+            height: screenEdge.rows
             intersection: Intersection.Combine
         }
     }
-    mask: (!dock.inView && dock.sunk >= 0.99) ? edgeMask : activeMask
+    mask: ((!dock.inView && dock.sunk >= 0.99) || dockDesktops.swipeActive || dock.holdingSwipeTarget)
+        ? edgeMask : activeMask
 
     // The pointer's x in window coordinates, not the watching item's: that item
     // moves with the shelf's end as icons grow.

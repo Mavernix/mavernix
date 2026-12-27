@@ -1557,7 +1557,7 @@ class plugin_t : public wf::per_output_plugin_t<screen_t>
     wf::signal::connection_t<wf::input_event_signal<wlr_pointer_swipe_begin_event>> on_swipe_begin =
         [=](wf::input_event_signal<wlr_pointer_swipe_begin_event>* ev) {
         reset_swipe_state();
-        if (!ev->event || !vswipe_enable_horizontal() || (ev->event->fingers != vswipe_fingers()))
+        if (!ev->event || !vswipe_enable_horizontal() || (int(ev->event->fingers) != vswipe_fingers()))
         {
             return;
         }
