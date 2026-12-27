@@ -154,6 +154,18 @@ ShellRoot {
         })
     }
 
+    FeatureSlot {
+        id: dashboardSlot
+        feature: "dashboard"
+        features: features
+        given: ({
+            screen: Qt.binding(() => shell.mainScreen),
+            settings: shell.settings,
+            desktopFill: shell.desktopFill,
+            choices: userChoices
+        })
+    }
+
     UserChoices {
         id: userChoices
         settings: shell.settings
