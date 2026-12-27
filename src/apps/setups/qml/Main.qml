@@ -55,7 +55,7 @@ Window {
 
     title: page === "edit" && chosen !== null ? chosen.title : (settings.config.setups ?? ({})).name ?? "Setups"
     width: 820
-    height: 620
+    height: 590
     minimumWidth: 700
     minimumHeight: 520
     visible: true

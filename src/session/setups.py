@@ -64,7 +64,7 @@ def neutral_strings():
 # What the little picture's Dock holds, and the folders of an icon theme where
 # such icons are in colour.
 PREVIEW_ICONS = ["system-file-manager", "web-browser", "utilities-terminal", "accessories-text-editor",
-                 "preferences-system", "help-browser"]
+                 "preferences-system", "multimedia-audio-player"]
 PREVIEW_ICON_FOLDERS = ["64x64/apps", "48x48/apps", "128x128/apps", "scalable/apps"]
 
 
