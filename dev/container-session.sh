@@ -34,7 +34,13 @@ if [[ -d /themes/themes ]]; then
     own=$HOME/.local/share/mavernix
     mkdir -p "$own/themes" "$own/config"
     for theme in /themes/themes/*/; do
-        [[ -e $own/themes/$(basename "$theme") ]] || cp -r --no-preserve=mode "$theme" "$own/themes/"
+        [[ -e $own/themes/$(basename "$theme") ]] || cp -R --no-preserve=mode "$theme" "$own/themes/"
+    done
+    # The Theme Installer puts a theme's fonts where programs look for them.
+    mkdir -p "$HOME/.local/share/fonts"
+    for theme in /themes/themes/*/; do
+        [[ ! -d $theme/fonts || -e $HOME/.local/share/fonts/$(basename "$theme") ]] ||
+            cp -R --no-preserve=mode "$theme/fonts" "$HOME/.local/share/fonts/$(basename "$theme")"
     done
     for config in /themes/config/*.toml /themes/config/.*.installed; do
         [[ ! -f $config || -e $own/config/$(basename "$config") ]] || cp "$config" "$own/config/"
