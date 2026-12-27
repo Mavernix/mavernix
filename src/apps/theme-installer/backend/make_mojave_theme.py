@@ -42,9 +42,15 @@ DESKTOP_PICTURES_DIR = "Library/Desktop Pictures"
 FONTS_DIR = "System/Library/Fonts"
 
 ICNS_PNG_TYPES = {
+    b"icp4": 16,
+    b"icp5": 32,
+    b"icp6": 64,
     b"ic07": 128,
     b"ic08": 256,
     b"ic09": 512,
+    b"ic10": 1024,
+    b"ic11": 32,
+    b"ic12": 64,
     b"ic13": 256,
     b"ic14": 512,
 }
@@ -403,7 +409,21 @@ def extract_icns_image(icns_path, wanted_size=128):
     if best is not None:
         from io import BytesIO
         return Image.open(BytesIO(best)).convert("RGBA")
-    return None
+    if shutil.which("icns2png") is None:
+        return None
+    with tempfile.TemporaryDirectory() as td:
+        subprocess.run(["icns2png", "-x", "-o", td, str(icns_path)], capture_output=True, text=True)
+        candidates = []
+        for pic in Path(td).glob("*.png"):
+            m = re.search(r"_(\d+)x(\d+)x32\.png$", pic.name)
+            if m and m.group(1) == m.group(2):
+                candidates.append((int(m.group(1)), pic))
+        if not candidates:
+            return None
+        ge = [c for c in candidates if c[0] >= wanted_size]
+        chosen = min(ge, key=lambda c: c[0]) if ge else max(candidates, key=lambda c: c[0])
+        with Image.open(chosen[1]) as im:
+            return im.convert("RGBA")
 
 
 def find_icon_asset(root, names, size_1x):
@@ -481,7 +501,7 @@ def make_circle_pair(size, fill_hex, rim_hex, glyph=None, glyph_hex=None):
 # A source is (catalog, name): the picture of that name in a decoded .car
 # ("assets" is the system's, the others are APP_CATALOGS), or a file of the
 # installed system (a .pdf, or an .icns whose largest picture is the 2x one).
-APP_CATALOGS = {"app-notes": "Notes", "app-preview": "Preview", "app-font-book": "Font Book", "app-mail": "Mail"}
+APP_CATALOGS = {"app-notes": "Notes", "app-preview": "Preview", "app-font-book": "Font Book", "app-mail": "Mail", "app-music": "iTunes"}
 APP_ACTIVITY_MONITOR = "Applications/Utilities/Activity Monitor.app/Contents/Resources"
 APP_MAIL = "Applications/Mail.app/Contents/Resources"
 MAIL_SIDEBAR = {
@@ -539,6 +559,24 @@ APP_PICTURES = {
         "moj-tb-junk": ("app-mail", "TB_Junk"),
         "moj-tb-move": ("app-mail", "TB_MoveTemplate"),
         **{name: f"{APP_MAIL}/{source}.icns" for name, source in MAIL_SIDEBAR.items()},
+    },
+    "music": {
+        "moj-prev": ("app-music", "TransportPrevTemplate"),
+        "moj-next": ("app-music", "TransportNextTemplate"),
+        "moj-play": ("app-music", "TransportPlayTemplate"),
+        "moj-pause": ("app-music", "TransportPauseTemplate"),
+        "moj-airplay": ("app-music", "AirPlayAudioIconTemplate"),
+        "moj-upnext": ("app-music", "UpNextIconTemplate"),
+        "moj-lcd-logo": ("app-music", "LCDAppleLogo"),
+        "moj-lcd-logo-dark": ("app-music", "LCDAppleLogo_dark"),
+        "moj-side-albums": ("app-music", "SidebarAlbums"),
+        "moj-side-artists": ("app-music", "SidebarArtists"),
+        "moj-side-genius": ("app-music", "SidebarGenius"),
+        "moj-side-genres": ("app-music", "SidebarGenres"),
+        "moj-side-playlist": ("app-music", "SidebarPlaylist"),
+        "moj-side-recent": ("app-music", "SidebarRecentlyAdded"),
+        "moj-side-smart": ("app-music", "SidebarSmartPlaylist"),
+        "moj-side-songs": ("app-music", "SidebarSongs"),
     },
 }
 

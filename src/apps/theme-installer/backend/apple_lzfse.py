@@ -212,6 +212,11 @@ class _BackBitReader:
         if n == 0:
             return 0
         self.accum_nbits -= n
+        if self.accum_nbits < 0:
+            # Implicit zero bits past byte 0 on short (<8 byte) tail streams.
+            val = (self.accum << (-self.accum_nbits)) & ((1 << n) - 1)
+            self.accum_nbits = 0
+            return val
         val = (self.accum >> self.accum_nbits) & ((1 << n) - 1)
         return val
 
