@@ -292,6 +292,74 @@ cairo_surface_t*decoration_theme_t::render_rim_bottom(int width, int height, dou
     return surface;
 }
 
+bool decoration_theme_t::has_inner_rim(bool active) const
+{
+    return !(active ? theme->inner_rim : theme->inner_rim_inactive).empty();
+}
+
+wf::color_t decoration_theme_t::get_inner_rim_color(rim_part_t part, bool active) const
+{
+    const themed::rgba_t& color = (active ? theme->inner_rim : theme->inner_rim_inactive)[(size_t)part];
+    return wf::color_t{color.red * color.alpha, color.green * color.alpha,
+        color.blue * color.alpha, color.alpha};
+}
+
+cairo_surface_t*decoration_theme_t::render_inner_rim_top(int width, int height, double scale,
+    bool active) const
+{
+    auto surface = cairo_image_surface_create(CAIRO_FORMAT_ARGB32, width, height);
+    if ((width <= 0) || (height <= 0))
+    {
+        return surface;
+    }
+
+    auto cr = cairo_create(surface);
+    cairo_set_antialias(cr, CAIRO_ANTIALIAS_BEST);
+
+    const double line   = scale;
+    const double middle = line / 2.0;
+    const double radius = std::max(0.0, theme->corner_radius * scale - middle);
+    themed::rounded_rectangle_path(cr, middle, middle, width - line, height * 4.0,
+        {radius, radius, 0.0, 0.0});
+
+    themed::set_source_color(cr,
+        (active ? theme->inner_rim : theme->inner_rim_inactive)[(size_t)rim_part_t::TOP]);
+    cairo_set_line_width(cr, line);
+    cairo_stroke(cr);
+
+    cairo_destroy(cr);
+    return surface;
+}
+
+cairo_surface_t*decoration_theme_t::render_inner_rim_bottom(int width, int height, double scale,
+    bool active) const
+{
+    auto surface = cairo_image_surface_create(CAIRO_FORMAT_ARGB32, width, height);
+    if ((width <= 0) || (height <= 0))
+    {
+        return surface;
+    }
+
+    auto cr = cairo_create(surface);
+    cairo_set_antialias(cr, CAIRO_ANTIALIAS_BEST);
+
+    const double line   = scale;
+    const double middle = line / 2.0;
+    const double radius = (theme->bottom_corner_radius > 0)
+        ? std::max(0.0, theme->bottom_corner_radius * scale - middle) : 0.0;
+    const double outline_height = height * 4.0;
+    themed::rounded_rectangle_path(cr, middle, height - middle - outline_height, width - line,
+        outline_height, {0.0, 0.0, radius, radius});
+
+    themed::set_source_color(cr,
+        (active ? theme->inner_rim : theme->inner_rim_inactive)[(size_t)rim_part_t::BOTTOM]);
+    cairo_set_line_width(cr, line);
+    cairo_stroke(cr);
+
+    cairo_destroy(cr);
+    return surface;
+}
+
 void decoration_theme_t::set_tool_bar_joined(bool joined)
 {
     tool_bar_joined = joined;

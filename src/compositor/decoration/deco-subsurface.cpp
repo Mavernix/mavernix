@@ -298,12 +298,42 @@ class simple_decoration_node_t : public wf::scene::node_t, public wf::pointer_in
 
     rim_picture_t rim_top_texture;
     rim_picture_t rim_bottom_texture;
+    rim_picture_t inner_rim_top_texture;
+    rim_picture_t inner_rim_bottom_texture;
 
     enum class rim_end_t
     {
         TOP,
         BOTTOM,
     };
+
+    void update_inner_rim_picture(rim_end_t end, int width, int height, double scale, bool active)
+    {
+        if (width <= 0 || height <= 0)
+        {
+            return;
+        }
+        rim_picture_t& picture = (end == rim_end_t::TOP) ? inner_rim_top_texture : inner_rim_bottom_texture;
+        wf::dimensions_t target_size = {
+            static_cast<int32_t>(width * scale),
+            static_cast<int32_t>(height * scale)
+        };
+
+        const bool unchanged =
+            (picture.tex.get_size() == target_size) &&
+            (picture.drawn_active == active);
+        if (unchanged)
+        {
+            return;
+        }
+
+        auto surface = (end == rim_end_t::TOP) ?
+            theme.render_inner_rim_top(target_size.width, target_size.height, scale, active) :
+            theme.render_inner_rim_bottom(target_size.width, target_size.height, scale, active);
+        picture.tex = wf::owned_texture_t{surface};
+        cairo_surface_destroy(surface);
+        picture.drawn_active = active;
+    }
 
     void update_rim_picture(rim_end_t end, int width, int height, double scale, bool active)
     {
@@ -358,6 +388,66 @@ class simple_decoration_node_t : public wf::scene::node_t, public wf::pointer_in
 
   public:
     static constexpr double RIM_WIDTH = 1.0;
+
+    wf::geometry_t get_inner_rim_bounding_box()
+    {
+        if (current_titlebar <= 0)
+        {
+            return {0, 0, 0, 0};
+        }
+        const wf::pointf_t origin = get_offset();
+        return wf::geometry_t{origin.x, origin.y, (double)size.width, (double)size.height};
+    }
+
+    /** Crisp 1px inner hairline drawn in front of the client window edge. */
+    void render_inner_rim(const wf::scene::render_instruction_t& data)
+    {
+        if (current_titlebar <= 0)
+        {
+            return;
+        }
+        bool activated = false;
+        if (auto view = _view.lock())
+        {
+            activated = view->activated;
+        }
+        if (!theme.has_inner_rim(activated))
+        {
+            return;
+        }
+
+        using rim_part_t = wf::decor::decoration_theme_t::rim_part_t;
+        const wf::pointf_t origin = get_offset();
+        const double rim = RIM_WIDTH;
+        const double corner_height = std::max(1, theme.get_rim_corner_height());
+
+        wf::geometry_t top{origin.x, origin.y, (double)size.width, corner_height};
+        update_inner_rim_picture(rim_end_t::TOP, top.width, top.height, data.target.scale, activated);
+        if (auto tex = inner_rim_top_texture.tex.get_texture())
+        {
+            data.pass->add_texture(tex, data.target, top, data.damage);
+        }
+
+        const double bottom_corner_height = std::max(1, theme.get_rim_bottom_corner_height());
+        wf::geometry_t bottom{origin.x, origin.y + size.height - bottom_corner_height,
+            (double)size.width, bottom_corner_height};
+        update_inner_rim_picture(rim_end_t::BOTTOM, bottom.width, bottom.height, data.target.scale, activated);
+        if (auto tex = inner_rim_bottom_texture.tex.get_texture())
+        {
+            data.pass->add_texture(tex, data.target, bottom, data.damage);
+        }
+
+        const double sides_top    = origin.y + corner_height;
+        const double sides_height = size.height - corner_height - bottom_corner_height;
+        if (sides_height > 0)
+        {
+            wf::geometry_t left{origin.x, sides_top, rim, sides_height};
+            wf::geometry_t right{origin.x + size.width - rim, sides_top, rim, sides_height};
+            const wf::color_t sides_color = theme.get_inner_rim_color(rim_part_t::SIDES, activated);
+            data.pass->add_rect(sides_color, data.target, left, data.damage);
+            data.pass->add_rect(sides_color, data.target, right, data.damage);
+        }
+    }
 
     wf::decor::decoration_theme_t theme;
     wf::decor::decoration_layout_t layout;
@@ -715,6 +805,78 @@ class simple_decoration_node_t : public wf::scene::node_t, public wf::pointer_in
     }
 };
 
+/**
+ * Purely visual overlay node that draws the theme's optional 1px inner rim
+ * in front of the client window surface.
+ */
+class inner_rim_node_t : public wf::scene::node_t
+{
+    std::weak_ptr<simple_decoration_node_t> deco_weak;
+
+  public:
+    explicit inner_rim_node_t(std::shared_ptr<simple_decoration_node_t> deco) :
+        node_t(false), deco_weak(std::move(deco))
+    {}
+
+    class rim_render_instance_t : public wf::scene::simple_render_instance_t<inner_rim_node_t>
+    {
+      public:
+        using simple_render_instance_t::simple_render_instance_t;
+
+        void schedule_instructions(std::vector<wf::scene::render_instruction_t>& instructions,
+            const wf::render_target_t& target, wf::regionf_t& damage) override
+        {
+            auto our_region = self->get_bounding_box();
+            if (our_region.width <= 0 || our_region.height <= 0)
+            {
+                return;
+            }
+            wf::regionf_t our_damage = damage & our_region;
+            if (!our_damage.empty())
+            {
+                instructions.push_back(wf::scene::render_instruction_t{
+                    .instance = this,
+                    .target   = target,
+                    .damage   = std::move(our_damage),
+                });
+            }
+        }
+
+        void render(const wf::scene::render_instruction_t& data) override
+        {
+            if (auto deco = self->deco_weak.lock())
+            {
+                deco->render_inner_rim(data);
+            }
+        }
+    };
+
+    void gen_render_instances(std::vector<wf::scene::render_instance_uptr>& instances,
+        wf::scene::damage_callback push_damage, wf::output_t *shown_on = nullptr) override
+    {
+        instances.push_back(std::make_unique<rim_render_instance_t>(this, push_damage, shown_on));
+    }
+
+    wf::geometry_t get_bounding_box() override
+    {
+        if (auto deco = deco_weak.lock())
+        {
+            return deco->get_inner_rim_bounding_box();
+        }
+        return {0, 0, 0, 0};
+    }
+
+    std::optional<wf::scene::input_node_t> find_node_at(const wf::pointf_t&) override
+    {
+        return {};
+    }
+
+    std::string stringify() const override
+    {
+        return "window-inner-rim " + stringify_flags();
+    }
+};
+
 wf::simple_decorator_t::simple_decorator_t(wayfire_toplevel_view view, bool tool_bar_joined,
     const std::string& style)
 {
@@ -724,6 +886,12 @@ wf::simple_decorator_t::simple_decorator_t(wayfire_toplevel_view view, bool tool
     deco->theme.set_tool_bar_joined(tool_bar_joined);
     deco->resize(wf::dimensions(view->get_pending_geometry()));
     wf::scene::add_back(view->get_surface_root_node(), deco);
+
+    if (deco->theme.has_inner_rim(true) || deco->theme.has_inner_rim(false))
+    {
+        inner_rim = std::make_shared<inner_rim_node_t>(deco);
+        wf::scene::add_front(view->get_surface_root_node(), inner_rim);
+    }
 
     if (deco->theme.get_bottom_corner_radius() > 0)
     {
@@ -740,11 +908,21 @@ wf::simple_decorator_t::simple_decorator_t(wayfire_toplevel_view view, bool tool
     on_view_activated = [this] (auto)
     {
         wf::scene::damage_node(deco, deco->get_bounding_box());
+        if (inner_rim)
+        {
+            wf::scene::damage_node(inner_rim, inner_rim->get_bounding_box());
+        }
     };
 
     on_view_geometry_changed = [this] (auto)
     {
+        const auto old_rim_box = inner_rim ? inner_rim->get_bounding_box() : wf::geometry_t{0, 0, 0, 0};
         deco->resize(wf::dimensions(this->view->get_geometry()));
+        if (inner_rim)
+        {
+            wf::scene::damage_node(inner_rim, old_rim_box);
+            wf::scene::damage_node(inner_rim, inner_rim->get_bounding_box());
+        }
     };
 
     on_view_fullscreen = [this] (auto)
@@ -754,6 +932,14 @@ wf::simple_decorator_t::simple_decorator_t(wayfire_toplevel_view view, bool tool
         if (!this->view->toplevel()->current().fullscreen)
         {
             deco->resize(wf::dimensions(this->view->get_geometry()));
+        }
+        if (inner_rim)
+        {
+            if (!this->view->toplevel()->current().fullscreen)
+            {
+                wf::scene::readd_front(this->view->get_surface_root_node(), inner_rim);
+            }
+            wf::scene::damage_node(inner_rim, inner_rim->get_bounding_box());
         }
     };
 }
@@ -774,6 +960,10 @@ wf::simple_decorator_t::~simple_decorator_t()
         }
     }
 
+    if (inner_rim)
+    {
+        wf::scene::remove_child(inner_rim);
+    }
     wf::scene::remove_child(deco);
 }
 

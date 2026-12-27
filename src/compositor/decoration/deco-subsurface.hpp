@@ -9,6 +9,7 @@
 #include "corner-clip.hpp"
 
 class simple_decoration_node_t;
+class inner_rim_node_t;
 namespace wf
 {
 /**
@@ -21,6 +22,8 @@ class simple_decorator_t : public wf::custom_data_t
     // alive after the window is gone, leaving `view` dangling.
     std::weak_ptr<wf::toplevel_view_interface_t> view_while_alive;
     std::shared_ptr<simple_decoration_node_t> deco;
+    // Optional hairline drawn in front of the client surface.
+    std::shared_ptr<inner_rim_node_t> inner_rim;
     // Not used for a fullscreen window, or when it cannot draw.
     std::shared_ptr<corner_clip_transformer_t> corner_clip;
     void update_corner_clip();
