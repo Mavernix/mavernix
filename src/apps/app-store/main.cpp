@@ -13,6 +13,7 @@
 #include <QQmlApplicationEngine>
 #include <QQmlContext>
 #include <QQuickImageProvider>
+#include <QQuickWindow>
 
 #include <cstdio>
 #include <cstdlib>
@@ -72,6 +73,8 @@ int main(int argc, char** argv)
     QGuiApplication app(argc, argv);
     // The dock and the panel recognise the window by its desktop entry.
     QGuiApplication::setDesktopFileName(QStringLiteral("mavernix-app-store"));
+    // Enable an alpha buffer so the sidebar can show compositor vibrancy blur.
+    QQuickWindow::setDefaultAlphaBuffer(true);
 
     const QVariantMap settings = read_settings();
     const QVariantMap wishes =
