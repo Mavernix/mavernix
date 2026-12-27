@@ -21,6 +21,10 @@ class Desktops : public QObject
     Q_PROPERTY(int current READ current NOTIFY changed)
     // In points; also the offset from one desktop to the next.
     Q_PROPERTY(qreal screenWidth READ screenWidth NOTIFY changed)
+    Q_PROPERTY(QString screenName READ screenName WRITE setScreenName NOTIFY screenNameChanged)
+    Q_PROPERTY(bool currentHasFullscreen READ currentHasFullscreen NOTIFY changed)
+    Q_PROPERTY(bool swipeActive READ swipeActive NOTIFY swipeChanged)
+    Q_PROPERTY(qreal swipeDockSunk READ swipeDockSunk NOTIFY swipeChanged)
 
   public:
     explicit Desktops(QObject* parent = nullptr);
@@ -28,6 +32,11 @@ class Desktops : public QObject
     int count() const;
     int current() const;
     qreal screenWidth() const;
+    QString screenName() const;
+    void setScreenName(const QString& name);
+    bool currentHasFullscreen() const;
+    bool swipeActive() const;
+    qreal swipeDockSunk() const;
 
     Q_INVOKABLE void show(int index);
     // The compositor sends no event when the count changes; whoever
@@ -47,6 +56,8 @@ class Desktops : public QObject
   signals:
     void changed();
     void gapClosed();
+    void screenNameChanged();
+    void swipeChanged();
 
   private:
     void startWatching();
@@ -59,4 +70,8 @@ class Desktops : public QObject
     int desktopCount = 1;
     int currentDesktop = 0;
     qreal width = 0;
+    QString targetScreenName;
+    bool hasFullscreenOnCurrent = false;
+    bool m_swipeActive = false;
+    qreal m_swipeDockSunk = 0.0;
 };

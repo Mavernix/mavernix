@@ -15,18 +15,26 @@
 // this one has to go on doing it.
 
 #include <algorithm>
+#include <cmath>
 #include <memory>
+#include <string>
 #include <vector>
 
+#include <wayfire/core.hpp>
 #include <wayfire/output.hpp>
 #include <wayfire/per-output-plugin.hpp>
 #include <wayfire/plugin.hpp>
+#include <wayfire/plugins/common/shared-core-data.hpp>
+#include <wayfire/plugins/ipc/ipc-helpers.hpp>
+#include <wayfire/plugins/ipc/ipc-method-repository.hpp>
 #include <wayfire/scene-operations.hpp>
+#include <wayfire/seat.hpp>
 #include <wayfire/signal-definitions.hpp>
 #include <wayfire/toplevel-view.hpp>
 #include <wayfire/util.hpp>
 #include <wayfire/view-helpers.hpp>
 #include <wayfire/workspace-set.hpp>
+#include <wlr/types/wlr_pointer.h>
 
 namespace fullscreen_desktops
 {
@@ -56,7 +64,7 @@ class screen_t : public wf::per_output_plugin_instance_t
     wf::wl_idle_call soon;
     wf::wl_timer<false> slide_given_up;
 
-    int column_shown() const { return output->wset()->get_current_workspace().x; }
+    std::function<void(const std::string&, bool)> on_state_changed;
 
     int column_of(const wayfire_toplevel_view& window) const
     {
@@ -175,6 +183,10 @@ class screen_t : public wf::per_output_plugin_instance_t
             wset->set_workspace_grid_size(after);
             took_over = true;
         }
+        if (on_state_changed)
+        {
+            on_state_changed(output_name(), current_is_fullscreen());
+        }
     }
 
     void give_desktop(const wayfire_toplevel_view& window)
@@ -288,10 +300,29 @@ class screen_t : public wf::per_output_plugin_instance_t
 
     // Not at once: the plugin that slides between desktops is still at it.
     wf::signal::connection_t<wf::workspace_changed_signal> on_desktop_changed = [this](wf::workspace_changed_signal*) {
+        if (on_state_changed)
+        {
+            on_state_changed(output_name(), current_is_fullscreen());
+        }
         soon.run_once([this]() { arrange(); });
     };
 
   public:
+    bool is_col_fullscreen(int col) const
+    {
+        return (col >= ordinary) && (col - ordinary < int(own.size())) && !own[col - ordinary].window.expired();
+    }
+
+    int slot_count() const { return ordinary + int(own.size()); }
+
+    int column_shown() const { return output->wset()->get_current_workspace().x; }
+
+    std::string output_name() const { return output->to_string(); }
+
+    bool current_is_fullscreen() const { return is_col_fullscreen(column_shown()); }
+
+    void set_state_callback(std::function<void(const std::string&, bool)> cb) { on_state_changed = std::move(cb); }
+
     void init() override
     {
         ordinary = std::max(1, int(wanted_count));
@@ -318,6 +349,168 @@ class screen_t : public wf::per_output_plugin_instance_t
         slide_given_up.disconnect();
     }
 };
+class plugin_t : public wf::per_output_plugin_t<screen_t>
+{
+    wf::shared_data::ref_ptr_t<wf::ipc::method_repository_t> repo;
+    std::vector<wf::ipc::client_interface_t*> watchers;
+
+    wf::output_t* swipe_output = nullptr;
+    int swipe_fingers = 0;
+    double swipe_dx = 0.0;
+    double swipe_dy = 0.0;
+    double last_swipe_sunk = -1.0;
+
+    void broadcast_state(const std::string& out_name, bool has_fullscreen)
+    {
+        if (watchers.empty())
+        {
+            return;
+        }
+        wf::json_t msg;
+        msg["event"] = "fullscreen-desktops-changed";
+        msg["output"] = out_name;
+        msg["has-fullscreen"] = has_fullscreen;
+        for (auto* client : watchers)
+        {
+            client->send_json(msg);
+        }
+    }
+
+    void broadcast_swipe(const std::string& out_name, bool active, double sunk)
+    {
+        if (watchers.empty())
+        {
+            return;
+        }
+        wf::json_t msg;
+        msg["event"] = "fullscreen-desktops-swipe";
+        msg["output"] = out_name;
+        msg["active"] = active;
+        msg["sunk"] = sunk;
+        for (auto* client : watchers)
+        {
+            client->send_json(msg);
+        }
+    }
+
+    wf::ipc::method_callback_full on_watch = [=](const wf::json_t&, wf::ipc::client_interface_t* client) {
+        if (std::find(watchers.begin(), watchers.end(), client) == watchers.end())
+        {
+            watchers.push_back(client);
+            for (auto& [out, inst] : output_instance)
+            {
+                wf::json_t msg;
+                msg["event"] = "fullscreen-desktops-changed";
+                msg["output"] = out->to_string();
+                msg["has-fullscreen"] = inst->current_is_fullscreen();
+                client->send_json(msg);
+            }
+        }
+        return wf::ipc::json_ok();
+    };
+
+    wf::signal::connection_t<wf::ipc::client_disconnected_signal> on_client_disconnected =
+        [=](wf::ipc::client_disconnected_signal* ev) {
+        watchers.erase(std::remove(watchers.begin(), watchers.end(), ev->client), watchers.end());
+    };
+
+    wf::signal::connection_t<wf::input_event_signal<wlr_pointer_swipe_begin_event>> on_swipe_begin =
+        [=](wf::input_event_signal<wlr_pointer_swipe_begin_event>* ev) {
+        if (!ev->event || ev->event->fingers < 3)
+        {
+            swipe_fingers = 0;
+            return;
+        }
+        swipe_output = wf::get_core().seat->get_active_output();
+        swipe_fingers = ev->event->fingers;
+        swipe_dx = 0.0;
+        swipe_dy = 0.0;
+        last_swipe_sunk = -1.0;
+    };
+
+    wf::signal::connection_t<wf::input_event_signal<wlr_pointer_swipe_update_event>> on_swipe_update =
+        [=](wf::input_event_signal<wlr_pointer_swipe_update_event>* ev) {
+        if (!ev->event || swipe_fingers < 3 || !swipe_output || !output_instance.count(swipe_output))
+        {
+            return;
+        }
+        swipe_dx += ev->event->dx;
+        swipe_dy += ev->event->dy;
+        if (std::abs(swipe_dx) < 8.0 || std::abs(swipe_dx) < std::abs(swipe_dy) * 1.15)
+        {
+            return;
+        }
+        auto* inst = output_instance[swipe_output].get();
+        const int cur = inst->column_shown();
+        const bool cur_fs = inst->is_col_fullscreen(cur);
+        const int target = swipe_dx < 0 ? cur + 1 : cur - 1;
+        if (target < 0 || target >= inst->slot_count())
+        {
+            return;
+        }
+        const bool target_fs = inst->is_col_fullscreen(target);
+        if (cur_fs == target_fs)
+        {
+            return;
+        }
+        const double p = std::clamp(std::abs(swipe_dx) / 320.0, 0.0, 1.0);
+        const double sunk = cur_fs ? (1.0 - p) : p;
+        if (last_swipe_sunk < 0.0 || std::abs(sunk - last_swipe_sunk) >= 0.008)
+        {
+            last_swipe_sunk = sunk;
+            broadcast_swipe(inst->output_name(), true, sunk);
+        }
+    };
+
+    wf::signal::connection_t<wf::input_event_signal<wlr_pointer_swipe_end_event>> on_swipe_end =
+        [=](wf::input_event_signal<wlr_pointer_swipe_end_event>*) {
+        if (swipe_output && last_swipe_sunk >= 0.0)
+        {
+            broadcast_swipe(swipe_output->to_string(), false, last_swipe_sunk);
+        }
+        swipe_output = nullptr;
+        swipe_fingers = 0;
+        swipe_dx = 0.0;
+        swipe_dy = 0.0;
+        last_swipe_sunk = -1.0;
+    };
+
+  public:
+    void handle_new_output(wf::output_t* out) override
+    {
+        wf::per_output_plugin_t<screen_t>::handle_new_output(out);
+        if (output_instance.count(out))
+        {
+            output_instance[out]->set_state_callback(
+                [this](const std::string& name, bool has_fs) { broadcast_state(name, has_fs); });
+        }
+    }
+
+    void init() override
+    {
+        wf::per_output_plugin_t<screen_t>::init();
+        for (auto& [out, inst] : output_instance)
+        {
+            inst->set_state_callback([this](const std::string& name, bool has_fs) { broadcast_state(name, has_fs); });
+        }
+        repo->register_method("fullscreen-desktops/watch", on_watch);
+        repo->connect(&on_client_disconnected);
+        wf::get_core().connect(&on_swipe_begin);
+        wf::get_core().connect(&on_swipe_update);
+        wf::get_core().connect(&on_swipe_end);
+    }
+
+    void fini() override
+    {
+        on_swipe_end.disconnect();
+        on_swipe_update.disconnect();
+        on_swipe_begin.disconnect();
+        on_client_disconnected.disconnect();
+        repo->unregister_method("fullscreen-desktops/watch");
+        watchers.clear();
+        wf::per_output_plugin_t<screen_t>::fini();
+    }
+};
 } // namespace fullscreen_desktops
 
-DECLARE_WAYFIRE_PLUGIN(wf::per_output_plugin_t<fullscreen_desktops::screen_t>);
+DECLARE_WAYFIRE_PLUGIN(fullscreen_desktops::plugin_t);
