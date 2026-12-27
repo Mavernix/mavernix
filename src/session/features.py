@@ -2,8 +2,8 @@
 
 A feature is a folder with a feature.toml (docs/features.md): something the
 desktop can do in more than one way, or not at all. The shell's own are in
-shell/features/; a folder in ~/.config/mavernix/features/ adds another, or,
-with `variant_of`, more variants to one there is.
+shell/features/; a folder in ~/.config/mavernix/features/ adds more variants to
+one there is (`variant_of`), or another feature made of ordinary settings.
 
 What a variant changes is written in the desktop's settings, never here:
 either under [features], by the variant's name, or, for a variant with a
@@ -17,7 +17,7 @@ import tomllib
 
 from paths import SHELL_DIR
 from themes import theme_available
-from user_choices import settings_home
+from user_choices import laid_over, settings_home
 
 API = 1
 FEATURE_KEYS = {"api", "title", "summary", "area", "since", "default", "variants", "brings"}
@@ -134,6 +134,10 @@ def load_features():
         elif folder.name in features:
             print(f"features: leaving out {folder}: there is a feature of that name; "
                   "use `variant_of` to add to it", file=sys.stderr)
+        elif folder.parent != SHELL_DIR / "features" and not by_settings(manifest):
+            # The shell has a place only for its own: it would be offered and do nothing.
+            print(f"features: leaving out {folder}: the shell has no place for its files; use `variant_of` "
+                  "to add to a feature, or make it an extension (docs/extensions.md)", file=sys.stderr)
         else:
             features[folder.name] = {
                 "title": manifest["title"],
@@ -221,6 +225,25 @@ def usual_variant(feature, version):
             if version_key(start) <= version_key(version):
                 known.append((version_key(start), name))
     return max(known)[1] if known else ""
+
+
+def settings_as_in(version, config, theme):
+    """The settings that have a desktop of `config` and this theme (the
+    theme.toml's tables) behave as Macs of that version did, as far as the
+    theme can."""
+    features = load_features()
+    changes = {}
+    for name, feature in features.items():
+        variant = usual_variant(feature, version)
+        if variant and variant != chosen_variant(name, feature, config):
+            changes = laid_over(changes, changes_for(name, feature, variant))
+    # Needs are looked at last, when it is known what the others will be.
+    wanted = laid_over(config, changes)
+    for name, feature in features.items():
+        variant = feature["variants"].get(usual_variant(feature, version))
+        if variant is not None and unmet_need(variant, theme, wanted, features):
+            changes = laid_over(changes, changes_for(name, feature, chosen_variant(name, feature, config)))
+    return changes
 
 
 def without_switched_off(config, features):

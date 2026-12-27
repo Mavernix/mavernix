@@ -367,6 +367,22 @@ class TestFeatures(SessionTestCase):
         self.assertIn("notification_center", found)
         self.assertFalse({"no_file", "newer", "no_toml", "orphan"} & set(found))
 
+    def test_every_feature_with_files_has_a_place_in_the_shell(self):
+        places = set()
+        for path in SHELL_SOURCE_DIR.rglob("*.qml"):
+            places.update(re.findall(r'FeatureSlot \{[^{}]*?\bfeature: "(\w+)"', path.read_text()))
+        with_files = {name for name, feature in self.features().items()
+                      if any("file" in variant for variant in feature["variants"].values())}
+        self.assertEqual(with_files, places)
+
+    def test_a_new_feature_of_ones_own_is_made_of_settings(self):
+        self.add_feature("no_place", 'api = 1\ntitle = "A"\ndefault = "a"\n[variants.a]\ntitle = "A"\nfile = "A.qml"\n',
+                         a="A.qml")
+        self.add_feature("settings", 'api = 1\ntitle = "B"\n[variants.b]\ntitle = "B"\nset = { dock = { autohide = true } }\n')
+        found = self.features()
+        self.assertNotIn("no_place", found)
+        self.assertIn("settings", found)
+
     def test_a_variant_of_a_theme_that_is_missing_is_not_offered(self):
         self.add_feature("mine", 'api = 1\nvariant_of = "notification_center"\n[variants.mine]\ntitle = "Mine"\n'
                                  'file = "Mine.qml"\nrequires_theme = "no-such-theme"\n', a="Mine.qml")
@@ -483,11 +499,7 @@ class TestSetups(SessionTestCase):
         mine.mkdir(parents=True)
         (mine / "feature.toml").write_text('''
             api = 1
-            title = "Mine"
-            default = "off"
-            [variants.off]
-            title = "Off"
-            off = true
+            variant_of = "app_grid_folders"
             [variants.on]
             title = "On"
             file = "On.qml"
@@ -499,11 +511,50 @@ class TestSetups(SessionTestCase):
         ''')
         (mine / "On.qml").write_text("")
         self.setups("pick", "plain", "notification_center", "off")
-        self.assertIn("needs", self.setups("pick", "plain", "mine", "on")["problem"])
-        self.assertEqual(self.setups("pick", "plain", "mine", "glass")["problem"], "No glass here.")
+        self.assertIn("needs", self.setups("pick", "plain", "app_grid_folders", "on")["problem"])
+        self.assertEqual(self.setups("pick", "plain", "app_grid_folders", "glass")["problem"], "No glass here.")
         self.setups("pick", "plain", "notification_center", "list")
-        answer = self.setups("pick", "plain", "mine", "on")
-        self.assertEqual(self.chosen(self.named(answer, "plain"), "mine"), "on")
+        answer = self.setups("pick", "plain", "app_grid_folders", "on")
+        self.assertEqual(self.chosen(self.named(answer, "plain"), "app_grid_folders"), "on")
+
+    def test_a_setup_of_an_older_version_stays_so_when_features_come(self):
+        self.import_sea_lion()
+        self.setups("create", "sea-lion", "Old", "10.6")
+        self.setups("create", "sea-lion", "Plain Mix")
+        # What a later Mavernix might bring: on by default, unknown to 10.6.
+        later = self.choices / "features" / "later"
+        later.mkdir(parents=True)
+        (later / "feature.toml").write_text('''
+            api = 1
+            title = "Later"
+            [variants.off]
+            title = "Off"
+            set = { dock = { labels_later = false } }
+            usual_from = "10.0"
+            [variants.on]
+            title = "On"
+            set = { dock = { labels_later = true } }
+            usual_from = "10.8"
+        ''')
+        config = self.config_of("sea-lion")
+        config.write_text(config.read_text().replace("[dock]\n", "[dock]\nlabels_later = true\n", 1))
+        answer = self.setups("list")
+        self.assertEqual(self.chosen(self.named(answer, "my-plain-mix"), "later"), "on")
+        self.assertEqual(self.chosen(self.named(answer, "my-old"), "later"), "off")
+        self.assertFalse(self.named(answer, "my-old")["changed"])
+        # The shell and the dark look go by it too, and the user has the last word.
+        written = self.home / "old.json"
+        self.run_script("make_shell_config.py", self.config_of("my-old-dark"), written)
+        held = json.loads(written.read_text())["config"]
+        self.assertEqual((held["dock"]["labels_later"], held["features"]["notification_center"]), (False, "off"))
+        answer = self.setups("pick", "my-old", "later", "on")
+        self.assertEqual(self.chosen(self.named(answer, "my-old"), "later"), "on")
+
+    def test_a_setup_of_no_known_version_still_starts(self):
+        folder = self.home / ".local" / "share" / "mavernix" / "config"
+        folder.mkdir(parents=True)
+        (folder / "odd.toml").write_text('based_on = "plain"\n[setup]\ntitle = "Odd"\nbehaves_as = "old"\n')
+        self.assertEqual(self.chosen(self.named(self.setups("list"), "odd"), "notification_center"), "list")
 
     def test_no_feature_is_shared_between_setups(self):
         script = textwrap.dedent("""

@@ -104,7 +104,7 @@ needs = { theme = { "dock.shelf.shape" = "slab" }, because = "This theme's Dock 
 
 `usual_from = "10.8"` marks what Macs did as they came from that version on,
 until another variant's. A variant that came back has a list. A new setup can
-start as such a version ("Behaves as" in the Setups window). Leave it out where
+behave as such a version ("Behaves as" in the Setups window). Leave it out where
 Macs left it to the user, such as the Dock's magnification. `since` is only
 shown: when there first was such a thing.
 
@@ -150,6 +150,10 @@ title = "Mine"
 file = "Mine.qml"
 ```
 
+A whole new feature there can only have `set` variants. One with files needs a
+place in the shell, so it is left out, and `login.log` says so; something new
+with QML of its own is an [extension](extensions.md).
+
 Its QML runs with all the rights of the shell, so take one only from
 somebody you trust.
 
@@ -173,6 +177,10 @@ notification_center = "today"
 [dock]
 magnification = true
 ```
+
+`behaves_as = "10.6"` in `[setup]` lays the variants usual in that version
+(`usual_from`) under the setup's own settings. They are looked up each time,
+so a feature that comes with a later Mavernix also starts as it was then.
 
 A setup is offered only if its theme is installed. A config that is
 `based_on` a setup and has no `[setup]` table is another appearance of it,

@@ -170,6 +170,20 @@ def link_files(layers, target):
             (target / name).symlink_to(entries[0].resolve())
 
 
+def theme_values(name):
+    """The theme.toml's tables of the theme called `name`, with those it is
+    based on under them; unlike find_theme(), writes nothing."""
+    chain = theme_chain(name)
+    if len(chain) == 1:
+        return read_theme(chain[0])
+    tables = format_tables()
+    theme = {}
+    for folder in reversed(chain):
+        theme = joined(theme, read_theme(folder), tables)
+    theme.pop("based_on", None)
+    return theme
+
+
 def find_theme(name):
     """The folder to read the theme called `name` from; ends the program if
     the theme, or one it is based on, is missing."""
@@ -177,12 +191,7 @@ def find_theme(name):
     if len(chain) == 1:
         return chain[0]
 
-    tables = format_tables()
-    theme = {}
-    for folder in reversed(chain):
-        theme = joined(theme, read_theme(folder), tables)
-    theme.pop("based_on", None)
-
+    theme = theme_values(name)
     folder = joined_themes_dir() / name
     # Made beside the old one and then put in its place, so a program that
     # reads the theme meanwhile finds the old one whole.

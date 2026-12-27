@@ -81,6 +81,8 @@ test(
         'THEME_DOCS_DIR': meson.project_source_root() / 'docs' / 'themes',
         'LOOKS_SOURCE_DIR': meson.project_source_root() / 'src' / 'apps' / 'theme-installer' / 'backend' / 'looks',
     },
+    # Half a minute on a fast machine, which is meson's default limit.
+    timeout: 180,
 )
 
 test(

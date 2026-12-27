@@ -20,7 +20,7 @@ import tomllib
 from pathlib import Path
 
 from paths import CONFIG_DIR
-from themes import theme_available
+from themes import theme_available, theme_values
 
 # What every setup has in common: whole tables, and single keys of others.
 SHARED_TABLES = {
@@ -137,9 +137,27 @@ def load_desktop_config(config_path):
     config = read_config_file(config_path)
     base = base_of(config_path, config)
     own_keys = {key: value for key, value in config.items() if key != "based_on"}
-    if base is None:
-        return own_keys
-    return laid_over(load_desktop_config(base), own_keys)
+    below = load_desktop_config(base) if base is not None else {}
+    table = own_keys.get("setup")
+    if isinstance(table, dict) and "behaves_as" in table:
+        below = behaving_as(table["behaves_as"], laid_over(below, own_keys), below, config_path)
+    return laid_over(below, own_keys)
+
+
+def behaving_as(version, config, below, config_path):
+    """`below`, the settings under a setup's own, as a Mac of that version
+    had them ([setup] behaves_as). `config` is the two together."""
+    # Here, because features.py needs this module.
+    from features import VERSION, settings_as_in
+
+    try:
+        if not isinstance(version, str) or not VERSION.fullmatch(version):
+            raise ValueError('`behaves_as` must be a version such as "10.6"')
+        theme = theme_values(config["theme"])
+    except (KeyError, ValueError) as error:
+        print(f"user_choices: {config_path} behaves as its theme does: {error}", file=sys.stderr)
+        return below
+    return laid_over(below, settings_as_in(version, config, theme))
 
 
 def setup_config_path(config_path):

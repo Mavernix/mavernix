@@ -27,7 +27,7 @@ import sys
 import tomllib
 from pathlib import Path
 
-from features import changes_for, chosen_variant, load_features, unmet_need, usual_variant
+from features import changes_for, chosen_variant, load_features, unmet_need
 from settle_choices import read_table, state_path, write_table
 from themes import find_theme
 from toml_text import toml_text
@@ -321,37 +321,19 @@ def reset(setup):
 def create(setup, title, version=""):
     if version and version not in VERSIONS:
         raise Problem(f"There is no version {version} to start as.")
-    return add_setup(known(setup), title, {}, as_in(version, setup) if version else {})
-
-
-def as_in(version, setup):
-    """The settings that have a setup behave as Macs of that version did,
-    as far as its theme can."""
-    features = load_features()
-    config = load_desktop_config(find_desktop_config(setup))
-    theme = theme_tables(config)
-    changes = {}
-    for name, feature in features.items():
-        variant = usual_variant(feature, version)
-        if variant and variant != chosen_variant(name, feature, config):
-            changes = laid_over(changes, changes_for(name, feature, variant))
-    # Needs are looked at last, when it is known what the others will be.
-    wanted = laid_over(config, changes)
-    for name, feature in features.items():
-        variant = feature["variants"].get(usual_variant(feature, version))
-        if variant is not None and unmet_need(variant, theme, wanted, features):
-            changes = laid_over(changes, changes_for(name, feature, chosen_variant(name, feature, config)))
-    return changes
+    return add_setup(known(setup), title, {}, version)
 
 
 def copy(setup, title):
     return add_setup(known(setup), title, held_choices(setup))
 
 
-def add_setup(below, title, held, settings=None):
+def add_setup(below, title, held, version=""):
     """Writes a setup of the user's own, built on `below`, with its other
-    appearances (the dark one) too. `settings` are part of the setup, `held`
-    what the user has changed about it. Returns its name."""
+    appearances (the dark one) too. `held` is what the user has changed about
+    it. Of `version` only the name is written: what it means is looked up each
+    time (user_choices.py), so it holds for features that come later too.
+    Returns its name."""
     title = " ".join(title.split())[:LONGEST_STRING]
     if not title:
         raise Problem("Give the new setup a name.")
@@ -361,8 +343,8 @@ def add_setup(below, title, held, settings=None):
     while find_desktop_config(name) is not None:
         name, number = f"{base}-{number}", number + 1
     configs = {name: {"based_on": below,
-                      "setup": {"title": title, "description": "Your own setup.", "made_by_user": True},
-                      **(settings or {})}}
+                      "setup": {"title": title, "description": "Your own setup.", "made_by_user": True,
+                                **({"behaves_as": version} if version else {})}}}
     for desktop in desktop_names():
         path = find_desktop_config(desktop)
         if desktop != below and setup_config_path(path).stem == below:
