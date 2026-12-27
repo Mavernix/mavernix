@@ -181,6 +181,7 @@ PanelWindow {
     // the search field above and the page dots below.
     readonly property real baseColumnPitch: looks.column_pitch ?? 160
     readonly property real baseRowPitch: looks.row_pitch ?? 120
+    readonly property bool searchFieldShown: grid.choices?.value("app_grid", "search_field") ?? true
     readonly property real searchBottom: (searchLooks.top ?? 24) + (searchLooks.height ?? 28) + 20
     readonly property real dotsReserve: (dotLooks.center_above_bottom ?? 40) + 28
     readonly property real gridScale: {
@@ -565,8 +566,11 @@ PanelWindow {
 
             // --- The search field ---------------------------------------------
 
+            // [app_grid] search_field: hidden, it comes with the first letter
+            // typed. Only unseen, never invisible: it has the keyboard.
             Item {
                 id: searchBox
+                opacity: grid.searchFieldShown || searchField.text !== "" ? 1 : 0
                 width: grid.searchLooks.width ?? 240
                 height: grid.searchLooks.height ?? 28
                 x: Math.round((content.width - width) / 2)
@@ -630,6 +634,7 @@ PanelWindow {
                 // Keeps a press in the field from closing the grid.
                 MouseArea {
                     anchors.fill: parent
+                    enabled: searchBox.opacity > 0
                     onClicked: searchField.forceActiveFocus()
                 }
             }

@@ -221,6 +221,23 @@ Item {
         }
     }
 
+    // The number its program asks for; 0 for none.
+    property int badgeCount: 0
+    property var badgeLooks: ({})
+    property string badgeFont: ""
+    property string themeDirectory: ""
+    DockBadge {
+        z: 1
+        count: icon.visible ? tile.badgeCount : 0
+        iconSize: tile.iconSize
+        looks: tile.badgeLooks
+        themeDirectory: tile.themeDirectory
+        fontFamily: tile.badgeFont
+        x: icon.x + icon.width - width + tile.iconSize * 0.04
+        y: icon.y - tile.iconSize * 0.02
+        opacity: icon.opacity
+    }
+
     FolderStackIcon {
         id: stackIcon
         visible: tile.hasStackPreview

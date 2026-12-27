@@ -1,0 +1,13 @@
+api = 1
+title = "Hiding"
+summary = "The Dock stays away until the pointer is at its edge."
+area = "Dock"
+since = "10.0"
+
+[variants.off]
+title = "Off"
+set = { dock = { autohide = false } }
+
+[variants.on]
+title = "On"
+set = { dock = { autohide = true } }

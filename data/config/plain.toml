@@ -355,6 +355,8 @@ open_label = "Open"
 keep_in_dock_label = "Keep in Dock"
 name = "{string:app_grid}"
 hide_label = "Hide from the {string:app_grid}"
+# The search field above the icons; without it, typing searches all the same.
+search_field = true
 # Desktop entry IDs the grid leaves out, such as "htop"; Settings, App
 # Icons shows them again.
 # hidden = []
@@ -408,6 +410,12 @@ actions_when_closed = true
 
 # A click on the icon of the program in front minimizes its front window.
 click_minimizes = false
+
+# The number a program asks for on its icon, such as its unread messages.
+badges = true
+
+# Windows mirrored in the dock's shelf, if the theme's shelf is of glass.
+window_reflections = false
 
 # Minimised windows fold into their application's icon instead of becoming
 # a separate tile next to the trash. Off by default, as on macOS.
@@ -900,13 +908,11 @@ natural_scroll = false
 # Pasting the selected text with the middle button, in every program; takes
 # effect at the next login. Left out: true.
 # middle_click_paste = true
-# Shaking the pointer makes it big for a moment; how hard a shake must be,
-# from 1 (a little) to 5 (a lot). Left out: off, and 3.
-# shake_to_find = false
-# shake_sensitivity = 3
 # Shaking the pointer quickly back and forth makes it big for a moment, so
-# it's easy to find, as on El Capitan. Left out: false.
-# shake_to_find = false
+# it's easy to find, as on El Capitan; how hard a shake must be, from 1 (a
+# little) to 5 (a lot). Left out: 3.
+shake_to_find = false
+# shake_sensitivity = 3
 
 [game_keys]
 # The function keys among the shortcuts (F3, F4, F11 on Sea Lion), pressed

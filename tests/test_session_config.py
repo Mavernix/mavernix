@@ -438,6 +438,14 @@ class TestSetups(SessionTestCase):
         self.assertFalse((self.choices / "plain-remix.json").exists())
         self.assertIn("problem", self.setups("pick", "plain", "notification_center", "no-such"))
 
+    def test_a_feature_is_named_with_the_setups_words(self):
+        areas = {one["name"]: one["area"] for one in self.setups("list")["setups"][0]["features"]}
+        self.assertEqual(areas["app_grid_search"], "App Grid")
+
+    def test_every_feature_has_a_variant_that_holds(self):
+        for one in self.setups("list")["setups"][0]["features"]:
+            self.assertNotEqual(one["original"], "", one["name"])
+
     def test_a_new_setup_is_built_on_a_theme(self):
         self.import_sea_lion()
         self.setups("pick", "sea-lion", "notification_center", "today")

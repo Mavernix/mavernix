@@ -70,6 +70,13 @@ image = "images/dock-separator.png"   # a picture fitted into the box, or:
 color = "#ffffff40"       # an upright line
 line_width = 1
 
+[dock.badge]              # optional, as is each value: the number on an icon
+background = { gradient = ["#f2564b", "#cf1a12"] }  # any fill; round unless it has a radius
+share = 0.34              # its height, as a share of the icon's
+border_color = "#ffffff"
+border_share = 0.08       # the border's width, as a share of the badge's height; 0 for none
+text_color = "#ffffff"
+
 [dock.reflection]         # each icon mirrored in the shelf
 opacity = 0.315
 overlap = 5               # the reflection starts this far above the icon's lower edge

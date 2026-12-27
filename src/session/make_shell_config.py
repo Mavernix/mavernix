@@ -166,7 +166,7 @@ def main():
         "desktops_sharing_choices": desktop_names(),
         "default_desktop_file": str(default_desktop_path()),
         "user": user_details(),
-        "features": load_features(),
+        "features": with_strings(load_features(), config.get("strings", {})),
         "extensions": found_extensions(config, theme_dir.name),
         "extensions_file": str(arguments.output.resolve().with_name("extensions.json")),
     }

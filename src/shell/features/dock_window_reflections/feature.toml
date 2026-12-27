@@ -1,0 +1,13 @@
+api = 1
+title = "Window Reflections"
+summary = "Windows are mirrored in the glass of the Dock."
+area = "Dock"
+since = "10.5"
+
+[variants.off]
+title = "Off"
+set = { dock = { window_reflections = false } }
+
+[variants.on]
+title = "On"
+set = { dock = { window_reflections = true } }

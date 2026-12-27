@@ -5,6 +5,8 @@
 ### Added
 
 - Setups: a window with whole desktops to switch between, each with changes of its own. Build your own on a theme you imported, pick what it does feature by feature, and go back to the original, whole or one feature at a time.
+- Eight more features to pick per setup: badges, hiding, window reflections and the click on the front app's icon in the Dock, the translucent menu bar, the search field above the apps, what Quit closes, and shaking the mouse to find the pointer.
+- Badges: the Dock shows the number of unread messages on a program's icon, for programs that report one.
 - The Notification Center can be off, a list, or have a Today view with a calendar, a calculator and a world clock (from Darwinism, by Davit-2100).
 - Window snapping can be off, or work with the keys only.
 - The names of a few things, such as "About This PC", can be changed in Setups or loaded from a file.
@@ -17,6 +19,7 @@
 ### Fixed
 
 - Window snapping, shortcuts and other window settings take hold at once even when your programs use up all of Linux's file watchers. Before, such a session kept them as they were at login.
+- Minimizing a window no longer ends the session on a machine without OpenGL, such as some virtual machines.
 - Of two settings changed right after each other, the first could be left standing.
 - The shell used up over half of the file watchers the system allows a user, one set for every place with icons; it now needs one.
 

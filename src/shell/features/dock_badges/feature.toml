@@ -1,0 +1,13 @@
+api = 1
+title = "Badges"
+summary = "The number of unread messages on a program's icon."
+area = "Dock"
+since = "10.0"
+
+[variants.off]
+title = "Off"
+set = { dock = { badges = false } }
+
+[variants.on]
+title = "On"
+set = { dock = { badges = true } }

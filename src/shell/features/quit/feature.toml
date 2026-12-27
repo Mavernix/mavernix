@@ -1,0 +1,14 @@
+api = 1
+title = "Quit and Close Window"
+summary = "What the shortcut for closing a window does."
+area = "Windows"
+
+[variants.window]
+title = "Closes the window"
+summary = "Quit closes only the front window, too."
+set = { window = { quit_closes_app = false } }
+
+[variants.app]
+title = "Quits the app"
+summary = "All windows of the app close."
+set = { window = { quit_closes_app = true } }

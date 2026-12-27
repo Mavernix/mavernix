@@ -1852,6 +1852,10 @@ pointer_height = 6
 gap = 6
 fade_out_ms = 140
 
+[dock.badge]
+background = {{ color = "#ff3b30" }}
+border_share = 0
+
 [dock.launch_bounce]
 half_period_ms = 345
 height = [0.22, 0.0]

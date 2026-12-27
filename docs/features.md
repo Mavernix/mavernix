@@ -64,6 +64,8 @@ Each variant has exactly one of these:
 | `off = true` | Nothing is loaded. |
 | `set = { window = { snap_keys = false } }` | Ordinary settings from [configuration.md](configuration.md). No code is needed, and the Settings window stays in step. A feature with `set` variants needs no `default`: the settings say which one holds. |
 
+Titles and summaries may use the setup's words, as in `{string:app_grid}`.
+
 `requires_theme = "NAME"` hides a variant until that theme is there.
 
 ### A new place in the shell

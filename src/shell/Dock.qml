@@ -1450,6 +1450,13 @@ PanelWindow {
             // window, which shows that window, not the program.
             wantsAttention: minimizedWindow === null && !windows.some(window => window.activated)
                             && windows.some(window => attention.asks(window.appId, attention.revision))
+            badgeCount: {
+                badges.item?.revision
+                return minimizedWindow === null && place.entry !== null ? badges.item?.countFor(place.entry.id) ?? 0 : 0
+            }
+            badgeLooks: dock.looks.badge ?? ({})
+            badgeFont: dock.settings.theme.fonts.interface.family
+            themeDirectory: dock.themeDirectory
             externallyLaunching: place.entry !== null && dock.launchingEntries[place.entry.id] !== undefined
             onMenuDragged: (windowX, windowY) => placeMenu.markAt(windowX, dock.toScreenY(windowY))
             onMenuReleased: (windowX, windowY) => placeMenu.chooseAt(windowX, dock.toScreenY(windowY))
@@ -1547,6 +1554,15 @@ PanelWindow {
     }
     readonly property var launchListener: function (entry) { dock.markLaunching(entry) }
     Component.onDestruction: StartProgram.offStarted(launchListener)
+
+    // [dock] badges: the numbers programs want on their icons (DockBadge).
+    Loader {
+        id: badges
+        active: dock.choices.value("dock", "badges") ?? true
+        sourceComponent: Component {
+            LauncherBadges {}
+        }
+    }
 
     // Programs whose windows ask for the user's attention bounce (DockTile),
     // until the user turns to them.

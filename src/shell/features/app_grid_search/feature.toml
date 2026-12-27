@@ -1,0 +1,14 @@
+api = 1
+title = "Search Field"
+summary = "A field above the icons to find an app by its name."
+area = "{string:app_grid}"
+since = "10.8"
+
+[variants.shown]
+title = "Shown"
+set = { app_grid = { search_field = true } }
+
+[variants.typing]
+title = "When you type"
+summary = "It comes with the first letter."
+set = { app_grid = { search_field = false } }

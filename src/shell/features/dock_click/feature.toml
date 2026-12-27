@@ -1,0 +1,12 @@
+api = 1
+title = "Click on the App in Front"
+summary = "What a click on its icon in the Dock does."
+area = "Dock"
+
+[variants.nothing]
+title = "Nothing"
+set = { dock = { click_minimizes = false } }
+
+[variants.minimize]
+title = "Minimize its window"
+set = { dock = { click_minimizes = true } }

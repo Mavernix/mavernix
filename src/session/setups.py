@@ -157,6 +157,8 @@ def describe(setup, desktops, features, neutral):
             "variants": [{"name": key, "title": variant["title"], "summary": variant.get("summary", ""),
                           "since": variant.get("since", "")} for key, variant in feature["variants"].items()],
         })
+    # A feature is named with this setup's words.
+    shown = with_strings(shown, config.get("strings", {}))
     strings = {name: {"neutral": text, "original": original.get("strings", {}).get(name, text),
                       "text": config.get("strings", {}).get(name, text)} for name, text in neutral.items()}
     appearances = []

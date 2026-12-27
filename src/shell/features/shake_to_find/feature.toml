@@ -1,0 +1,13 @@
+api = 1
+title = "Shake to Find the Pointer"
+summary = "Shaking the mouse makes the pointer large for a moment."
+area = "Mouse"
+since = "10.11"
+
+[variants.off]
+title = "Off"
+set = { input = { shake_to_find = false } }
+
+[variants.on]
+title = "On"
+set = { input = { shake_to_find = true } }

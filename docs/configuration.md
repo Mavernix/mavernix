@@ -194,6 +194,8 @@ Right-clicking a program in the dock also lists the program's own entries from i
 
 A click on a program's icon brings it to the front, as on OS X. With `[dock] click_minimizes = true` (Settings, Dock & Menu Bar), a click on the icon of the program already in front minimizes its front window instead.
 
+A program's icon carries the number the program asks for, such as its unread messages (`[dock] badges`, on at first). Programs tell it with the `com.canonical.Unity.LauncherEntry` signal, as many mail and chat programs do; it goes away with the program.
+
 ## Applications' icons and names
 
 Settings, App Icons & Names, gives an application another icon or another name, for example Bandstand the name "iTunes". The desktop then shows them instead of the application's own: in the dock, the menu bar, the app grid, the program switcher, the window overview and the search. The search still finds it by its own name too. What the application shows itself, like its window title or its About box, stays its own.
