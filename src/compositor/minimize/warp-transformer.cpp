@@ -2,6 +2,7 @@
 
 #include <cstring>
 
+#include <wayfire/core.hpp>
 #include <wayfire/output.hpp>
 #include <wayfire/scene-render.hpp>
 #include <wayfire/toplevel-view.hpp>
@@ -139,6 +140,13 @@ class warp_render_instance_t :
 
     void render(const wf::scene::render_instruction_t& data) override
     {
+        // Without GLES nothing is drawn, and making a GLES texture of the
+        // picture would end the whole session.
+        if (!wf::get_core().is_gles2())
+        {
+            return;
+        }
+
         // Only the window's frame flows into the icon; a shadow beyond it is
         // left out.
         const wf::geometry_t picture_area = self->get_children_bounding_box();
