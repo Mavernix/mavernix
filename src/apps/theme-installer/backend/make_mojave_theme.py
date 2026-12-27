@@ -1405,7 +1405,7 @@ button_pressed = {{ image = "images/controls/button-pressed.png", slice = [5, 5,
 button_default = {{ image = "images/controls/button-default.png", slice = [5, 5, 5, 5] }}
 button_default_pressed = {{ image = "images/controls/button-default-pressed.png", slice = [5, 5, 5, 5] }}
 button_default_text_color = "{palette["accent_text"]}"
-button_text_baseline_row = 17
+button_text_baseline_row = 15
 top_share = 0.22
 
 [dialog.icons]

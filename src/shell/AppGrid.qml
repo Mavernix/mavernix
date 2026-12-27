@@ -54,6 +54,7 @@ PanelWindow {
     readonly property var pageMotion: (theme.animation ?? ({})).app_grid_page ?? ({ kind: "none" })
 
     property bool open: false
+    property bool searchEngaged: false
 
     // The shell's dock, for "Keep in Dock" in a program's menu; may be null.
     property var dock: null
@@ -71,6 +72,7 @@ PanelWindow {
             close()
         } else {
             searchField.text = ""
+            searchEngaged = false
             openFolderId = ""
             jumpToPage(0)
             open = true
@@ -749,18 +751,65 @@ PanelWindow {
                     fill: grid.searchLooks.background ?? ({ color: "#00000040", radius: 6 })
                     themeDirectory: grid.themeDirectory
                 }
-                Image {
-                    readonly property var inset: grid.searchLooks.icon_inset ?? [8, 6]
-                    visible: grid.searchLooks.icon !== undefined
-                    x: inset[0]
-                    y: inset[1]
-                    source: grid.searchLooks.icon !== undefined
-                        ? "file://" + grid.themeDirectory + "/" + grid.searchLooks.icon : ""
+
+                // Centered magnifying glass + "Search" placeholder (hides on click or typing).
+                Row {
+                    anchors.centerIn: parent
+                    spacing: 5
+                    visible: !grid.searchEngaged && searchField.text === ""
+
+                    Image {
+                        visible: grid.searchLooks.icon !== undefined
+                        width: 13
+                        height: 13
+                        anchors.verticalCenter: parent.verticalCenter
+                        fillMode: Image.PreserveAspectFit
+                        opacity: 0.72
+                        source: grid.searchLooks.icon !== undefined
+                            ? "file://" + grid.themeDirectory + "/" + grid.searchLooks.icon : ""
+                    }
+                    Item {
+                        visible: grid.searchLooks.icon === undefined
+                        width: 13
+                        height: 13
+                        anchors.verticalCenter: parent.verticalCenter
+                        opacity: 0.72
+
+                        Rectangle {
+                            x: 1
+                            y: 1
+                            width: 8.5
+                            height: 8.5
+                            radius: width / 2
+                            color: "transparent"
+                            border.width: 1.5
+                            border.color: ThemeValues.color(grid.searchLooks.text_color ?? "#ffffff")
+                        }
+                        Rectangle {
+                            x: 8.2
+                            y: 9.2
+                            width: 4.5
+                            height: 1.5
+                            radius: 0.75
+                            rotation: 45
+                            transformOrigin: Item.Left
+                            color: ThemeValues.color(grid.searchLooks.text_color ?? "#ffffff")
+                        }
+                    }
+                    Text {
+                        text: qsTr("Search")
+                        anchors.verticalCenter: parent.verticalCenter
+                        color: ThemeValues.color(grid.searchLooks.text_color ?? "#ffffff")
+                        opacity: 0.72
+                        font.family: grid.theme.fonts.interface.family
+                        font.pixelSize: grid.theme.fonts.interface.size
+                    }
                 }
+
                 TextInput {
                     id: searchField
-                    x: grid.searchLooks.text_left ?? 10
-                    width: parent.width - x - 10
+                    x: 10
+                    width: parent.width - 20
                     anchors.verticalCenter: parent.verticalCenter
                     clip: true
                     focus: true
@@ -768,6 +817,9 @@ PanelWindow {
                     font.family: grid.theme.fonts.interface.family
                     font.pixelSize: grid.theme.fonts.interface.size
                     onTextChanged: {
+                        if (text !== "") {
+                            grid.searchEngaged = true
+                        }
                         grid.openFolderId = ""
                         grid.jumpToPage(0)
                     }
@@ -777,8 +829,11 @@ PanelWindow {
                     Keys.onEscapePressed: {
                         if (text !== "") {
                             text = ""
+                            grid.searchEngaged = false
                         } else if (grid.openFolder !== null) {
                             grid.closeFolder()
+                        } else if (grid.searchEngaged) {
+                            grid.searchEngaged = false
                         } else {
                             grid.close()
                         }
@@ -807,7 +862,10 @@ PanelWindow {
                 MouseArea {
                     anchors.fill: parent
                     enabled: searchBox.opacity > 0
-                    onClicked: searchField.forceActiveFocus()
+                    onClicked: {
+                        grid.searchEngaged = true
+                        searchField.forceActiveFocus()
+                    }
                 }
             }
 
