@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=Media Player
+GenericName=Media Player
+Comment=Play movies and sound in nearly any format
+Exec=mavernix-quicktime %U
+Icon=mavernix-quicktime
+Terminal=false
+Categories=AudioVideo;Video;Audio;Player;
+MimeType=video/quicktime;video/mp4;video/x-m4v;video/x-matroska;video/webm;video/x-msvideo;video/avi;video/x-ms-wmv;video/x-ms-asf;video/x-flv;video/mpeg;video/mp2t;video/x-mpeg2;video/dv;video/ogg;video/x-ogm+ogg;video/3gpp;video/3gpp2;video/x-theora+ogg;video/vnd.rn-realvideo;application/vnd.rn-realmedia;video/x-nut;video/x-mjpeg;video/h264;video/h265;video/av1;video/x-ivf;video/mxf;application/mxf;video/vnd.mpegurl;video/x-anim;audio/mpeg;audio/mp4;audio/x-m4a;audio/aac;audio/flac;audio/x-flac;audio/wav;audio/x-wav;audio/x-aiff;audio/aiff;audio/x-caf;audio/ogg;audio/opus;audio/x-ms-wma;audio/ac3;audio/x-matroska;audio/x-ape;audio/amr;audio/basic;audio/midi;audio/webm;audio/x-mpegurl;audio/x-scpls;application/x-mpegurl;application/vnd.apple.mpegurl;application/ogg;x-content/video-dvd;x-content/video-vcd;x-content/video-svcd;
+Keywords=movie;video;player;mpv;vlc;mkv;mp4;quicktime;
+StartupWMClass=QuickTime Player

@@ -1,0 +1,16 @@
+[Desktop Entry]
+Type=Application
+Name=Text Editor
+GenericName=Text Editor
+Comment=Write and edit rich text, Word and plain text documents
+Exec=mavernix-textedit %F
+Icon=accessories-text-editor
+Terminal=false
+Categories=Utility;TextEditor;Office;
+MimeType=text/plain;text/rtf;application/rtf;text/html;text/markdown;application/vnd.openxmlformats-officedocument.wordprocessingml.document;application/vnd.oasis.opendocument.text;application/msword;
+StartupWMClass=TextEdit
+Actions=new-document;
+
+[Desktop Action new-document]
+Name=New Document
+Exec=mavernix-textedit

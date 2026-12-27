@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Messages
+GenericName=Discord Client
+Comment=Chat on Discord in a desktop messaging window
+Exec=mavernix-messages
+Icon=internet-chat
+Terminal=false
+Categories=Network;InstantMessaging;Chat;Qt;
+Keywords=discord;chat;messages;imessage;
+StartupWMClass=mavernix-messages

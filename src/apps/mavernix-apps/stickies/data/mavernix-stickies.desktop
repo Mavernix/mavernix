@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=Stickies
+GenericName=Sticky Notes
+Comment=Keep short notes on your desktop
+Exec=mavernix-stickies %F
+Icon=mavernix-stickies
+Terminal=false
+Categories=Utility;
+MimeType=text/plain;
+Keywords=note;notes;sticky;stickies;post-it;memo;
+StartupWMClass=Stickies

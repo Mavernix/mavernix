@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<protocol name="appmenu">
+  <copyright><![CDATA[
+    SPDX-FileCopyrightText: 2017 David Edmundson
+    SPDX-License-Identifier: LGPL-2.1-or-later
+  ]]></copyright>
+  <!-- KDE's application menu protocol (plasma-wayland-protocols), which
+       Wayfire's kde-appmenu plugin implements: a window says where its
+       com.canonical.dbusmenu menus are, and the panel asks the compositor. -->
+  <interface name="org_kde_kwin_appmenu_manager" version="2">
+    <request name="create">
+      <arg name="id" type="new_id" interface="org_kde_kwin_appmenu"/>
+      <arg name="surface" type="object" interface="wl_surface"/>
+    </request>
+    <request name="release" type="destructor" since="2"/>
+  </interface>
+  <interface name="org_kde_kwin_appmenu" version="2">
+    <request name="set_address">
+      <arg name="service_name" type="string"/>
+      <arg name="object_path" type="string"/>
+    </request>
+    <request name="release" type="destructor"/>
+  </interface>
+</protocol>

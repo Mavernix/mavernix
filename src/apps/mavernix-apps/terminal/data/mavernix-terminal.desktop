@@ -1,0 +1,23 @@
+[Desktop Entry]
+Type=Application
+Name=Terminal
+GenericName=Terminal
+Comment=Use the command line
+Exec=mavernix-terminal
+Icon=utilities-terminal
+Terminal=false
+Categories=System;TerminalEmulator;Utility;
+Keywords=shell;prompt;command;commandline;cmd;
+StartupWMClass=Terminal
+X-TerminalArgExec=-e
+X-TerminalArgDir=--working-directory
+X-ExecArg=-e
+Actions=new-window;new-tab;
+
+[Desktop Action new-window]
+Name=New Window
+Exec=mavernix-terminal
+
+[Desktop Action new-tab]
+Name=New Tab
+Exec=mavernix-terminal --tab
