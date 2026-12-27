@@ -25,6 +25,20 @@ Settings › General).
 5. **No artwork of others in the repository.** A variant that needs some says
    `requires_theme`, and is offered only once that theme was imported.
 
+## What is a feature, and what is not
+
+Not everything new needs a choice. Two questions decide:
+
+- **Would somebody want it in one desktop and not in another?** Because it
+  belongs to a time (Notification Center before 10.8), or because it is a
+  matter of taste (window snapping, animations, how folders open). Then it is
+  a feature, with variants, and each theme's config picks the ones that suit
+  it.
+- **Is it simply better, whatever the desktop looks like?** Unlocking with a
+  fingerprint, a settings pane, a program resting in the background, a repair.
+  Then it is part of Mavernix, with an ordinary setting if it needs one, and
+  takes its looks from the theme like everything else.
+
 ## A feature
 
 A folder in `src/shell/features/` with a `feature.toml`. The Setups window

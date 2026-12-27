@@ -28,7 +28,7 @@ SHARED_TABLES = {
     "idle", "input", "power", "session", "shortcuts", "theme_schedule",
 }
 SHARED_KEYS = {
-    "app_grid": {"hidden"},
+    "app_grid": {"hidden", "order"},
     "desktop_files": {"places", "order"},
     "desktops": {"swipe_fingers"},
     "dock": {"groups"},

@@ -63,6 +63,11 @@ foreach name, test_parts : tests
     test(name, executable_file)
 endforeach
 
+node = find_program('node', required: false)
+if node.found()
+    test('app-grid-order', node, args: [files('test_app_grid_order.js', '../src/shell/AppGridOrder.js')])
+endif
+
 python = find_program('python3')
 test(
     'session-config',

@@ -213,6 +213,18 @@ icon_inset = [8, 5]            # the icon's distance from the left and the top
 text_left = 12
 text_color = "#ffffff"
 
+[app_grid.folder_icon]         # optional: any fill, behind the small icons of a folder; round unless it has a radius
+color = "#ffffff40"
+
+[app_grid.folder_drawer]       # optional, as is each value: an open folder as a drawer between the rows
+color = "#15181dcc"
+edge_color = "#ffffff40"
+duration_ms = 260
+
+[app_grid.folder_popup]        # optional, as is each value: an open folder as a pane in front of the icons
+background = { color = "#ffffff38", radius = 26 }   # any fill
+duration_ms = 220
+
 [app_grid.page_dots]           # one dot per page
 size = 8
 pitch = 18

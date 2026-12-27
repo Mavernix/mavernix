@@ -357,6 +357,13 @@ name = "{string:app_grid}"
 hide_label = "Hide from the {string:app_grid}"
 # The search field above the icons; without it, typing searches all the same.
 search_field = true
+# Icons stand where the user drags them; false: by name. The order and the
+# folders are kept as `order` (src/shell/AppGridOrder.js).
+own_order = true
+# What a new folder is called: by the first category (as in desktop entries)
+# of its programs that is listed here, or else folder_name.
+folder_name = "Folder"
+folder_names = { Game = "Games", Graphics = "Graphics", Development = "Developer", Office = "Productivity", Education = "Education", Science = "Science", AudioVideo = "Media", Audio = "Media", Video = "Media", Network = "Internet", Settings = "Settings", Utility = "Utilities", System = "Utilities" }
 # Desktop entry IDs the grid leaves out, such as "htop"; Settings, App
 # Icons shows them again.
 # hidden = []

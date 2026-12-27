@@ -1,0 +1,14 @@
+api = 1
+title = "Order"
+summary = "How the apps are arranged."
+area = "{string:app_grid}"
+
+[variants.own]
+title = "Your own"
+summary = "Drag an app to its place. New ones come last."
+since = "10.7"
+set = { app_grid = { own_order = true } }
+
+[variants.name]
+title = "By name"
+set = { app_grid = { own_order = false } }

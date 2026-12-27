@@ -12,6 +12,9 @@ description = "The flat, translucent desktop of macOS 10.14."
 order = 20
 first_choices = "plain"
 
+[features]
+app_grid_folders = "popup"
+
 [strings]
 about_computer = "About This PC"
 settings = "System Preferences"

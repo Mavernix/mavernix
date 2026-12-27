@@ -8,6 +8,7 @@ import QtQuick
 import QtQuick.Effects
 import Quickshell
 import Quickshell.Wayland
+import "AppGridOrder.js" as AppGridOrder
 import "ApplicationMatch.js" as ApplicationMatch
 import "ApplicationName.js" as ApplicationName
 import "StartProgram.js" as StartProgram
@@ -62,23 +63,23 @@ PanelWindow {
     signal dragMoved(var entry, string iconSource, real screenX, real screenY)
     signal dragEnded()
     signal dragGivenUp()
-    property var draggedEntry: null
-    readonly property int draggedPage:
-        draggedEntry !== null ? Math.floor(applications.indexOf(draggedEntry) / perPage) : -1
+    // Whether the drag is over the dock, which then takes the icon.
+    readonly property bool overDock: dock !== null && dock.dragged !== null && !dock.draggedOut
 
     function toggle() {
         if (open) {
             close()
         } else {
             searchField.text = ""
+            openFolderId = ""
             jumpToPage(0)
             open = true
         }
     }
 
     function close() {
-        if (draggedEntry !== null) {
-            draggedEntry = null
+        if (draggedId !== "") {
+            letGo()
             dragGivenUp()
         }
         programMenu.open = false
@@ -149,30 +150,200 @@ PanelWindow {
 
     // --- What is shown --------------------------------------------------------
 
-    readonly property var applications: {
-        const wanted = searchField.text.trim().toLowerCase()
-        const list = []
-        // [app_grid] hidden: programs the user took out of the grid.
-        const hidden = grid.choices?.value("app_grid", "hidden") ?? []
-        for (const entry of DesktopEntries.applications.values) {
-            if (entry.noDisplay || hidden.includes(entry.id)) {
-                continue
-            }
-            let strength = 0
-            if (wanted !== "") {
-                strength = ApplicationMatch.strength(entry, wanted, grid.choices)
-                if (strength === 0) {
-                    continue
-                }
-            }
-            list.push({ entry: entry, strength: strength })
-        }
-        // Found by name first, then by what they are or their keywords.
-        list.sort((first, second) => second.strength - first.strength
-                                     || ApplicationName.of(first.entry, grid.choices)
-                                            .localeCompare(ApplicationName.of(second.entry, grid.choices)))
-        return list.map(found => found.entry)
+    // [app_grid] hidden: programs the user took out of the grid.
+    readonly property var hiddenIds: choices?.value("app_grid", "hidden") ?? []
+    readonly property var programs: DesktopEntries.applications.values
+        .filter(entry => !entry.noDisplay && !hiddenIds.includes(entry.id))
+        .sort((first, second) => byName(ApplicationName.of(first, choices), ApplicationName.of(second, choices)))
+    function byName(first, second) {
+        return first.localeCompare(second)
     }
+
+    // Found by name first, then by what they are or their keywords.
+    readonly property string wanted: searchField.text.trim().toLowerCase()
+    readonly property var found: wanted === "" ? [] : programs
+        .map((entry, place) => ({ id: entry.id, entry: entry, place: place,
+                                  strength: ApplicationMatch.strength(entry, wanted, choices) }))
+        .filter(one => one.strength > 0)
+        .sort((first, second) => second.strength - first.strength || first.place - second.place)
+
+    // The user's own order and folders (AppGridOrder.js), kept in [app_grid]
+    // order. With own_order off everything stands by name.
+    readonly property bool ownOrder: choices?.value("app_grid", "own_order") ?? true
+    readonly property bool hasFolders: folderSlot.item !== null
+    readonly property var order: AppGridOrder.complete(choices?.value("app_grid", "order"),
+                                                       programs.map(entry => entry.id))
+    readonly property var arranged: {
+        const entries = {}
+        for (const entry of programs) {
+            entries[entry.id] = entry
+        }
+        const items = AppGridOrder.shown(order, entries, hasFolders)
+        return ownOrder ? items : items.sort((first, second) => byName(nameOf(first), nameOf(second)))
+    }
+    function nameOf(item) {
+        return item.entries !== undefined ? item.name : ApplicationName.of(item.entry, choices)
+    }
+    readonly property var items: wanted !== "" ? found : arranged
+
+    function keepOrder(changed) {
+        choices?.set("app_grid", "order", changed)
+    }
+    function takeOut(id) {
+        keepOrder(AppGridOrder.takenOut(order, id))
+    }
+    function moveWithin(id, before) {
+        keepOrder(AppGridOrder.movedWithin(order, id, before))
+    }
+    function renameFolder(id, name) {
+        const folder = arranged.find(item => item.id === id)
+        if (folder !== undefined && name.trim() !== "" && name.trim() !== folder.name) {
+            keepOrder(AppGridOrder.renamed(order, id, name))
+        }
+    }
+    // A new folder is named after what its programs are.
+    function folderNameFor(entries) {
+        const names = words.folder_names ?? ({})
+        for (const entry of entries) {
+            const kind = (entry.categories ?? []).find(category => names[category] !== undefined)
+            if (kind !== undefined) {
+                return names[kind]
+            }
+        }
+        return words.folder_name ?? "Folder"
+    }
+
+    function start(entry) {
+        StartProgram.start(Quickshell, entry, null)
+        close()
+    }
+
+    // --- The open folder ------------------------------------------------------
+
+    // The shell's Features; the chosen variant of app_grid_folders shows it.
+    required property var features
+    property string openFolderId: ""
+    readonly property int openFolderIndex:
+        openFolderId !== "" && wanted === "" ? items.findIndex(item => item.id === openFolderId) : -1
+    readonly property var openFolder: items[openFolderIndex] ?? null
+    // Its icon's middle and top, before the grid makes room.
+    readonly property point openFolderPlace: Qt.point(cellX(openFolderIndex) + scaledColumnPitch / 2, cellY(openFolderIndex))
+    // Holds while the folder shuts, as the variant's room does.
+    property int roomRow: 0
+    onOpenFolderIndexChanged: {
+        if (openFolderIndex >= 0) {
+            roomRow = Math.floor((openFolderIndex % perPage) / columns)
+        }
+    }
+    function closeFolder() {
+        openFolderId = ""
+        takeKeyboard()
+    }
+    function takeKeyboard() {
+        searchField.forceActiveFocus()
+    }
+
+    // --- Dragging icons -------------------------------------------------------
+    //
+    // While something is dragged the others make room for it. That moves them
+    // only on the screen: the items change when it is let go, since the cell
+    // that holds the press must last until then.
+
+    property string draggedId: ""
+    readonly property int draggedFrom: draggedId !== "" ? items.findIndex(item => item.id === draggedId) : -1
+    property int landing: -1
+    // What it would go into or make a folder with.
+    property string gathersWith: ""
+    property point dragPlace
+
+    // Where the item at `index` is shown while the others make room.
+    function shownIndex(index) {
+        if (draggedFrom < 0 || landing < 0) {
+            return index
+        }
+        if (index === draggedFrom) {
+            return landing
+        }
+        if (index > draggedFrom && index <= landing) {
+            return index - 1
+        }
+        return index < draggedFrom && index >= landing ? index + 1 : index
+    }
+
+    function drag(id, x, y) {
+        if (draggedId === "") {
+            draggedId = id
+            landing = draggedFrom
+        }
+        dragPlace = Qt.point(x, y)
+        edgeTurn.direction = overDock || wanted !== "" ? 0 : x < 30 ? -1 : x > width - 30 ? 1 : 0
+
+        if (overDock || wanted !== "") {
+            settle.stop()
+            gathersWith = ""
+            landing = draggedFrom
+            return
+        }
+        const column = Math.max(0, Math.min(columns - 1, Math.floor((x - cellX(0)) / scaledColumnPitch)))
+        const row = Math.max(0, Math.min(rows - 1, Math.floor((y - scaledGridTop) / scaledRowPitch)))
+        const slot = Math.min(items.length - 1, page * perPage + row * columns + column)
+        const under = items.find((item, index) => shownIndex(index) === slot)
+        const near = Math.hypot(x - cellX(slot) - scaledColumnPitch / 2, y - cellY(slot) - scaledIconSize / 2)
+        const isFolder = items[draggedFrom]?.entries !== undefined
+        gathersWith = hasFolders && !isFolder && under !== undefined && under.id !== draggedId
+            && near < scaledIconSize * 0.45 ? under.id : ""
+        // The others move only once the pointer rests, or an icon would run
+        // away from what is to be dropped on it.
+        if (gathersWith !== "" || !ownOrder || slot === landing) {
+            settle.stop()
+        } else {
+            settle.slot = slot
+            settle.restart()
+        }
+    }
+    Timer {
+        id: settle
+        property int slot: 0
+        interval: 180
+        onTriggered: grid.landing = slot
+    }
+    Timer {
+        id: edgeTurn
+        property int direction: 0
+        interval: 700
+        repeat: true
+        running: grid.draggedId !== "" && direction !== 0
+        onTriggered: grid.turnPage(direction)
+    }
+
+    function drop() {
+        const id = draggedId
+        const target = gathersWith
+        const others = items.filter(item => item.id !== id)
+        const before = others[landing]?.id ?? ""
+        const moves = landing !== draggedFrom && ownOrder
+        const into = overDock
+        letGo()
+        if (into || wanted !== "") {
+            return
+        }
+        if (target !== "") {
+            const one = programs.find(entry => entry.id === target)
+            const other = programs.find(entry => entry.id === id)
+            keepOrder(AppGridOrder.gathered(order, id, target, one !== undefined ? folderNameFor([one, other]) : ""))
+        } else if (moves) {
+            keepOrder(AppGridOrder.moved(order, id, before))
+        }
+    }
+    function letGo() {
+        settle.stop()
+        edgeTurn.direction = 0
+        draggedId = ""
+        gathersWith = ""
+        landing = -1
+    }
+
+    // --- Where things stand -----------------------------------------------------
 
     readonly property int columns: looks.columns ?? 6
     readonly property int rows: looks.rows ?? 4
@@ -197,7 +368,16 @@ PanelWindow {
     readonly property real scaledIconSize: Math.round((looks.icon_size ?? 64) * gridScale)
     readonly property real scaledGridTop: Math.round(
         searchBottom + Math.max(0, (height - searchBottom - dotsReserve - rows * scaledRowPitch) / 2))
-    readonly property int pageCount: Math.max(1, Math.ceil(applications.length / perPage))
+    // The place of the item shown at `index`, on its page. Columns are spread
+    // evenly about the page's middle.
+    function cellX(index) {
+        return Math.round(width / 2 + (Math.max(0, index) % columns - columns / 2) * scaledColumnPitch)
+            + Math.round((looks.columns_shift ?? 0) * gridScale)
+    }
+    function cellY(index) {
+        return scaledGridTop + Math.floor(Math.max(0, index) % perPage / columns) * scaledRowPitch
+    }
+    readonly property int pageCount: Math.max(1, Math.ceil(items.length / perPage))
     onPageCountChanged: jumpToPage(Math.min(page, pageCount - 1))
 
     // --- Which page is shown --------------------------------------------------
@@ -420,148 +600,122 @@ PanelWindow {
                         x: index * content.width
                         width: content.width
                         height: content.height
-                        // Also the page of an icon being dragged out, whose press
-                        // must last until it is let go.
-                        active: grid.awake && (distance < 2 || index === grid.draggedPage)
+                        // Also the page of an icon being dragged, whose press must
+                        // last until it is let go.
+                        readonly property bool held:
+                            grid.draggedFrom >= 0 && index === Math.floor(grid.draggedFrom / grid.perPage)
+                        active: grid.awake && (distance < 2 || held)
                         // The page shown at once; its neighbours a little at a
                         // time, so they do not hold up the first frame.
                         asynchronous: distance >= 0.5
-                        visible: distance < 1
+                        visible: distance < 1 || held
 
                         sourceComponent: Item {
                             Repeater {
-                                model: grid.applications.slice(page.index * grid.perPage,
-                                                               (page.index + 1) * grid.perPage)
+                                model: grid.items.slice(page.index * grid.perPage, (page.index + 1) * grid.perPage)
 
-                                Item {
-                                    id: cell
-
+                                AppGridCell {
                                     required property var modelData
                                     required property int index
+                                    readonly property int place: page.index * grid.perPage + index
+                                    readonly property int shownPlace: grid.shownIndex(place)
+                                    readonly property bool belowFolder:
+                                        Math.floor(shownPlace % grid.perPage / grid.columns) > grid.roomRow
 
-                                    readonly property int column: index % grid.columns
-                                    readonly property int row: Math.floor(index / grid.columns)
-                                    readonly property real iconSize: grid.scaledIconSize
-                                    readonly property real labelBaseline: Math.round(
-                                        (grid.looks.label_baseline ?? ((grid.looks.icon_size ?? 64) + 18)) * grid.gridScale)
-
-                                    // Columns are spread evenly about the page's middle.
-                                    width: grid.scaledColumnPitch
-                                    height: grid.scaledRowPitch
-                                    x: Math.round(content.width / 2 + (column - grid.columns / 2) * width)
-                                       + Math.round((grid.looks.columns_shift ?? 0) * grid.gridScale)
-                                    y: grid.scaledGridTop + row * height
-
-                                    Image {
-                                        id: icon
-                                        anchors.horizontalCenter: parent.horizontalCenter
-                                        width: cell.iconSize
-                                        height: cell.iconSize
-                                        sourceSize: Qt.size(width, height)
-                                        // Off the main thread: there is one for every program.
-                                        // (Not Quickshell's stand-ins; see FolderGridCell.)
-                                        asynchronous: !source.toString().startsWith("image://icon/")
-                                        source: grid.iconFor(cell.modelData)
-                                        opacity: press.dragging ? 0.3 : (press.pressed ? 0.6 : 1)
-
-                                        // Counted in grid.iconsWaiting while on the page shown.
-                                        readonly property bool waiting: page.distance < 0.5 && status === Image.Loading
-                                        onWaitingChanged: grid.iconsWaiting += waiting ? 1 : -1
-                                        Component.onCompleted: {
-                                            if (waiting) {
-                                                grid.iconsWaiting += 1
-                                            }
-                                        }
-                                        Component.onDestruction: {
-                                            if (waiting) {
-                                                grid.iconsWaiting -= 1
-                                            }
-                                        }
+                                    host: grid
+                                    item: modelData
+                                    onShownPage: page.distance < 0.5
+                                    lifted: grid.draggedId === item.id
+                                    takesIn: grid.gathersWith === item.id
+                                    opacity: item.id === grid.openFolderId && room.gap > 0 ? 1 : room.fade
+                                    x: grid.cellX(shownPlace)
+                                       + (Math.floor(shownPlace / grid.perPage) - page.index) * content.width
+                                    y: grid.cellY(shownPlace) + restY
+                                    readonly property real restY: belowFolder ? room.gap - room.lift : -room.lift
+                                    Behavior on x {
+                                        enabled: grid.draggedId !== ""
+                                        NumberAnimation { duration: 180; easing.type: Easing.OutQuad }
+                                    }
+                                    Behavior on y {
+                                        enabled: grid.draggedId !== ""
+                                        NumberAnimation { duration: 180; easing.type: Easing.OutQuad }
                                     }
 
-                                    Text {
-                                        anchors.horizontalCenter: parent.horizontalCenter
-                                        width: parent.width - 8
-                                        horizontalAlignment: Text.AlignHCenter
-                                        elide: Text.ElideRight
-                                        // Placed by its baseline.
-                                        y: cell.labelBaseline - baselineOffset
-                                        text: ApplicationName.of(cell.modelData, grid.choices)
-                                        color: ThemeValues.color(grid.looks.label_color ?? "#ffffff")
-                                        font.family: grid.theme.fonts.app_grid_label.family
-                                        font.pixelSize: Math.round(
-                                            grid.theme.fonts.app_grid_label.size
-                                            * Math.max(0.85, Math.min(1.25, grid.gridScale)))
-                                        font.bold: grid.theme.fonts.app_grid_label.bold ?? false
-                                        style: grid.looks.label_shadow_color !== undefined ? Text.Raised : Text.Normal
-                                        styleColor: ThemeValues.color(grid.looks.label_shadow_color ?? "#00000000")
+                                    onChosen: {
+                                        if (isFolder) {
+                                            grid.openFolderId = item.id
+                                        } else {
+                                            grid.start(item.entry)
+                                        }
                                     }
-
-                                    MouseArea {
-                                        id: press
-                                        // The icon and its name, not the whole cell: between
-                                        // icons a press means "close".
-                                        acceptedButtons: Qt.LeftButton | Qt.RightButton
-                                        anchors.horizontalCenter: parent.horizontalCenter
-                                        width: cell.iconSize + 24
-                                        height: cell.labelBaseline + 6
-
-                                        readonly property real dragStartDistance: 8
-                                        property real pressedX: 0
-                                        property real pressedY: 0
-                                        readonly property bool dragging: grid.draggedEntry === cell.modelData
-                                        // The press that ended a drag is not a click.
-                                        property bool wasDragged: false
-
-                                        onPressed: mouse => {
-                                            pressedX = mouse.x
-                                            pressedY = mouse.y
-                                            wasDragged = false
-                                            if (mouse.button === Qt.RightButton) {
-                                                const point = mapToItem(null, mouse.x, mouse.y)
-                                                grid.openMenu(cell.modelData, point.x, point.y)
-                                            }
+                                    onMenuWanted: (screenX, screenY) => {
+                                        if (!isFolder) {
+                                            grid.openMenu(item.entry, screenX, screenY)
                                         }
-                                        onPositionChanged: mouse => {
-                                            if (!pressed) {
-                                                return
-                                            }
-                                            if (!dragging
-                                            && Math.hypot(mouse.x - pressedX, mouse.y - pressedY) < dragStartDistance) {
-                                                return
-                                            }
-                                            grid.draggedEntry = cell.modelData
-                                            wasDragged = true
-                                            // The grid's window covers the screen, so a
-                                            // place in it is a place on the screen.
-                                            const point = mapToItem(null, mouse.x, mouse.y)
-                                            grid.dragMoved(cell.modelData, icon.source, point.x, point.y)
+                                    }
+                                    onDraggedTo: (screenX, screenY) => {
+                                        if (!isFolder) {
+                                            grid.dragMoved(item.entry, iconSource, screenX, screenY)
                                         }
-                                        onReleased: {
-                                            if (dragging) {
-                                                grid.draggedEntry = null
-                                                grid.dragEnded()
-                                            }
+                                        grid.drag(item.id, screenX, screenY)
+                                    }
+                                    onDropped: {
+                                        // drop() may take this cell away.
+                                        const ended = !isFolder
+                                        const window = grid
+                                        window.drop()
+                                        if (ended) {
+                                            window.dragEnded()
                                         }
-                                        onCanceled: {
-                                            if (dragging) {
-                                                grid.draggedEntry = null
-                                                grid.dragGivenUp()
-                                            }
-                                        }
-                                        onClicked: mouse => {
-                                            if (wasDragged || mouse.button === Qt.RightButton) {
-                                                return
-                                            }
-                                            StartProgram.start(Quickshell, cell.modelData, null)
-                                            grid.close()
-                                        }
+                                    }
+                                    onDragGivenUp: {
+                                        grid.letGo()
+                                        grid.dragGivenUp()
                                     }
                                 }
                             }
                         }
                     }
                 }
+            }
+
+            // A folder under the pointer; a program's icon is the dock's to draw.
+            Loader {
+                active: grid.items[grid.draggedFrom]?.entries !== undefined
+                x: grid.dragPlace.x - width / 2
+                y: grid.dragPlace.y - grid.scaledIconSize / 2
+                z: 1
+                sourceComponent: AppGridCell {
+                    enabled: false
+                    host: grid
+                    item: grid.items[grid.draggedFrom]
+                }
+            }
+
+            // --- The open folder ----------------------------------------------
+
+            FeatureSlot {
+                id: folderSlot
+                feature: "app_grid_folders"
+                features: grid.features
+                given: ({ grid: grid, parent: folderPlace })
+                onItemChanged: {
+                    if (item !== null) {
+                        item.parent = folderPlace
+                    }
+                }
+            }
+            // The room the variant asks for; none without one.
+            QtObject {
+                id: room
+                readonly property real lift: folderSlot.item?.lift ?? 0
+                readonly property real gap: folderSlot.item?.gap ?? 0
+                readonly property real fade: folderSlot.item?.fade ?? 1
+            }
+            Item {
+                id: folderPlace
+                anchors.fill: parent
+                z: 1
             }
 
             // --- The search field ---------------------------------------------
@@ -599,27 +753,31 @@ PanelWindow {
                     color: ThemeValues.color(grid.searchLooks.text_color ?? "#ffffff")
                     font.family: grid.theme.fonts.interface.family
                     font.pixelSize: grid.theme.fonts.interface.size
-                    onTextChanged: grid.jumpToPage(0)
+                    onTextChanged: {
+                        grid.openFolderId = ""
+                        grid.jumpToPage(0)
+                    }
 
                     // The field has the keyboard for as long as the grid is
                     // up, so the grid's own keys are handled here.
                     Keys.onEscapePressed: {
                         if (text !== "") {
                             text = ""
+                        } else if (grid.openFolder !== null) {
+                            grid.closeFolder()
                         } else {
                             grid.close()
                         }
                     }
                     // Return starts the only application left.
                     onAccepted: {
-                        if (grid.applications.length === 1) {
-                            StartProgram.start(Quickshell, grid.applications[0], null)
-                            grid.close()
+                        if (grid.items.length === 1 && grid.items[0].entry !== undefined) {
+                            grid.start(grid.items[0].entry)
                         }
                     }
                     Keys.onPressed: event => {
                         // With text typed, the arrow keys move in the text.
-                        if (text !== "") {
+                        if (text !== "" || grid.openFolder !== null) {
                             return
                         }
                         if (event.key === Qt.Key_Left) {
@@ -723,8 +881,7 @@ PanelWindow {
                 return
             }
             if (id === grid.openId) {
-                StartProgram.start(Quickshell, entry, null)
-                grid.close()
+                grid.start(entry)
             } else if (id === grid.keepId) {
                 grid.dock.setKept(entry.id, !grid.dock.keeps(entry.id))
             } else if (id === grid.hideId) {

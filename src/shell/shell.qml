@@ -207,6 +207,7 @@ ShellRoot {
         id: appGrid
         settings: shell.settings
         choices: userChoices
+        features: features
         desktopFill: shell.desktopFill
         onDragMoved: (entry, iconSource, screenX, screenY) =>
             dock.dragFromOutside(entry.id, iconSource, screenX, screenY)

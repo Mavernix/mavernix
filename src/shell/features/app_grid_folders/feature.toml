@@ -1,0 +1,28 @@
+# Folders in the application grid. The grid keeps them and gives a variant
+# `grid`; the variant shows grid.openFolder in front of the grid, and tells
+# how the grid makes room: `lift` and `gap` (how far the rows down to the
+# folder's own move up, and the ones below it down from there) and `fade`
+# (how much is left of the other icons, 0 to 1).
+api = 1
+title = "Folders"
+summary = "Drop an app on another to put both in a folder."
+area = "{string:app_grid}"
+since = "10.7"
+default = "drawer"
+
+[variants.off]
+title = "Off"
+summary = "Every app stands by itself. Your folders come back when you turn them on."
+off = true
+
+[variants.drawer]
+title = "Drawer"
+summary = "The rows part, and the folder opens between them."
+since = "10.7"
+file = "Drawer.qml"
+
+[variants.popup]
+title = "Pop-up"
+summary = "The folder opens in front of the apps."
+since = "10.10"
+file = "Popup.qml"
