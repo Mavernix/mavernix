@@ -1,7 +1,7 @@
 api = 1
 title = "Overview Group Icons"
 summary = "Show application icons beneath grouped windows in the overview."
-area = "Desktop"
+area = "{string:window_overview}"
 
 [variants.on]
 title = "On"

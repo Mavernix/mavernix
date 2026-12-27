@@ -1,7 +1,9 @@
 #include "setups.hpp"
 
+#include <QFileInfo>
 #include <QJsonDocument>
 #include <QJsonObject>
+#include <QStandardPaths>
 
 #include <algorithm>
 
@@ -92,6 +94,105 @@ void Setups::use(const QString& name)
 void Setups::openThemeInstaller()
 {
     QProcess::startDetached(QStringLiteral("mavernix-theme-installer"), {});
+}
+
+void Setups::applyLoginScreen(const QString& desktopName)
+{
+    QString themeDir;
+    QString themeName;
+    QString chosenPic;
+    for (const QVariant& one : std::as_const(setup_list))
+    {
+        const QVariantMap setup = one.toMap();
+        for (const QVariant& entry : setup.value(QStringLiteral("appearances")).toList())
+        {
+            const QVariantMap app = entry.toMap();
+            if (app.value(QStringLiteral("name")).toString() == desktopName)
+            {
+                themeDir = app.value(QStringLiteral("theme_dir")).toString();
+                themeName = app.value(QStringLiteral("theme")).toString();
+                chosenPic = app.value(QStringLiteral("picture")).toString();
+                break;
+            }
+        }
+        if (!themeDir.isEmpty())
+        {
+            break;
+        }
+        if (setup.value(QStringLiteral("name")).toString() == desktopName)
+        {
+            themeDir = setup.value(QStringLiteral("theme_dir")).toString();
+        }
+    }
+    if (themeDir.isEmpty())
+    {
+        themeDir = QStandardPaths::locate(
+            QStandardPaths::GenericDataLocation, QStringLiteral("mavernix/themes/%1").arg(desktopName),
+            QStandardPaths::LocateDirectory);
+    }
+    const bool isSeaLion = desktopName.startsWith(QLatin1String("sea-lion")) ||
+        themeName.startsWith(QLatin1String("sea-lion")) ||
+        QFileInfo(themeDir).fileName().startsWith(QLatin1String("sea-lion"));
+    const QString sddmTheme = isSeaLion ? QStringLiteral("mavernix-sea-lion") : QStringLiteral("mavernix");
+    const QString sddmDir = QStringLiteral("/usr/share/sddm/themes/%1").arg(sddmTheme);
+    const auto shellQuote = [](QString s) {
+        s.replace(QLatin1Char('\''), QStringLiteral("'\\''"));
+        return QStringLiteral("'") + s + QStringLiteral("'");
+    };
+
+    QStringList copyCmds;
+    QStringList bgCandidates;
+    if (!chosenPic.isEmpty())
+    {
+        if (QFileInfo(chosenPic).isAbsolute())
+            bgCandidates << chosenPic;
+        else if (!themeDir.isEmpty())
+            bgCandidates << (themeDir + QLatin1Char('/') + chosenPic)
+                         << (themeDir + QStringLiteral("/wallpapers/") + chosenPic);
+    }
+    if (!themeDir.isEmpty())
+    {
+        for (const char* f : {"login-sleep.png", "login-restart.png", "login-shutdown.png"})
+        {
+            const QString src = themeDir + QStringLiteral("/images/%1").arg(QLatin1String(f));
+            if (QFileInfo::exists(src))
+                copyCmds << QStringLiteral("cp -f %1 %2").arg(
+                    shellQuote(src), shellQuote(sddmDir + QLatin1Char('/') + QLatin1String(f)));
+        }
+        bgCandidates << (themeDir + QStringLiteral("/images/login-wallpaper.png"))
+                     << (themeDir + QStringLiteral("/images/login-wallpaper.jpg"));
+    }
+    QString bgFile;
+    for (const QString& cand : bgCandidates)
+    {
+        if (QFileInfo::exists(cand))
+        {
+            bgFile = QStringLiteral("login-wallpaper.") + QFileInfo(cand).suffix();
+            copyCmds << QStringLiteral("cp -f %1 %2").arg(
+                shellQuote(cand), shellQuote(sddmDir + QLatin1Char('/') + bgFile));
+            break;
+        }
+    }
+    const QString confUpdate = bgFile.isEmpty()
+        ? QString()
+        : QStringLiteral(" && sed -i 's|^background=.*|background=%1/%2|; s|^blur=.*|blur=%3|' %4")
+              .arg(sddmDir, bgFile, isSeaLion ? QStringLiteral("0.55") : QStringLiteral("0.0"),
+                  shellQuote(sddmDir + QStringLiteral("/theme.conf")));
+    const QString script = QStringLiteral(
+        "mkdir -p /etc/sddm.conf.d && printf '[Theme]\\nCurrent=%1\\n' > /etc/sddm.conf.d/mavernix.conf%2%3")
+        .arg(sddmTheme,
+             copyCmds.isEmpty() ? QString() : QStringLiteral(" && ") + copyCmds.join(QStringLiteral(" && ")),
+             confUpdate);
+    QProcess proc;
+    proc.start(QStringLiteral("pkexec"), {QStringLiteral("sh"), QStringLiteral("-c"), script});
+    if (proc.waitForFinished(30000) && proc.exitCode() == 0)
+    {
+        setProblem(QString());
+    }
+    else
+    {
+        setProblem(QStringLiteral("Could not update /etc/sddm.conf.d/mavernix.conf."));
+    }
 }
 
 void Setups::startNext()

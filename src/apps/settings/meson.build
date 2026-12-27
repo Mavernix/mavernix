@@ -7,7 +7,7 @@ moc_sources = qt.compile_moc(
         'desktops-pane.hpp', 'windows-pane.hpp', 'moved-pane.hpp', 'extensions-pane.hpp', 'source-list-delegate.hpp', 'bluetooth-pane.hpp',
         'keyboard-pane.hpp', 'defaults-pane.hpp', 'shortcut-editor.hpp', 'program-shortcut-dialog.hpp',
         'shortcut-recorder.hpp', 'compositor-link.hpp', 'input-sources-pane.hpp', 'startup-pane.hpp', 'display-modes.hpp', 'screen-arrangement.hpp',
-        'locale-pane.hpp', 'security-pane.hpp', 'spotlight-pane.hpp', 'notifications-pane.hpp', 'printers-pane.hpp',
+        'locale-pane.hpp', 'security-pane.hpp', 'fingerprint-pane.hpp', 'spotlight-pane.hpp', 'notifications-pane.hpp', 'printers-pane.hpp',
         'update-pane.hpp', 'sharing-pane.hpp', 'users-pane.hpp', 'datetime-pane.hpp', 'accessibility-pane.hpp'],
     dependencies: qt_widgets,
 )
@@ -57,6 +57,7 @@ executable(
         'compositor-call.cpp',
         'locale-pane.cpp',
         'security-pane.cpp',
+        'fingerprint-pane.cpp',
         'spotlight-pane.cpp',
         'notifications-pane.cpp',
         'printers-pane.cpp',

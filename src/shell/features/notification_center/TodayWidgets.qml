@@ -118,7 +118,6 @@ Item {
                         width: 16
                         height: 16
                         anchors.verticalCenter: parent.verticalCenter
-                        visible: dndMoonImg.status === Image.Ready
 
                         Image {
                             id: dndMoonImg
@@ -129,6 +128,29 @@ Item {
                                 ? ("file://" + today.list.themeDirectory + "/images/notifications/dnd-moon.png")
                                 : ""
                             asynchronous: false
+                        }
+
+                        Canvas {
+                            visible: dndMoonImg.status !== Image.Ready
+                            anchors.centerIn: parent
+                            width: 14
+                            height: 14
+                            property color moonColor: Qt.alpha(today.fgPrimary, 0.85)
+                            onMoonColorChanged: requestPaint()
+                            onPaint: {
+                                const ctx = getContext("2d")
+                                ctx.clearRect(0, 0, width, height)
+                                ctx.save()
+                                ctx.fillStyle = moonColor
+                                ctx.beginPath()
+                                ctx.arc(7.2, 7.0, 5.6, 0, Math.PI * 2)
+                                ctx.fill()
+                                ctx.globalCompositeOperation = "destination-out"
+                                ctx.beginPath()
+                                ctx.arc(9.8, 5.1, 4.7, 0, Math.PI * 2)
+                                ctx.fill()
+                                ctx.restore()
+                            }
                         }
                     }
 
@@ -152,12 +174,11 @@ Item {
 
                 Item {
                     id: dndSpriteSwitch
-                    visible: switchTrackImg.status === Image.Ready
                     anchors.right: parent.right
                     anchors.rightMargin: 18
                     anchors.verticalCenter: parent.verticalCenter
-                    width: 57
-                    height: 21
+                    width: switchTrackImg.status === Image.Ready ? 57 : 58
+                    height: switchTrackImg.status === Image.Ready ? 21 : 22
 
                     Image {
                         id: switchTrackImg
@@ -167,6 +188,17 @@ Item {
                                + (today.banners.doNotDisturb ? "switch-on.png" : "switch-off.png"))
                             : ""
                         asynchronous: false
+                    }
+
+                    Rectangle {
+                        visible: switchTrackImg.status !== Image.Ready
+                        anchors.fill: parent
+                        radius: height / 2
+                        color: today.banners.doNotDisturb
+                            ? "#007aff"
+                            : ThemeValues.color(today.isDark ? "#ffffff24" : "#0000001f")
+                        border.color: ThemeValues.color(today.isDark ? "#ffffff26" : "#00000022")
+                        border.width: 1
                     }
 
                     Text {
@@ -194,6 +226,7 @@ Item {
                     }
 
                     Image {
+                        visible: switchTrackImg.status === Image.Ready
                         x: today.banners.doNotDisturb ? parent.width - width : 0
                         y: 0
                         width: 20
@@ -206,23 +239,25 @@ Item {
                         Behavior on x { NumberAnimation { duration: 140; easing.type: Easing.OutCubic } }
                     }
 
+                    Rectangle {
+                        visible: switchTrackImg.status !== Image.Ready
+                        x: today.banners.doNotDisturb ? parent.width - width - 2 : 2
+                        anchors.verticalCenter: parent.verticalCenter
+                        width: 18
+                        height: 18
+                        radius: 9
+                        color: "#ffffff"
+                        border.color: ThemeValues.color("#00000028")
+                        border.width: 1
+                        Behavior on x { NumberAnimation { duration: 140; easing.type: Easing.OutCubic } }
+                    }
+
                     MouseArea {
                         id: dndSpriteMouse
                         anchors.fill: parent
                         cursorShape: Qt.PointingHandCursor
                         onClicked: today.banners.doNotDisturb = !today.banners.doNotDisturb
                     }
-                }
-
-                ThemedCheckBox {
-                    visible: switchTrackImg.status !== Image.Ready
-                    anchors.right: parent.right
-                    anchors.rightMargin: 18
-                    anchors.verticalCenter: parent.verticalCenter
-                    settings: today.list.settings
-                    ink: today.fgPrimary
-                    checked: today.banners.doNotDisturb
-                    onClicked: today.banners.doNotDisturb = !today.banners.doNotDisturb
                 }
 
                 Rectangle {

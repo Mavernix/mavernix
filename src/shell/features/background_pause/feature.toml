@@ -1,5 +1,5 @@
 api = 1
-title = "Background Pause"
+title = "{string:background_pause}"
 summary = "Gently throttle idle background app units via cgroups v2 while keeping active apps and media responsive."
 area = "Power"
 

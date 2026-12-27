@@ -27,6 +27,8 @@ window_overview = "All Windows"
 notifications = "Notifications"
 trash = "Wastebasket"
 fingerprint = "Fingerprint"
+search = "Search"
+background_pause = "Background Pause"
 
 [window]
 button_side = "right"
@@ -284,6 +286,7 @@ programs = ["org.kde.elisa.desktop", "org.videolan.VLC.desktop", "vlc.desktop", 
 # Keys for shell actions, in Wayfire's key syntax.
 app_grid = "<super> KEY_A"
 window_overview = "<super> KEY_W"
+dashboard = "KEY_F12"
 show_desktop = "<super> KEY_D"
 close_window = "<alt> KEY_F4"
 # Closes every window of the front program; unbound by default:
@@ -585,18 +588,19 @@ groups = [
     ["theme", "desktop", "dock", "desktops", "locale", "security", "spotlight", "notifications"],
     ["display", "energy", "keyboard", "mouse", "trackpad", "printers", "sound", "startup"],
     ["update", "network", "bluetooth", "extensions", "sharing", "defaults"],
-    ["users", "datetime", "accessibility"],
+    ["fingerprint", "users", "datetime", "accessibility"],
 ]
 
 [settings.words]
 locale_title = "Language\n& Region"
 security_title = "Security\n& Privacy"
-spotlight_title = "Search"
+spotlight_title = "{string:search}"
 notifications_title = "Notifications"
 printers_title = "Printers &\nScanners"
 update_title = "Software\nUpdate"
 sharing_title = "Sharing"
 defaults_title = "Default\nApps"
+fingerprint_title = "{string:fingerprint}"
 users_title = "Users &\nGroups"
 datetime_title = "Date &\nTime"
 accessibility_title = "Accessibility"
@@ -630,7 +634,7 @@ extensions_state_off = "Off"
 extensions_switch = "Turn on %1"
 extensions_version = "Version %1"
 extensions_open_folder = "Open extensions folder…"
-desktops_title = "Mission\nControl"
+desktops_title = "{string:window_overview}"
 desktops_count = "Desktops:"
 desktops_swipe = "Swipe between desktops:"
 desktops_swipe_off = "Off"

@@ -659,6 +659,8 @@ def ensure_catalogs(work, root):
         "assets": (f"{SYSTEM_APPEARANCE_RESOURCES}/Assets.car", artwork / "assets"),
         "corewlankit": ("System/Library/PrivateFrameworks/CoreWLANKit.framework/Versions/A/Resources/Assets.car",
                         artwork / "corewlankit"),
+        "notification-center": ("System/Library/CoreServices/NotificationCenter.app/Contents/Resources/Assets.car",
+                                artwork / "notification-center"),
         # The programs whose pictures the App Store's apps draw with (APP_PICTURES).
         **{catalog: (f"Applications/{program}.app/Contents/Resources/Assets.car", artwork / catalog)
            for catalog, program in APP_CATALOGS.items()},

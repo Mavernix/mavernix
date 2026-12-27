@@ -320,6 +320,8 @@ ShellRoot {
             searchBox.toggle()
         } else if (action === "window_overview") {
             windowOverview.toggle()
+        } else if (action === "dashboard") {
+            dashboardSlot.item?.toggle()
         } else if (action === "switch_program") {
             programSwitcher.step(1)
         } else if (action === "switch_program_back") {
@@ -334,7 +336,7 @@ ShellRoot {
             console.warn("shell: the config asks for an action the shell does not have:", action,
                          "- known: app_grid, volume_up, volume_down, volume_mute, brightness_up, brightness_down,",
                          "media_play_pause, media_next, media_previous, lock, notification_list, search,",
-                         "window_overview, switch_program, switch_program_back, empty_trash, quit_app, force_quit")
+                         "window_overview, dashboard, switch_program, switch_program_back, empty_trash, quit_app, force_quit")
         }
     }
 

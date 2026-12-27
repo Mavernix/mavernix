@@ -43,7 +43,9 @@ Item {
             ...areas.map(area => ({ name: area, title: area, count: count(features.filter(one => one.area === area)) })),
             { name: "", title: "", count: 0 },
             { name: "icons", title: window.word("icons", "Icons"), count: changedPrograms },
-            { name: "words", title: window.word("words", "Words"), count: 0 }
+            { name: "words", title: window.word("words", "Words"), count: 0 },
+            { name: "look", title: window.word("look", "Look & Login"),
+              count: (setup?.font ?? "") !== (setup?.original_font ?? "") ? 1 : 0 }
         ]
     }
 
@@ -209,6 +211,7 @@ Item {
         readonly property bool showsWords: page.shown === "words" && page.wanted === ""
         // The field searches the programs there.
         readonly property bool showsIcons: page.shown === "icons"
+        readonly property bool showsLook: page.shown === "look" && page.wanted === ""
 
         Words {
             anchors { left: parent.left; verticalCenter: search.verticalCenter }
@@ -231,7 +234,7 @@ Item {
         Well {
             id: well
             anchors { top: search.bottom; topMargin: 10; bottom: about.top; bottomMargin: 8; left: parent.left; right: parent.right }
-            visible: !main.showsWords && !main.showsIcons
+            visible: !main.showsWords && !main.showsIcons && !main.showsLook
             window: page.window
 
             ListView {
@@ -332,7 +335,7 @@ Item {
             id: about
             anchors { bottom: buttons.top; bottomMargin: 6; left: parent.left; right: parent.right }
             height: 52
-            visible: !main.showsWords && !main.showsIcons && page.explainedFeature !== null
+            visible: !main.showsWords && !main.showsIcons && !main.showsLook && page.explainedFeature !== null
             readonly property var feature: page.explainedFeature
             readonly property var held: feature?.variants.find(one => one.name === feature.chosen)
             readonly property var original: feature?.variants.find(one => one.name === feature.original)
@@ -382,6 +385,13 @@ Item {
             setup: page.setup
             window: page.window
             wanted: main.showsIcons ? search.text : ""
+        }
+
+        LookPage {
+            anchors { top: search.bottom; topMargin: 10; bottom: buttons.top; bottomMargin: 8; left: parent.left; right: parent.right }
+            visible: main.showsLook
+            setup: page.setup
+            window: page.window
         }
 
         Row {

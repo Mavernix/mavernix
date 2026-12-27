@@ -72,6 +72,7 @@ PORTABLE = {
         "window_reflections": "switch", "window_reflection_blur": (0, 12), "window_reflection_opacity": (0, 1),
         "window_reflection_compression": (0, 10),
     },
+    "fonts": {"family": "text"},
     "gtk": {"button_side": "text", "button_order": "texts", "use_theme": "switch"},
     "icons": {"programs": "text", "dock_and_menu_bar": "text"},
     "interface": {"scroll_bars": "text"},

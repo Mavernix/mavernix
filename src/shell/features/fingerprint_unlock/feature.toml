@@ -1,5 +1,5 @@
 api = 1
-title = "Fingerprint Unlock"
+title = "{string:fingerprint} Unlock"
 summary = "Use an enrolled fingerprint reader (fprintd / pam_fprintd) on authentication prompts and the lock screen."
 area = "Security"
 

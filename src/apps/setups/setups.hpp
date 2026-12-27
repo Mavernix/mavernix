@@ -46,6 +46,7 @@ class Setups : public QObject
     // Makes the session run the desktop called `name`.
     Q_INVOKABLE void use(const QString& name);
     Q_INVOKABLE void openThemeInstaller();
+    Q_INVOKABLE void applyLoginScreen(const QString& desktopName);
     // A file dialog's answer as a path.
     Q_INVOKABLE QString pathOf(const QUrl& file) const { return file.toLocalFile(); }
 

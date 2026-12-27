@@ -55,6 +55,7 @@
 #include "windows-pane.hpp"
 #include "accessibility-pane.hpp"
 #include "datetime-pane.hpp"
+#include "fingerprint-pane.hpp"
 #include "locale-pane.hpp"
 #include "notifications-pane.hpp"
 #include "printers-pane.hpp"
@@ -344,7 +345,9 @@ static const KnownPane known_panes[] = {
     {"startup", "preferences-system-startup", "Startup", "login autostart start programs items"},
     {"locale", "preferences-desktop-locale", "Language & Region", "language region locale celsius fahrenheit week"},
     {"security", "preferences-system-privacy", "Security & Privacy",
-        "security privacy password lock firewall ufw fingerprint biometric sddm sudo polkit"},
+        "security privacy password lock firewall ufw"},
+    {"fingerprint", "auth-fingerprint", "Fingerprint",
+        "fingerprint biometric unlock lock sddm sudo polkit enroll"},
     {"spotlight", "preferences-system-search", "Search", "search categories exclude privacy"},
     {"notifications", "preferences-desktop-notification", "Notifications", "notification center alerts banners"},
     {"printers", "preferences-devices-printer", "Printers & Scanners",
@@ -610,7 +613,18 @@ SettingsWindow::SettingsWindow(Choices& choices) : choices(choices)
             pane_titles.insert(name, QString(title).replace(QLatin1Char('\n'), QLatin1Char(' ')));
             const QString keywords =
                 words.value(name + QStringLiteral("_keywords"), QLatin1String(known->keywords)).toString();
-            group.append({name, title, QLatin1String(known->icon), keywords});
+            QString iconName = QLatin1String(known->icon);
+            if (name == QLatin1String("fingerprint"))
+            {
+                const QString themeDir = choices.themeDirectory();
+                const QString hi = themeDir + QStringLiteral("/images/dialog/fingerprint@2x.png");
+                const QString lo = themeDir + QStringLiteral("/images/dialog/fingerprint.png");
+                if (!themeDir.isEmpty() && QFile::exists(hi))
+                    iconName = hi;
+                else if (!themeDir.isEmpty() && QFile::exists(lo))
+                    iconName = lo;
+            }
+            group.append({name, title, iconName, keywords});
         }
         groups.append(group);
     }
@@ -871,6 +885,10 @@ QWidget* SettingsWindow::makePane(const QString& name)
     if (name == QLatin1String("security"))
     {
         return new SecurityPane(choices);
+    }
+    if (name == QLatin1String("fingerprint"))
+    {
+        return new FingerprintPane(choices);
     }
     if (name == QLatin1String("spotlight"))
     {

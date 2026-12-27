@@ -3,6 +3,7 @@ title = "Dashboard"
 summary = "A widget space beside the ordinary desktops."
 area = "Desktop"
 default = "off"
+brings = { actions = ["dashboard"] }
 
 [variants.off]
 title = "Off"
