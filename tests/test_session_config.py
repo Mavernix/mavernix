@@ -18,6 +18,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import textwrap
 import tomllib
 import unittest
 import unittest.mock
@@ -422,7 +423,7 @@ class TestSetups(SessionTestCase):
         self.import_sea_lion()
         answer = self.setups("list")
         self.assertEqual([setup["name"] for setup in answer["setups"]],
-                         ["sea-lion", "sea-lion-classic", "sea-lion-remix", "plain", "plain-remix"])
+                         ["sea-lion", "sea-lion-classic", "sea-lion-remix"])
         self.assertEqual([one["name"] for one in self.named(answer, "sea-lion")["appearances"]],
                          ["sea-lion", "sea-lion-dark"])
         self.assertEqual(self.chosen(self.named(answer, "sea-lion-classic"), "notification_center"), "off")
@@ -436,6 +437,22 @@ class TestSetups(SessionTestCase):
         self.assertEqual(self.held("plain")["window"], {"snap_to_edges": False, "snap_keys": True})
         self.assertFalse((self.choices / "plain-remix.json").exists())
         self.assertIn("problem", self.setups("pick", "plain", "notification_center", "no-such"))
+
+    def test_a_new_setup_is_built_on_a_theme(self):
+        self.import_sea_lion()
+        self.setups("pick", "sea-lion", "notification_center", "today")
+        self.assertEqual([one["name"] for one in self.setups("list")["setups"] if one["base"]], ["sea-lion"])
+        answer = self.setups("create", "sea-lion", "My Mix")
+        made = self.named(answer, answer["created"])
+        self.assertEqual((made["name"], made["title"], made["own"]), ("my-mix", "My Mix", True))
+        # As the theme comes, not as the user changed that setup; light and dark.
+        self.assertEqual(self.chosen(made, "notification_center"), "list")
+        self.assertEqual([one["name"] for one in made["appearances"]], ["my-mix", "my-mix-dark"])
+        self.assertEqual(self.setups("create", "sea-lion", "My Mix")["created"], "my-mix-2")
+        self.assertIn("problem", self.setups("create", "sea-lion", "  "))
+        names = [one["name"] for one in self.setups("remove", "my-mix")["setups"]]
+        self.assertNotIn("my-mix", names)
+        self.assertFalse((self.home / ".local/share/mavernix/config/my-mix-dark.toml").exists())
 
     def test_reset_keeps_what_every_setup_shares(self):
         (self.choices / "plain.json").write_text(json.dumps(
@@ -1352,6 +1369,35 @@ class TestKdeColours(SessionTestCase):
         self.assertEqual(written[:2], ["[Icons][$i]", "Theme=Papirus"])
         self.assertIn("gtk-icon-theme-name=Papirus",
                       (output / "xdg" / "gtk-3.0" / "settings.ini").read_text().splitlines())
+
+
+class TestTellCompositor(unittest.TestCase):
+    """tell_compositor.py: a changed settings file, over the control socket."""
+
+    def changes(self, before, now):
+        script = textwrap.dedent("""
+            import json, sys
+            sys.path.insert(0, sys.argv[1])
+            from tell_compositor import changes, read_settings
+            print(json.dumps(changes(read_settings(sys.argv[2]), read_settings(sys.argv[3]))))
+        """)
+        with tempfile.TemporaryDirectory() as folder:
+            files = [Path(folder) / "before.ini", Path(folder) / "now.ini"]
+            for file, text in zip(files, (before, now)):
+                file.write_text(text)
+            return json.loads(subprocess.run([sys.executable, "-c", script, str(SESSION_SOURCE_DIR), *map(str, files)],
+                                             check=True, capture_output=True, text=True).stdout)
+
+    def test_only_what_changed_is_told(self):
+        self.assertEqual(self.changes("[move]\nsnap = true\nsize = 3\n[keys]\nleft = A\n",
+                                      "[move]\nsnap = false\nsize = 3\n[output:X]\nscale = 2\n"),
+                         {"move/snap": "false", "keys/left": None})
+
+    def test_shortcuts_are_told_as_one_list(self):
+        lock = "binding_lock = L\ncommand_lock = run lock = now\n"
+        self.assertEqual(self.changes("[command]\n" + lock + "binding_grid = G\ncommand_grid = grid\n",
+                                      "[command]\n" + lock),
+                         {"command/bindings": {"lock": {"command": "run lock = now", "binding": "L"}}})
 
 
 class TestLogGuard(unittest.TestCase):

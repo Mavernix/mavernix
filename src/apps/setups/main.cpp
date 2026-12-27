@@ -1,7 +1,7 @@
 // The Setups window: whole desktops to switch between, and what each one
 // does, feature by feature (docs/features.md). Its look comes from the
-// theme's [app_store] table and its words from the config's [setups.words],
-// through the JSON file named by DESKTOP_SHELL_SETTINGS.
+// theme's [controls] and [dialog] tables and its words from the config's
+// [setups.words], through the JSON file named by DESKTOP_SHELL_SETTINGS.
 
 #include <QFile>
 #include <QApplication>
@@ -14,6 +14,17 @@
 
 #include "setups.hpp"
 
+// What the session says of its desktop; empty if the file cannot be read.
+static QVariantMap readSettings(const QString& path)
+{
+    QFile file(path);
+    if (path.isEmpty() || !file.open(QIODevice::ReadOnly))
+    {
+        return {};
+    }
+    return QJsonDocument::fromJson(file.readAll()).object().toVariantMap();
+}
+
 int main(int argc, char** argv)
 {
     // Not QGuiApplication: without a portal, file dialogs are Qt Widgets'.
@@ -22,8 +33,8 @@ int main(int argc, char** argv)
     QApplication::setDesktopFileName(QStringLiteral("mavernix-setups"));
 
     const QString path = qEnvironmentVariable("DESKTOP_SHELL_SETTINGS");
-    QFile file(path);
-    if (path.isEmpty() || !file.open(QIODevice::ReadOnly))
+    QVariantMap settings = readSettings(path);
+    if (settings.isEmpty())
     {
         std::fprintf(stderr,
             "mavernix-setups: cannot read the session's settings (DESKTOP_SHELL_SETTINGS is \"%s\"). "
@@ -32,14 +43,21 @@ int main(int argc, char** argv)
         return 1;
     }
 
-    const QVariantMap settings = QJsonDocument::fromJson(file.readAll()).object().toVariantMap();
-
     Setups setups;
     setups.run({QStringLiteral("list")});
 
     QQmlApplicationEngine engine;
     engine.rootContext()->setContextProperty(QStringLiteral("settings"), settings);
     engine.rootContext()->setContextProperty(QStringLiteral("setups"), &setups);
+    // A switch to another desktop gives this window its looks too.
+    QObject::connect(&setups, &Setups::changed, &engine, [&] {
+        const QVariantMap fresh = readSettings(path);
+        if (!fresh.isEmpty() && fresh != settings)
+        {
+            settings = fresh;
+            engine.rootContext()->setContextProperty(QStringLiteral("settings"), settings);
+        }
+    });
     engine.load(QUrl::fromLocalFile(QStringLiteral(QML_DIRECTORY "/Main.qml")));
     if (engine.rootObjects().isEmpty())
     {

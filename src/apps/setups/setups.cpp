@@ -8,6 +8,11 @@
 // The session's command that makes another desktop run (src/session/bin/).
 static const QString switch_command = QStringLiteral("mavernix-switch");
 
+static bool isPick(const QStringList& command)
+{
+    return command.value(2) == QStringLiteral("pick");
+}
+
 Setups::Setups(QObject* parent) : QObject(parent)
 {
     connect(&process, &QProcess::finished, this, &Setups::finished);
@@ -25,7 +30,43 @@ Setups::Setups(QObject* parent) : QObject(parent)
 bool Setups::busy() const
 {
     return std::any_of(waiting.begin(), waiting.end(),
-        [](const QStringList& command) { return command.value(2) != QStringLiteral("list"); });
+        [](const QStringList& command) { return command.value(2) != QStringLiteral("list") && !isPick(command); });
+}
+
+void Setups::pick(const QString& setup, const QString& feature, const QString& variant)
+{
+    for (QVariant& one : setup_list)
+    {
+        QVariantMap held = one.toMap();
+        if (held.value(QStringLiteral("name")) != setup)
+        {
+            continue;
+        }
+        QVariantList features = held.value(QStringLiteral("features")).toList();
+        for (QVariant& entry : features)
+        {
+            QVariantMap described = entry.toMap();
+            if (described.value(QStringLiteral("name")) == feature)
+            {
+                described.insert(QStringLiteral("chosen"), variant);
+                entry = described;
+            }
+        }
+        held.insert(QStringLiteral("features"), features);
+        one = held;
+    }
+    emit changed();
+    // An earlier pick for the same feature that has not started is not needed
+    // any more. The first in line runs already.
+    for (qsizetype index = waiting.size() - 1; index > 0; --index)
+    {
+        const QStringList& command = waiting.at(index);
+        if (isPick(command) && command.value(3) == setup && command.value(4) == feature)
+        {
+            waiting.removeAt(index);
+        }
+    }
+    run({QStringLiteral("pick"), setup, feature, variant});
 }
 
 void Setups::run(const QStringList& command)
@@ -61,7 +102,8 @@ void Setups::startNext()
 
 void Setups::setProblem(const QString& text)
 {
-    if (text != problem_text)
+    // The same thing may go wrong twice, and is said twice.
+    if (text != problem_text || !text.isEmpty())
     {
         problem_text = text;
         emit problemChanged();
@@ -92,8 +134,16 @@ void Setups::finished(int exit_code, QProcess::ExitStatus status)
     else
     {
         const QVariantMap answer = QJsonDocument::fromJson(process.readAllStandardOutput()).object().toVariantMap();
-        setProblem(answer.value(QStringLiteral("problem")).toString());
-        if (answer.contains(QStringLiteral("setups")))
+        const QString problem = answer.value(QStringLiteral("problem")).toString();
+        setProblem(problem);
+        if (!problem.isEmpty() && isPick(command))
+        {
+            // The list says it holds, and it does not.
+            run({QStringLiteral("list")});
+        }
+        // With more picks to come, this list is older than what the window shows.
+        const bool stale = std::any_of(waiting.begin(), waiting.end(), isPick);
+        if (answer.contains(QStringLiteral("setups")) && !stale)
         {
             setup_list = answer.value(QStringLiteral("setups")).toList();
             running_desktop = answer.value(QStringLiteral("running")).toString();

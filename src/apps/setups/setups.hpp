@@ -27,12 +27,16 @@ class Setups : public QObject
 
     QVariantList all() const { return setup_list; }
     QString running() const { return running_desktop; }
-    // While something changes; reading the list anew holds up nobody.
+    // While a setup is switched to, made or put back. A picked feature and
+    // reading the list anew hold up nobody.
     bool busy() const;
     QString problem() const { return problem_text; }
 
     // One of setups.py's commands with its arguments.
     Q_INVOKABLE void run(const QStringList& command);
+    // Makes a feature's variant hold. The list has it at once; the file
+    // follows, so quick clicks all count.
+    Q_INVOKABLE void pick(const QString& setup, const QString& feature, const QString& variant);
     // Makes the session run the desktop called `name`.
     Q_INVOKABLE void use(const QString& name);
     Q_INVOKABLE void openThemeInstaller();
@@ -43,7 +47,7 @@ class Setups : public QObject
     void changed();
     void busyChanged();
     void problemChanged();
-    // `copy` made a setup of this name.
+    // `create` or `copy` made a setup of this name.
     void created(const QString& name);
 
   private:

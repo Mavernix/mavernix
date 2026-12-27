@@ -4,7 +4,7 @@
 
 ### Added
 
-- Setups: a window with whole desktops to switch between, each with changes of its own. Pick what each one does, feature by feature, save your own mix, and go back to the original.
+- Setups: a window with whole desktops to switch between, each with changes of its own. Build your own on a theme you imported, pick what it does feature by feature, and go back to the original, whole or one feature at a time.
 - The Notification Center can be off, a list, or have a Today view with a calendar, a calculator and a world clock (from Darwinism, by Davit-2100).
 - Window snapping can be off, or work with the keys only.
 - The names of a few things, such as "About This PC", can be changed in Setups or loaded from a file.
@@ -16,6 +16,8 @@
 
 ### Fixed
 
+- Window snapping, shortcuts and other window settings take hold at once even when your programs use up all of Linux's file watchers. Before, such a session kept them as they were at login.
+- Of two settings changed right after each other, the first could be left standing.
 - The shell used up over half of the file watchers the system allows a user, one set for every place with icons; it now needs one.
 
 ## 0.8.2 (2026-12-13)

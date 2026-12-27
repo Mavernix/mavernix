@@ -6,8 +6,9 @@
     python setups.py load-strings SETUP FILE.toml    every word a file holds
     python setups.py save-strings SETUP FILE.toml    the words that hold, as such a file
     python setups.py reset SETUP                     the setup as it came
+    python setups.py create THEME_SETUP TITLE        a new setup on a theme, as that theme comes
     python setups.py copy SETUP TITLE                a new setup from what holds now
-    python setups.py remove SETUP                    one made by `copy`
+    python setups.py remove SETUP                    one made by `create` or `copy`
 
 Each prints one JSON object: the list as it is afterwards,
 
@@ -30,8 +31,8 @@ from settle_choices import read_table, state_path, write_table
 from themes import find_theme
 from toml_text import toml_text
 from user_choices import (CONFIG_DIR, choices_path, desktop_names, find_desktop_config, held_choices_path,
-                          laid_over, load_desktop_config, read_config_file, setup_config_path, setup_table, shared_part, user_config_dir, with_strings,
-                          without_shared)
+                          laid_over, load_desktop_config, read_config_file, setup_config_path, setup_table, shared_part,
+                          user_config_dir, with_strings, without_shared)
 
 LONGEST_STRING = 60
 LARGEST_STRINGS_FILE = 100_000
@@ -60,6 +61,39 @@ def neutral_strings():
     return read_config_file(CONFIG_DIR / "plain.toml").get("strings", {})
 
 
+# What the little picture's Dock holds, and the folders of an icon theme where
+# such icons are in colour.
+PREVIEW_ICONS = ["system-file-manager", "web-browser", "utilities-terminal", "accessories-text-editor",
+                 "preferences-system", "help-browser"]
+PREVIEW_ICON_FOLDERS = ["64x64/apps", "48x48/apps", "128x128/apps", "scalable/apps"]
+
+
+def preview_icons(folder, icon_theme):
+    """The files of PREVIEW_ICONS, from the theme's own icons or the system's."""
+    themes = [folder / "share" / "icons" / icon_theme] + [
+        Path("/usr/share/icons") / name for name in (icon_theme, "AdwaitaLegacy", "Adwaita", "hicolor")]
+    found = []
+    for name in PREVIEW_ICONS:
+        places = (theme / size / f"{name}{ending}" for theme in themes for size in PREVIEW_ICON_FOLDERS
+                  for ending in (".png", ".svg"))
+        file = next((place for place in places if place.is_file()), None)
+        if file is not None:
+            found.append(str(file))
+    return found
+
+
+def first_color(*fills):
+    """The first colour a fill or a list of colours gives."""
+    for fill in fills:
+        if isinstance(fill, dict):
+            fill = fill.get("gradient", fill.get("color"))
+        if isinstance(fill, list) and fill:
+            fill = fill[len(fill) // 2]
+        if isinstance(fill, str):
+            return fill
+    return "#d0d0d0c0"
+
+
 def preview(config):
     """What the little picture of a desktop is drawn from."""
     folder = find_theme(config["theme"])
@@ -70,14 +104,37 @@ def preview(config):
     if picture and (folder / picture).is_file():
         background = {"image": picture}
     panel = theme.get("panel", {})
+    frame = theme.get("window", {})
+    shelf = theme.get("dock", {}).get("shelf", {})
+    buttons = [frame.get("buttons", {}).get(name, {}).get("normal") for name in ("close", "minimize", "maximize")]
+    on_left = config.get("window", {}).get("button_side") == "left"
     return {
         "theme_directory": str(folder),
         "background": background,
         "panel": panel.get("background", {}),
         "panel_text": panel.get("text_color", "#202020"),
-        "window": theme.get("app_store", {}).get("background", "#ffffff"),
-        "buttons_left": config.get("window", {}).get("button_side") == "left",
+        "window": theme.get("controls", {}).get("base_color", "#ffffff"),
+        "title_bar": frame.get("titlebar", {}).get("background", {}),
+        "buttons": [button for button in (buttons if on_left else buttons[::-1]) if button],
+        "buttons_left": on_left,
+        "dock": first_color(shelf.get("surface"), shelf.get("background")),
+        "icons": preview_icons(folder, theme.get("icons", {}).get("theme", "")),
     }
+
+
+def is_base(config_path):
+    """Whether a setup is the one its theme comes with, which others build on."""
+    own = read_config_file(config_path)
+    below = own.get("based_on")
+    if below is None:
+        return True
+    return own.get("theme", "") not in ("", load_desktop_config(find_desktop_config(below, beside=config_path))["theme"])
+
+
+def theme_note(config):
+    """The theme's own sentence about itself."""
+    with open(find_theme(config["theme"]) / "theme.toml", "rb") as file:
+        return tomllib.load(file).get("theme", {}).get("description", "")
 
 
 def describe(setup, desktops, features, neutral):
@@ -106,6 +163,10 @@ def describe(setup, desktops, features, neutral):
     for desktop in desktops:
         own = read_config_file(find_desktop_config(desktop))
         appearances.append({"name": desktop, "title": own.get("appearance", "Light" if desktop == setup else "Dark")})
+    # The picture is of the appearance in use.
+    running = running_desktop()
+    if running in desktops:
+        config = laid_over(load_desktop_config(find_desktop_config(running)), held or {})
     # The setup's own first.
     appearances.sort(key=lambda one: one["name"] != setup)
     return {
@@ -115,6 +176,9 @@ def describe(setup, desktops, features, neutral):
         "own": config_path.parent == user_config_dir() and table.get("made_by_user", False),
         "changed": bool(without_shared(held or {})),
         "damaged": held is None,
+        # Offered as the base of a new setup.
+        "base": is_base(config_path),
+        "theme_note": theme_note(original),
         "appearances": appearances,
         "preview": preview(config),
         "features": shown,
@@ -143,12 +207,19 @@ def listed():
             setups.append(describe(setup, desktops, features, neutral))
         except (OSError, ValueError, SystemExit) as error:
             print(f"setups: leaving out {setup}: {error}", file=sys.stderr)
+    # The plain desktop is for the time before the first import.
+    running = running_desktop()
+
+    def is_plain(one):
+        return load_desktop_config(find_desktop_config(one["name"])).get("theme") == "plain"
+    if not all(is_plain(one) for one in setups):
+        setups = [one for one in setups if not is_plain(one) or running in members[one["name"]]]
 
     def order(setup):
         config = read_config_file(find_desktop_config(setup["name"]))
         return setup["own"], config.get("setup", {}).get("order", 50), setup["title"]
     setups.sort(key=order)
-    return {"running": running_desktop(), "setups": setups}
+    return {"running": running, "setups": setups}
 
 
 def known(setup):
@@ -232,29 +303,41 @@ def reset(setup):
     write_table(choices_path(find_desktop_config(known(setup))), shared_part(held_choices(setup)))
 
 
+def create(setup, title):
+    return add_setup(known(setup), title, {})
+
+
 def copy(setup, title):
+    return add_setup(known(setup), title, held_choices(setup))
+
+
+def add_setup(below, title, held):
+    """Writes a setup of the user's own, built on `below`, with its other
+    appearances (the dark one) too. Returns its name."""
     title = " ".join(title.split())[:LONGEST_STRING]
     if not title:
         raise Problem("Give the new setup a name.")
     base = re.sub(r"[^a-z0-9]+", "-", title.lower()).strip("-") or "setup"
-    base = f"my-{base}"
+    base = f"my-{base.removeprefix('my-')}"
     name, number = base, 2
     while find_desktop_config(name) is not None:
         name, number = f"{base}-{number}", number + 1
-    held = held_choices(known(setup))
-    # The look in use, if it is one of the setup's other appearances.
-    below = setup
-    running = running_desktop()
-    if running and running != setup and find_desktop_config(running) is not None \
-            and setup_config_path(find_desktop_config(running)).stem == setup:
-        below = running
-    config = {"based_on": below,
-              "setup": {"title": title, "description": "Your own setup.", "made_by_user": True}}
+    configs = {name: {"based_on": below,
+                      "setup": {"title": title, "description": "Your own setup.", "made_by_user": True}}}
+    for desktop in desktop_names():
+        path = find_desktop_config(desktop)
+        if desktop != below and setup_config_path(path).stem == below:
+            own = read_config_file(path)
+            appearance = own.get("appearance", "Dark")
+            ending = re.sub(r"[^a-z0-9]+", "-", appearance.lower()).strip("-") or "other"
+            configs[f"{name}-{ending}"] = {**own, "based_on": name, "appearance": appearance}
     user_config_dir().mkdir(parents=True, exist_ok=True)
-    write_table(settings_file(name), held)
-    (user_config_dir() / f"{name}.toml").write_text(
-        "# Made in the Setups window. What you changed is in\n"
-        f"# {settings_file(name)}.\n\n" + toml_text(config))
+    if held:
+        write_table(settings_file(name), held)
+    for desktop, config in configs.items():
+        (user_config_dir() / f"{desktop}.toml").write_text(
+            "# Made in the Setups window. What you changed is in\n"
+            f"# {settings_file(name)}.\n\n" + toml_text(config))
     return name
 
 
@@ -266,21 +349,24 @@ def remove(setup):
     path = find_desktop_config(known(setup))
     if path.parent != user_config_dir() or not setup_table(path).get("made_by_user", False):
         raise Problem("Only setups you made yourself can be removed.")
+    members = [desktop for desktop in desktop_names() if setup_config_path(find_desktop_config(desktop)).stem == setup]
     for desktop in desktop_names():
         config_path = find_desktop_config(desktop)
-        if desktop != setup and read_config_file(config_path).get("based_on") == setup:
+        if desktop not in members and read_config_file(config_path).get("based_on") in members:
             raise Problem(f"“{setup_table(config_path).get('title', readable(desktop))}” builds on this setup. "
                           "Remove that one first.")
-    running = running_desktop()
-    if running == setup:
+    if running_desktop() in members:
         raise Problem("This setup is in use. Switch to another one first.")
     choices = choices_path(path)
-    path.unlink()
+    # The setup itself last: the others are based on it.
+    for desktop in sorted(members, key=lambda one: one == setup):
+        find_desktop_config(desktop).unlink()
     choices.unlink(missing_ok=True)
 
 
 COMMANDS = {"list": (listed, 0), "pick": (pick, 3), "strings": (set_strings, 2), "load-strings": (load_strings, 2),
-            "save-strings": (save_strings, 2), "reset": (reset, 1), "copy": (copy, 2), "remove": (remove, 1)}
+            "save-strings": (save_strings, 2), "reset": (reset, 1), "create": (create, 2),
+            "copy": (copy, 2), "remove": (remove, 1)}
 # Read only as the shell starts: the config's texts, and a setup's own values.
 NEED_RESTART = {"strings", "load-strings", "reset"}
 

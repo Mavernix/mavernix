@@ -136,8 +136,13 @@ A setup is offered only if its theme is installed. A config that is
 `based_on` a setup and has no `[setup]` table is another appearance of it,
 like the dark one.
 
+**New Setup…** in the Setups window writes such a file: on a theme that was
+imported, with its dark look beside it (`my-NAME.toml`, `my-NAME-dark.toml` in
+`~/.local/share/mavernix/config/`). The setup `plain` is for the time before
+the first import and is not shown after it.
+
 What the user changes is kept per setup, in `~/.config/mavernix/NAME.json`;
-"Reset to Original" takes those changes back. What is about the computer and not the look
+"Restore" takes those changes back, one feature's or all. What is about the computer and not the look
 (keyboard, pointer, screens, power, the programs in the Dock and so on:
 `SHARED_TABLES` and `SHARED_KEYS` in `src/session/user_choices.py`) goes along
 from one setup to the next.
