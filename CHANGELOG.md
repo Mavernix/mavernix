@@ -15,6 +15,7 @@
 - Do Not Disturb in the plain Notification Center: scroll the list down to its switch. Banners stay away, notifications are kept, and the icon in the menu bar is faint meanwhile.
 - The Notification Center opens in front of a full-screen window.
 - Fixed: some mice could not scroll the shell's lists.
+- The title bar of any Qt program runs on into its tool bar, without a line between them. Before, only listed programs had that.
 - The green button zooms the window or takes it to full screen, as each setup picks; with Alt held it does the other. The menu bar over a full-screen window has a button that leads back.
 - Over a full-screen window, the menu bar and the Dock come out when the pointer reaches their edge (never over games), and the app grid and window overview open in front of it.
 - Folders in the app grid: drop one app on another. They open as a drawer between the rows, as on OS X 10.9, or in front of the apps, as on macOS 10.14; each setup picks one, or none.

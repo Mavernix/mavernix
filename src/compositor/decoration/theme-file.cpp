@@ -1,5 +1,7 @@
 #include "theme-file.hpp"
 
+#include <algorithm>
+#include <cmath>
 #include <set>
 #include <sstream>
 #include <stdexcept>
@@ -461,6 +463,54 @@ const fill_t& button_theme_t::look_for(button_state_t state) const
     return looks.at(button_state_t::NORMAL);
 }
 
+// How far a tool bar must be from the windows' colour to be told from it.
+const double LEAST_TOOL_BAR_CONTRAST = 9.0 / 255;
+
+static std::optional<tool_bar_top_t> read_tool_bar_top(const toml::table& document)
+{
+    const toml::table *controls = document["controls"].as_table();
+    const toml::table *bar = controls ? (*controls)["tool_bar"].as_table() : nullptr;
+    if (bar == nullptr)
+    {
+        return {};
+    }
+
+    // Its line on top, or else its fill's first colour.
+    auto first_color = [bar] (const std::string& state) -> std::optional<rgba_t>
+    {
+        const auto line = (*bar)["top_line" + state].value<std::string>();
+        const auto fill = (*bar)["fill" + state][0].value<std::string>();
+        const auto& first = line ? line : fill;
+        if (!first)
+        {
+            return {};
+        }
+
+        return parse_color(*first, "controls.tool_bar");
+    };
+
+    const auto color = first_color("");
+    if (!color)
+    {
+        return {};
+    }
+
+    const auto window_color = (*controls)["window_color"].value<std::string>();
+    if (window_color)
+    {
+        const rgba_t window = parse_color(*window_color, "controls.window_color");
+        const double apart  = std::max({std::abs(window.red - color->red),
+            std::abs(window.green - color->green), std::abs(window.blue - color->blue)});
+        // Any window's top would look like a tool bar.
+        if (apart < LEAST_TOOL_BAR_CONTRAST)
+        {
+            return {};
+        }
+    }
+
+    return tool_bar_top_t{*color, first_color("_inactive").value_or(*color)};
+}
+
 window_theme_t load_window_theme(const std::string& theme_directory, const std::string& style)
 {
     const std::string file_path = theme_directory + "/theme.toml";
@@ -524,6 +574,7 @@ window_theme_t load_window_theme(const std::string& theme_directory, const std::
     theme.titlebar_separator_joined_inactive = titlebar.contains("separator_joined_inactive") ?
         read_color_list(titlebar, "separator_joined_inactive", "window.titlebar") :
         theme.titlebar_separator_inactive;
+    theme.tool_bar_top = read_tool_bar_top(document);
     theme.title_color = require_color(titlebar, "title_color", "window.titlebar");
     theme.title_color_inactive =
         require_color(titlebar, "title_color_inactive", "window.titlebar");

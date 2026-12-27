@@ -4,7 +4,7 @@
 # name in metadata/themed-decoration.xml.
 shared_module(
     'themed-decoration',
-    ['decoration.cpp', 'deco-subsurface.cpp', 'deco-button.cpp', 'deco-layout.cpp', 'deco-theme.cpp', 'theme-file.cpp', 'fill-painter.cpp', 'corner-clip.cpp'],
+    ['decoration.cpp', 'deco-subsurface.cpp', 'deco-button.cpp', 'deco-layout.cpp', 'deco-theme.cpp', 'theme-file.cpp', 'fill-painter.cpp', 'corner-clip.cpp', 'tool-bar-watch.cpp'],
     dependencies: [wayfire, tomlplusplus],
     cpp_args: wayfire_plugin_args,
     install: true,
