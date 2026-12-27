@@ -1362,6 +1362,7 @@ separator = ["{palette["panel_separator"]}"]
 highlight = ["{palette["panel_highlight"]}"]
 logo = "images/panel-logo.png"
 text_color = "{panel_text}"
+leave_full_screen_button = false
 edge_padding = 16
 logo_spacing = 16
 item_spacing = 18
