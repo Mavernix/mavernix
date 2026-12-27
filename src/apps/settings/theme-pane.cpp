@@ -20,6 +20,8 @@
 static const QString switch_command = QStringLiteral("mavernix-switch");
 // The program that makes more looks (src/apps/theme-installer/).
 static const QString installer_command = QStringLiteral("mavernix-theme-installer");
+// The gallery of whole desktops and their features (src/apps/setups/).
+static const QString setups_command = QStringLiteral("mavernix-setups");
 
 // The desktop named in the file that holds the user's choice; empty if
 // there is no such file.
@@ -223,6 +225,16 @@ ThemePane::ThemePane(Choices& choices, QWidget* parent) : QWidget(parent)
     connect(day_from, &QTimeEdit::timeChanged, this,
         [=](const QTime& time) { save("day_from", time.toString(time_format)); });
 
+    auto* setups = new QPushButton(word("theme_setups", "Setups…"));
+    setups->setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Fixed);
+    connect(setups, &QPushButton::clicked, this, []() { QProcess::startDetached(setups_command, {}); });
+    auto* setups_note = new QLabel;
+    setups_note->setText(
+        in_lines_of(word("theme_setups_note", "Switch between whole desktops, and choose which features each one has."),
+            setups_note->fontMetrics(), note_width));
+
+    form->addRow(QString(), setups);
+    form->addRow(QString(), setups_note);
     form->addRow(QString(), more);
     form->addRow(QString(), more_note);
     form->addRow(word("theme_schedule", "Schedule:"), night_row);

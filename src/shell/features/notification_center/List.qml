@@ -23,6 +23,7 @@ PanelWindow {
 
     required property var settings
     required property var banners
+    property var choices: null
 
     readonly property var theme: settings.theme
     readonly property var looks: (theme.notifications ?? ({})).list ?? ({})

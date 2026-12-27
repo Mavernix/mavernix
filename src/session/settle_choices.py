@@ -20,7 +20,7 @@ import shutil
 import sys
 from pathlib import Path
 
-from user_choices import choices_path, settings_home, setup_table, shared_part, without_shared
+from user_choices import choices_path, held_choices_path, settings_home, shared_part, without_shared
 
 
 def state_path():
@@ -65,11 +65,9 @@ def settle(config_path):
 
     # Setups that kept their choices together before each had a file: what
     # was chosen then goes on holding in each.
-    origin = setup_table(config_path).get("first_choices")
-    if first and origin and not own_path.exists():
-        origin_path = settings_home() / f"{Path(origin).name}.json"
-        if origin_path.is_file():
-            shutil.copyfile(origin_path, own_path)
+    held_path = held_choices_path(config_path)
+    if held_path != own_path and held_path.is_file():
+        shutil.copyfile(held_path, own_path)
 
     last = state.get("last")
     if isinstance(last, str) and last != own_path.stem:

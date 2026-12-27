@@ -13,7 +13,6 @@ window and the setups window always show the same thing.
 
 import sys
 import tomllib
-from pathlib import Path
 
 from paths import SHELL_DIR
 from themes import theme_available

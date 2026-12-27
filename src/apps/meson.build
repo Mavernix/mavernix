@@ -6,5 +6,6 @@ mavernix_bindir = mavernix_libdir / 'bin'
 
 subdir('theme-installer')
 subdir('settings')
+subdir('setups')
 subdir('about')
 subdir('app-store')

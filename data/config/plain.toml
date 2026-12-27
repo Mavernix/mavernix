@@ -513,6 +513,11 @@ computer = "Computer"
 update = "Update…"
 more = "More…"
 
+[setups]
+# The Setups window (mavernix-setups); its wording is in [setups.words],
+# which may replace any text in src/apps/setups/qml.
+name = "Setups"
+
 [app_store]
 # The App Store (mavernix-app-store): its name in the app grid and the dock,
 # and where it finds apps: the repositories of this GitHub organisation that

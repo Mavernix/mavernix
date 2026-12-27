@@ -1,0 +1,60 @@
+// The setups as the session's setups.py lists them, and the changes it makes.
+// Its commands run one after the other beside the window, so two quick clicks
+// never write the same file at once.
+
+#pragma once
+
+#include <QList>
+#include <QObject>
+#include <QProcess>
+#include <QStringList>
+#include <QUrl>
+#include <QVariantList>
+#include <QVariantMap>
+
+class Setups : public QObject
+{
+    Q_OBJECT
+    // What setups.py says of each setup; see its describe().
+    Q_PROPERTY(QVariantList all READ all NOTIFY changed)
+    // The desktop that runs: a setup's name, or one of its appearances'.
+    Q_PROPERTY(QString running READ running NOTIFY changed)
+    Q_PROPERTY(bool busy READ busy NOTIFY busyChanged)
+    Q_PROPERTY(QString problem READ problem NOTIFY problemChanged)
+
+  public:
+    explicit Setups(QObject* parent = nullptr);
+
+    QVariantList all() const { return setup_list; }
+    QString running() const { return running_desktop; }
+    // While something changes; reading the list anew holds up nobody.
+    bool busy() const;
+    QString problem() const { return problem_text; }
+
+    // One of setups.py's commands with its arguments.
+    Q_INVOKABLE void run(const QStringList& command);
+    // Makes the session run the desktop called `name`.
+    Q_INVOKABLE void use(const QString& name);
+    Q_INVOKABLE void openThemeInstaller();
+    // A file dialog's answer as a path.
+    Q_INVOKABLE QString pathOf(const QUrl& file) const { return file.toLocalFile(); }
+
+  signals:
+    void changed();
+    void busyChanged();
+    void problemChanged();
+    // `copy` made a setup of this name.
+    void created(const QString& name);
+
+  private:
+    void startNext();
+    void finished(int exit_code, QProcess::ExitStatus status);
+    void setProblem(const QString& text);
+
+    QProcess process;
+    // Each a program with its arguments; the first is the one that runs.
+    QList<QStringList> waiting;
+    QVariantList setup_list;
+    QString running_desktop;
+    QString problem_text;
+};

@@ -145,7 +145,8 @@ ShellRoot {
         given: ({
             screen: Qt.binding(() => shell.mainScreen),
             settings: shell.settings,
-            banners: banners
+            banners: banners,
+            choices: userChoices
         })
     }
 

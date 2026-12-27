@@ -2,7 +2,7 @@
 
     python setups.py list
     python setups.py pick SETUP FEATURE VARIANT      make a variant hold
-    python setups.py string SETUP NAME TEXT          a word for a thing; "" for the setup's own
+    python setups.py strings SETUP JSON              words for things, by name; "" for the setup's own
     python setups.py load-strings SETUP FILE.toml    every word a file holds
     python setups.py save-strings SETUP FILE.toml    the words that hold, as such a file
     python setups.py reset SETUP                     the setup as it came
@@ -29,8 +29,8 @@ from features import changes_for, chosen_variant, load_features
 from settle_choices import read_table, state_path, write_table
 from themes import find_theme
 from toml_text import toml_text
-from user_choices import (CONFIG_DIR, choices_path, desktop_names, find_desktop_config, laid_over, load_desktop_config,
-                          read_config_file, setup_config_path, setup_table, shared_part, user_config_dir, with_strings,
+from user_choices import (CONFIG_DIR, choices_path, desktop_names, find_desktop_config, held_choices_path,
+                          laid_over, load_desktop_config, read_config_file, setup_config_path, setup_table, shared_part, user_config_dir, with_strings,
                           without_shared)
 
 LONGEST_STRING = 60
@@ -48,7 +48,7 @@ def readable(name):
 def held_choices(setup):
     """The user's changes to a setup; stops at a damaged file, which would
     be lost if it were written over."""
-    path = choices_path(find_desktop_config(setup))
+    path = held_choices_path(find_desktop_config(setup))
     held = read_table(path)
     if held is None:
         raise Problem(f"{path} is damaged. Repair or delete it, then try again.")
@@ -83,7 +83,7 @@ def preview(config):
 def describe(setup, desktops, features, neutral):
     config_path = find_desktop_config(setup)
     original = load_desktop_config(config_path)
-    held = read_table(choices_path(config_path))
+    held = read_table(held_choices_path(config_path))
     config = laid_over(original, held or {})
     table = setup_table(config_path)
 
@@ -172,20 +172,30 @@ def pick(setup, feature_name, variant):
     change(known(setup), changes_for(feature_name, feature, variant))
 
 
-def set_string(setup, name, text):
-    if name not in neutral_strings():
-        raise Problem(f"There is no word called “{name}”.")
-    text = " ".join(text.split())
-    if len(text) > LONGEST_STRING:
-        raise Problem(f"A word can have {LONGEST_STRING} letters at most.")
-    if text:
-        change(known(setup), {"strings": {name: text}})
-        return
-    held = held_choices(known(setup))
-    if isinstance(held.get("strings"), dict):
-        held["strings"].pop(name, None)
-        if not held["strings"]:
-            del held["strings"]
+def set_strings(setup, text):
+    try:
+        wanted = json.loads(text)
+    except ValueError as error:
+        raise Problem("The words could not be read.") from error
+    if not isinstance(wanted, dict) or not all(isinstance(word, str) for word in wanted.values()):
+        raise Problem("The words could not be read.")
+    known(setup)
+    held = held_choices(setup)
+    words = dict(held["strings"]) if isinstance(held.get("strings"), dict) else {}
+    original = load_desktop_config(find_desktop_config(setup)).get("strings", {})
+    for name, word in wanted.items():
+        if name not in neutral_strings():
+            raise Problem(f"There is no word called “{name}”.")
+        word = " ".join(word.split())
+        if len(word) > LONGEST_STRING:
+            raise Problem(f"A word can have {LONGEST_STRING} letters at most.")
+        if word and word != original.get(name):
+            words[name] = word
+        else:
+            words.pop(name, None)
+    held.pop("strings", None)
+    if words:
+        held["strings"] = words
     write_table(choices_path(find_desktop_config(setup)), held)
 
 
@@ -269,10 +279,10 @@ def remove(setup):
     choices.unlink(missing_ok=True)
 
 
-COMMANDS = {"list": (listed, 0), "pick": (pick, 3), "string": (set_string, 3), "load-strings": (load_strings, 2),
+COMMANDS = {"list": (listed, 0), "pick": (pick, 3), "strings": (set_strings, 2), "load-strings": (load_strings, 2),
             "save-strings": (save_strings, 2), "reset": (reset, 1), "copy": (copy, 2), "remove": (remove, 1)}
 # Read only as the shell starts: the config's texts, and a setup's own values.
-NEED_RESTART = {"string", "load-strings", "reset"}
+NEED_RESTART = {"strings", "load-strings", "reset"}
 
 
 def main(arguments):

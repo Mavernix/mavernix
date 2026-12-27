@@ -115,155 +115,150 @@ Item {
             Repeater {
                 model: list.sections
 
-                Column {
-                    id: section
+                Rectangle {
+                    id: card
                     required property var modelData
                     x: list.cards ? 12 : 0
                     width: column.width - 2 * x
+                    height: section.height
+                    radius: list.cards ? 10 : 0
+                    color: list.cards ? list.cardColor : "transparent"
+                    border.color: list.cardBorderColor
+                    border.width: list.cards ? 1 : 0
 
-                    // Under the rows; a Column gives an item without height no place.
-                    Item {
-                        visible: list.cards
+                    Column {
+                        id: section
+                        readonly property var modelData: card.modelData
                         width: parent.width
-                        height: 0
-                        z: -1
-                        Rectangle {
+
+                        Item {
                             width: parent.width
-                            height: section.height
-                            radius: 10
-                            color: list.cardColor
-                            border.color: list.cardBorderColor
-                            border.width: 1
-                        }
-                    }
-
-                    Item {
-                        width: parent.width
-                        height: list.looks.section_height ?? 24
-                        Fill {
-                            visible: !list.cards
-                            anchors.fill: parent
-                            fill: list.looks.section_background ?? ({ color: "#00000040" })
-                            themeDirectory: list.themeDirectory
-                        }
-                        Image {
-                            x: list.looks.icon_left ?? 10
-                            anchors.verticalCenter: parent.verticalCenter
-                            width: 16
-                            height: 16
-                            sourceSize: Qt.size(16, 16)
-                            source: section.modelData.icon !== "" ? themeIcons.find(section.modelData.icon) : ""
-                        }
-                        ListText {
-                            x: list.looks.text_left ?? 30
-                            width: parent.width - x - 40
-                            anchors.verticalCenter: parent.verticalCenter
-                            text: section.modelData.name
-                            font.pixelSize: list.theme.fonts.notification_list_heading.size
-                            font.bold: list.theme.fonts.notification_list_heading.bold ?? true
-                        }
-                        Item {
-                            id: closeButton
-                            readonly property var picture: list.looks.close_image
-                            width: 24
-                            height: parent.height
-                            x: parent.width - width - (list.looks.close_right ?? 6)
-                            Image {
-                                visible: closeButton.picture !== undefined
-                                anchors.centerIn: parent
-                                source: closeButton.picture !== undefined
-                                    ? "file://" + list.themeDirectory + "/"
-                                      + (closeArea.pressed ? (list.looks.close_pressed_image ?? closeButton.picture)
-                                                           : closeButton.picture)
-                                    : ""
-                            }
-                            ListText {
-                                visible: closeButton.picture === undefined
-                                anchors.centerIn: parent
-                                text: "×"
-                                opacity: closeArea.pressed ? 0.5 : 1
-                            }
-                            MouseArea {
-                                id: closeArea
+                            height: list.looks.section_height ?? 24
+                            Fill {
+                                visible: !list.cards
                                 anchors.fill: parent
-                                onClicked: list.banners.dismissProgram(section.modelData.name)
-                            }
-                        }
-                    }
-
-                    Repeater {
-                        model: section.modelData.notifications
-
-                        Item {
-                            id: entry
-                            required property var modelData
-                            required property int index
-                            width: section.width
-                            height: body.y + (body.text !== "" ? body.height : 0)
-                                    + (list.looks.entry_bottom_padding ?? 6)
-
-                            Rectangle {
-                                visible: list.looks.divider_color !== undefined && !(list.cards && entry.index === section.modelData.notifications.length - 1)
-                                anchors.bottom: parent.bottom
-                                width: parent.width
-                                height: 1
-                                color: ThemeValues.color(list.looks.divider_color)
+                                fill: list.looks.section_background ?? ({ color: "#00000040" })
+                                themeDirectory: list.themeDirectory
                             }
                             Image {
-                                visible: list.looks.unread_image !== undefined
-                                x: list.looks.unread_left ?? 12
-                                y: list.looks.unread_top ?? 8
-                                source: visible ? "file://" + list.themeDirectory + "/" + list.looks.unread_image : ""
+                                x: list.looks.icon_left ?? 10
+                                anchors.verticalCenter: parent.verticalCenter
+                                width: 16
+                                height: 16
+                                sourceSize: Qt.size(16, 16)
+                                source: section.modelData.icon !== "" ? themeIcons.find(section.modelData.icon) : ""
                             }
                             ListText {
-                                id: title
                                 x: list.looks.text_left ?? 30
-                                y: list.looks.title_top ?? 2
-                                width: parent.width - x - 60
-                                text: entry.modelData.summary
-                                font.bold: true
+                                width: parent.width - x - 40
+                                anchors.verticalCenter: parent.verticalCenter
+                                text: section.modelData.name
+                                font.pixelSize: list.theme.fonts.notification_list_heading.size
+                                font.bold: list.theme.fonts.notification_list_heading.bold ?? true
                             }
-                            ListText {
-                                // Under the pointer, the time gives way to a close button.
-                                visible: !entryHover.hovered
-                                anchors.right: parent.right
-                                anchors.rightMargin: list.looks.time_right ?? 10
-                                y: (list.looks.title_top ?? 2) + 3
-                                text: list.ago(list.banners.arrivedAt(entry.modelData), clock.date.getTime())
-                                font.pixelSize: list.theme.fonts.notification_list_time.size
-                                font.bold: list.theme.fonts.notification_list_time.bold ?? true
-                            }
-                            ListText {
-                                id: body
-                                x: title.x
-                                y: title.y + (list.looks.line_height ?? 17)
-                                width: parent.width - x - (list.looks.time_right ?? 10)
-                                text: entry.modelData.body
-                                wrapMode: Text.WordWrap
-                                maximumLineCount: 3
-                                lineHeightMode: Text.FixedHeight
-                                lineHeight: list.looks.line_height ?? 17
-                            }
-                            HoverHandler {
-                                id: entryHover
-                            }
-                            MouseArea {
-                                anchors.fill: parent
-                                onClicked: list.banners.answerKept(entry.modelData)
-                            }
-                            ListText {
-                                visible: entryHover.hovered
-                                anchors.right: parent.right
-                                anchors.rightMargin: list.looks.time_right ?? 10
-                                y: list.looks.title_top ?? 2
-                                text: "×"
-                                font.bold: true
-                                opacity: entryClose.pressed ? 0.5 : 1
+                            Item {
+                                id: closeButton
+                                readonly property var picture: list.looks.close_image
+                                width: 24
+                                height: parent.height
+                                x: parent.width - width - (list.looks.close_right ?? 6)
+                                Image {
+                                    visible: closeButton.picture !== undefined
+                                    anchors.centerIn: parent
+                                    source: closeButton.picture !== undefined
+                                        ? "file://" + list.themeDirectory + "/"
+                                          + (closeArea.pressed ? (list.looks.close_pressed_image ?? closeButton.picture)
+                                                               : closeButton.picture)
+                                        : ""
+                                }
+                                ListText {
+                                    visible: closeButton.picture === undefined
+                                    anchors.centerIn: parent
+                                    text: "×"
+                                    opacity: closeArea.pressed ? 0.5 : 1
+                                }
                                 MouseArea {
-                                    id: entryClose
+                                    id: closeArea
                                     anchors.fill: parent
-                                    anchors.margins: -6
-                                    onClicked: list.banners.dismiss(entry.modelData)
+                                    onClicked: list.banners.dismissProgram(section.modelData.name)
+                                }
+                            }
+                        }
+
+                        Repeater {
+                            model: section.modelData.notifications
+
+                            Item {
+                                id: entry
+                                required property var modelData
+                                required property int index
+                                width: section.width
+                                height: body.y + (body.text !== "" ? body.height : 0)
+                                        + (list.looks.entry_bottom_padding ?? 6)
+
+                                Rectangle {
+                                    visible: list.looks.divider_color !== undefined && !(list.cards && entry.index === section.modelData.notifications.length - 1)
+                                    anchors.bottom: parent.bottom
+                                    width: parent.width
+                                    height: 1
+                                    color: ThemeValues.color(list.looks.divider_color)
+                                }
+                                Image {
+                                    visible: list.looks.unread_image !== undefined
+                                    x: list.looks.unread_left ?? 12
+                                    y: list.looks.unread_top ?? 8
+                                    source: visible ? "file://" + list.themeDirectory + "/" + list.looks.unread_image : ""
+                                }
+                                ListText {
+                                    id: title
+                                    x: list.looks.text_left ?? 30
+                                    y: list.looks.title_top ?? 2
+                                    width: parent.width - x - 60
+                                    text: entry.modelData.summary
+                                    font.bold: true
+                                }
+                                ListText {
+                                    // Under the pointer, the time gives way to a close button.
+                                    visible: !entryHover.hovered
+                                    anchors.right: parent.right
+                                    anchors.rightMargin: list.looks.time_right ?? 10
+                                    y: (list.looks.title_top ?? 2) + 3
+                                    text: list.ago(list.banners.arrivedAt(entry.modelData), clock.date.getTime())
+                                    font.pixelSize: list.theme.fonts.notification_list_time.size
+                                    font.bold: list.theme.fonts.notification_list_time.bold ?? true
+                                }
+                                ListText {
+                                    id: body
+                                    x: title.x
+                                    y: title.y + (list.looks.line_height ?? 17)
+                                    width: parent.width - x - (list.looks.time_right ?? 10)
+                                    text: entry.modelData.body
+                                    wrapMode: Text.WordWrap
+                                    maximumLineCount: 3
+                                    lineHeightMode: Text.FixedHeight
+                                    lineHeight: list.looks.line_height ?? 17
+                                }
+                                HoverHandler {
+                                    id: entryHover
+                                }
+                                MouseArea {
+                                    anchors.fill: parent
+                                    onClicked: list.banners.answerKept(entry.modelData)
+                                }
+                                ListText {
+                                    visible: entryHover.hovered
+                                    anchors.right: parent.right
+                                    anchors.rightMargin: list.looks.time_right ?? 10
+                                    y: list.looks.title_top ?? 2
+                                    text: "×"
+                                    font.bold: true
+                                    opacity: entryClose.pressed ? 0.5 : 1
+                                    MouseArea {
+                                        id: entryClose
+                                        anchors.fill: parent
+                                        anchors.margins: -6
+                                        onClicked: list.banners.dismiss(entry.modelData)
+                                    }
                                 }
                             }
                         }

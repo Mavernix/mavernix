@@ -7,6 +7,7 @@
 
 #pragma once
 
+#include <QDateTime>
 #include <QJsonObject>
 #include <QList>
 #include <QString>
@@ -72,9 +73,13 @@ class Choices
   private:
     // The config with the user's file as it is now laid over the desktop's.
     void reload();
+    // Another setup may run by now, with a choices file of its own: the
+    // session's file is read again if it was written since.
+    void followSwitch();
     QString write(const QJsonObject& held);
 
     QVariantMap settings;
+    QDateTime settings_written;
     // What has been changed since the program started: { table: { key: value } }.
     QVariantMap changed;
 };

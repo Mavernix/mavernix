@@ -164,6 +164,16 @@ def choices_path(config_path):
     return settings_home() / (setup_config_path(config_path).stem + ".json")
 
 
+def held_choices_path(config_path):
+    """The file to read those changes from: choices_path(), or, while a setup
+    that kept them in another one's file before 0.9 has none yet, that one."""
+    path = choices_path(config_path)
+    origin = setup_table(config_path).get("first_choices")
+    if origin and not path.exists():
+        return settings_home() / f"{Path(origin).name}.json"
+    return path
+
+
 def shared_part(choices):
     """What of a setup's choices holds in every setup."""
     part = {table: held for table, held in choices.items() if table in SHARED_TABLES}
@@ -220,7 +230,7 @@ def with_user_choices(config, config_path):
 
     A damaged file is reported and skipped rather than stopping the desktop.
     """
-    path = choices_path(config_path)
+    path = held_choices_path(config_path)
     if not path.is_file():
         return config
     try:

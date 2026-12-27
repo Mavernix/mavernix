@@ -70,6 +70,7 @@ test(
     args: [files('test_session_config.py')],
     env: {
         'SESSION_SOURCE_DIR': meson.project_source_root() / 'src' / 'session',
+        'SHELL_SOURCE_DIR': meson.project_source_root() / 'src' / 'shell',
         'CONFIG_SOURCE_DIR': meson.project_source_root() / 'data' / 'config',
         'THEMES_SOURCE_DIR': meson.project_source_root() / 'data' / 'themes',
         'THEME_DOCS_DIR': meson.project_source_root() / 'docs' / 'themes',
