@@ -11,6 +11,7 @@ either under [features], by the variant's name, or, for a variant with a
 window and the setups window always show the same thing.
 """
 
+import re
 import sys
 import tomllib
 
@@ -21,7 +22,9 @@ from user_choices import settings_home
 API = 1
 FEATURE_KEYS = {"api", "title", "summary", "area", "since", "default", "variants", "brings"}
 ADDITION_KEYS = {"api", "variant_of", "variants"}
-VARIANT_KEYS = {"title", "summary", "since", "file", "off", "set", "requires_theme"}
+VARIANT_KEYS = {"title", "summary", "since", "file", "off", "set", "requires_theme", "usual_from", "needs"}
+NEEDS_KEYS = {"theme", "features", "because"}
+VERSION = re.compile(r"\d+(\.\d+)*")
 BRINGS_KEYS = {"panel_items", "actions"}
 
 
@@ -63,6 +66,10 @@ def problems_of(manifest, folder):
             problems.append(f"{where} names a file that is not there: {variant['file']}")
         if "off" in variant and variant["off"] is not True:
             problems.append(f"{where}: `off` can only be true")
+        usual = variant.get("usual_from", "10.0")
+        if not all(isinstance(one, str) and VERSION.fullmatch(one) for one in (usual if isinstance(usual, list) else [usual])):
+            problems.append(f"{where}: `usual_from` must be a version such as \"10.7\", or a list of them")
+        problems += problems_of_needs(variant.get("needs", {}), where)
         changes = variant.get("set", {})
         if not isinstance(changes, dict) or not all(isinstance(table, dict) and table for table in changes.values()):
             problems.append(f"{where}: `set` must hold settings by table, as {{ window = {{ snap_to_edges = true }} }}")
@@ -73,6 +80,18 @@ def problems_of(manifest, folder):
         problems.append("either every variant has a `set` table or none has")
     if not adds and not any(sets) and "default" not in manifest:
         problems.append("`default` is missing")
+    return problems
+
+
+def problems_of_needs(needs, where):
+    if not isinstance(needs, dict):
+        return [f"{where}: `needs` must be a table"]
+    problems = [f"unknown key `{key}` in `needs` of {where}" for key in sorted(set(needs) - NEEDS_KEYS)]
+    for key in ("theme", "features"):
+        if not isinstance(needs.get(key, {}), dict):
+            problems.append(f"{where}: `needs.{key}` must be a table")
+    if "theme" in needs and not isinstance(needs.get("because"), str):
+        problems.append(f"{where}: `needs.theme` wants a `because`, a sentence for the user")
     return problems
 
 
@@ -164,6 +183,44 @@ def chosen_variant(name, feature, config):
         return ""
     chosen = config.get("features", {}).get(name)
     return chosen if chosen in feature["variants"] else feature["default"]
+
+
+def unmet_need(variant, theme, config, features):
+    """Why `variant` would do nothing in a desktop of these settings and this
+    theme (the theme.toml's tables), as a sentence; "" if nothing is missing."""
+    needs = variant.get("needs", {})
+    for place, wanted in needs.get("theme", {}).items():
+        held = theme
+        for key in place.split("."):
+            held = held.get(key) if isinstance(held, dict) else None
+        if held is None or (wanted is not True and held != wanted):
+            return needs["because"]
+    for name, wanted in needs.get("features", {}).items():
+        feature = features.get(name)
+        allowed = [one for one in (wanted if isinstance(wanted, list) else [wanted])
+                   if feature is not None and one in feature["variants"]]
+        if not allowed:
+            return f"It needs the feature “{name}”, which is not there."
+        if chosen_variant(name, feature, config) not in allowed:
+            titles = " or ".join(f"“{feature['variants'][one]['title']}”" for one in allowed)
+            return f"It needs {feature['title']} to be {titles}."
+    return ""
+
+
+def version_key(version):
+    return tuple(int(part) for part in version.split("."))
+
+
+def usual_variant(feature, version):
+    """What a Mac of that version did as it came: the variant with the
+    latest `usual_from` up to then. "" if the feature does not say."""
+    known = []
+    for name, variant in feature["variants"].items():
+        usual = variant.get("usual_from", [])
+        for start in usual if isinstance(usual, list) else [usual]:
+            if version_key(start) <= version_key(version):
+                known.append((version_key(start), name))
+    return max(known)[1] if known else ""
 
 
 def without_switched_off(config, features):

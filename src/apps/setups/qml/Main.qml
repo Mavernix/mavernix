@@ -160,7 +160,7 @@ Window {
         onAccepted: {
             root.asking = ""
             root.useCreated = useAtOnce
-            setups.run(["create", base.name, name])
+            setups.run(["create", base.name, name].concat(startAs !== "" ? [startAs] : []))
         }
     }
 
@@ -172,7 +172,7 @@ Window {
         const row = Math.max(0, button.index)
         menuLayer.button = button
         menu.items = button.choices.map((choice, index) => ({
-            id: index, label: choice.title, enabled: true, separator: false, checkable: true,
+            id: index, label: choice.title, enabled: !choice.blocked, separator: false, checkable: true,
             checked: index === button.index, shortcut: [], children: []
         }))
         menuLayer.wantedX = place.x + button.textInset - looks.text_inset

@@ -463,6 +463,64 @@ class TestSetups(SessionTestCase):
         self.assertNotIn("my-mix", names)
         self.assertFalse((self.home / ".local/share/mavernix/config/my-mix-dark.toml").exists())
 
+    def test_a_new_setup_can_start_as_an_older_version(self):
+        self.import_sea_lion()
+        answer = self.setups("create", "sea-lion", "Old", "10.6")
+        old = self.named(answer, "my-old")
+        self.assertEqual({name: self.chosen(old, name) for name in
+                          ("notification_center", "window_snapping", "app_grid_folders", "full_screen", "zoom_button")},
+                         {"notification_center": "off", "window_snapping": "off", "app_grid_folders": "off",
+                          "full_screen": "in_place", "zoom_button": "zoom"})
+        # That is how it came: nothing counts as changed.
+        self.assertFalse(old["changed"])
+        self.assertTrue(all(one["chosen"] == one["original"] for one in old["features"]))
+        answer = self.setups("create", "sea-lion", "New", "10.14")
+        self.assertEqual(self.chosen(self.named(answer, "my-new"), "notification_center"), "today")
+        self.assertIn("problem", self.setups("create", "sea-lion", "Odd", "9.1"))
+
+    def test_a_variant_without_what_it_needs_is_not_picked(self):
+        mine = self.choices / "features" / "mine"
+        mine.mkdir(parents=True)
+        (mine / "feature.toml").write_text('''
+            api = 1
+            title = "Mine"
+            default = "off"
+            [variants.off]
+            title = "Off"
+            off = true
+            [variants.on]
+            title = "On"
+            file = "On.qml"
+            needs = { features = { notification_center = ["list", "today"] } }
+            [variants.glass]
+            title = "Glass"
+            file = "On.qml"
+            needs = { theme = { "dock.no_such" = true }, because = "No glass here." }
+        ''')
+        (mine / "On.qml").write_text("")
+        self.setups("pick", "plain", "notification_center", "off")
+        self.assertIn("needs", self.setups("pick", "plain", "mine", "on")["problem"])
+        self.assertEqual(self.setups("pick", "plain", "mine", "glass")["problem"], "No glass here.")
+        self.setups("pick", "plain", "notification_center", "list")
+        answer = self.setups("pick", "plain", "mine", "on")
+        self.assertEqual(self.chosen(self.named(answer, "plain"), "mine"), "on")
+
+    def test_no_feature_is_shared_between_setups(self):
+        script = textwrap.dedent("""
+            import json, sys
+            sys.path.insert(0, sys.argv[1])
+            from features import load_features
+            from user_choices import shared_part
+            print(json.dumps([name for name, feature in load_features().items()
+                              for variant in feature["variants"].values() if shared_part(variant.get("set", {}))]))
+            print(len(load_features()))
+        """)
+        result = subprocess.run([sys.executable, "-c", script, str(SESSION_SOURCE_DIR)],
+                                env=self.environment, capture_output=True, text=True, check=True)
+        shared, count = result.stdout.splitlines()
+        self.assertEqual(json.loads(shared), [])
+        self.assertGreater(int(count), 0)
+
     def test_reset_keeps_what_every_setup_shares(self):
         (self.choices / "plain.json").write_text(json.dumps(
             {"input": {"keyboard_layout": "de"}, "dock": {"groups": [["foot"]], "magnification": True}}))

@@ -7,7 +7,9 @@ since = "10.11"
 [variants.off]
 title = "Off"
 set = { input = { shake_to_find = false } }
+usual_from = "10.0"
 
 [variants.on]
 title = "On"
 set = { input = { shake_to_find = true } }
+usual_from = "10.11"

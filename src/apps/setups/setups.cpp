@@ -146,6 +146,7 @@ void Setups::finished(int exit_code, QProcess::ExitStatus status)
         if (answer.contains(QStringLiteral("setups")) && !stale)
         {
             setup_list = answer.value(QStringLiteral("setups")).toList();
+            known_versions = answer.value(QStringLiteral("versions")).toStringList();
             running_desktop = answer.value(QStringLiteral("running")).toString();
             emit changed();
         }

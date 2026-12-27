@@ -7,8 +7,10 @@ since = "10.8"
 [variants.shown]
 title = "Shown"
 set = { app_grid = { search_field = true } }
+usual_from = "10.8"
 
 [variants.typing]
 title = "When you type"
 summary = "It comes with the first letter."
 set = { app_grid = { search_field = false } }
+usual_from = "10.0"

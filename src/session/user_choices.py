@@ -35,6 +35,10 @@ SHARED_KEYS = {
     "panel": {"clock_format"},
     "sounds": {"enabled", "volume_feedback"},
 }
+# Of the shared tables, what is a setup's own all the same: a feature.
+OWN_KEYS = {
+    "input": {"shake_to_find"},
+}
 
 # In a config's text, the word of [strings] called NAME.
 STRING_PLACE = re.compile(r"\{string:([a-z_]+)\}")
@@ -174,28 +178,34 @@ def held_choices_path(config_path):
     return path
 
 
+def is_shared(table, key):
+    if table in SHARED_TABLES:
+        return key not in OWN_KEYS.get(table, ())
+    return key in SHARED_KEYS.get(table, ())
+
+
+def split_choices(choices, shared):
+    """The shared part of a setup's choices, or the rest."""
+    part = {}
+    for table, held in choices.items():
+        if not isinstance(held, dict) or not held:
+            if (table in SHARED_TABLES) == shared:
+                part[table] = held
+            continue
+        kept = {key: value for key, value in held.items() if is_shared(table, key) == shared}
+        if kept:
+            part[table] = kept
+    return part
+
+
 def shared_part(choices):
     """What of a setup's choices holds in every setup."""
-    part = {table: held for table, held in choices.items() if table in SHARED_TABLES}
-    for table, keys in SHARED_KEYS.items():
-        held = choices.get(table)
-        if isinstance(held, dict) and keys & held.keys():
-            part[table] = {key: value for key, value in held.items() if key in keys}
-    return part
+    return split_choices(choices, True)
 
 
 def without_shared(choices):
     """What of a setup's choices is its own."""
-    part = {}
-    for table, held in choices.items():
-        if table in SHARED_TABLES:
-            continue
-        if table in SHARED_KEYS and isinstance(held, dict):
-            held = {key: value for key, value in held.items() if key not in SHARED_KEYS[table]}
-            if not held:
-                continue
-        part[table] = held
-    return part
+    return split_choices(choices, False)
 
 
 def with_strings(value, strings):

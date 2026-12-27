@@ -94,6 +94,20 @@ Titles and summaries may use the setup's words, as in `{string:app_grid}`.
 
 `requires_theme = "NAME"` hides a variant until that theme is there.
 
+`needs` says what a variant does nothing without. The Setups window greys it
+out and shows why; the shell does not check it.
+
+```toml
+needs = { features = { full_screen = "desktop" } }        # or a list of variants
+needs = { theme = { "dock.shelf.shape" = "slab" }, because = "This theme's Dock has no glass." }
+```
+
+`usual_from = "10.8"` marks what Macs did as they came from that version on,
+until another variant's. A variant that came back has a list. A new setup can
+start as such a version ("Behaves as" in the Setups window). Leave it out where
+Macs left it to the user, such as the Dock's magnification. `since` is only
+shown: when there first was such a thing.
+
 ### A new place in the shell
 
 A feature with `file` variants needs a place where they run, once, in

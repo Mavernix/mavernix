@@ -8,8 +8,10 @@ title = "Its own desktop"
 summary = "Swipe between it and the other desktops."
 since = "10.7"
 set = { desktops = { full_screen_apart = true } }
+usual_from = "10.7"
 
 [variants.in_place]
 title = "Over the desktop"
 summary = "It covers the desktop it is on."
 set = { desktops = { full_screen_apart = false } }
+usual_from = "10.0"

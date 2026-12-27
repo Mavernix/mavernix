@@ -16,15 +16,18 @@ actions = ["notification_list"]
 title = "Off"
 summary = "Banners still show, but none are kept."
 off = true
+usual_from = "10.0"
 
 [variants.list]
 title = "List"
 summary = "One list, grouped by app."
 since = "10.8"
 file = "List.qml"
+usual_from = "10.8"
 
 [variants.today]
 title = "Today view"
 summary = "Two pages: Today with small tools, and your notifications."
 since = "10.10"
 file = "TodayView.qml"
+usual_from = "10.10"

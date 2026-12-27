@@ -7,8 +7,10 @@ area = "Windows"
 title = "Zoom"
 summary = "The window fills the desktop, and shrinks back."
 set = { window = { maximize_button = "maximize" } }
+usual_from = "10.0"
 
 [variants.full_screen]
 title = "Full screen"
 since = "10.10"
 set = { window = { maximize_button = "full_screen" } }
+usual_from = "10.10"

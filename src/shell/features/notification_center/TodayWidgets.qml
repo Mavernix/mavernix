@@ -103,7 +103,7 @@ Item {
             width: parent.width
             spacing: today.roundedCards ? 10 : 0
 
-            // --- Do Not Disturb (Yosemite-Mojave ON/OFF switch) ---------------
+            // --- Do Not Disturb ---------------------------------------------
             Item {
                 width: parent.width
                 height: 54
@@ -132,41 +132,14 @@ Item {
                     }
                 }
 
-                Rectangle {
+                ThemedCheckBox {
                     anchors.right: parent.right
                     anchors.rightMargin: 18
                     anchors.verticalCenter: parent.verticalCenter
-                    width: 60
-                    height: 22
-                    radius: 11
-                    color: today.banners.doNotDisturb ? "#007aff" : Qt.alpha(today.fgPrimary, 0.13)
-                    border.color: Qt.alpha(today.fgPrimary, 0.14)
-                    border.width: 1
-
-                    Text {
-                        x: today.banners.doNotDisturb ? 9 : parent.width - width - 8
-                        anchors.verticalCenter: parent.verticalCenter
-                        text: today.banners.doNotDisturb ? "ON" : "OFF"
-                        color: today.banners.doNotDisturb ? "#ffffff" : today.fgSecondary
-                        font.family: today.fontFamily
-                        font.pixelSize: 10
-                        font.bold: true
-                    }
-                    Rectangle {
-                        x: today.banners.doNotDisturb ? parent.width - width - 2 : 2
-                        anchors.verticalCenter: parent.verticalCenter
-                        width: 18
-                        height: 18
-                        radius: 9
-                        color: "#ffffff"
-                        border.color: "#28000000"
-                        border.width: 1
-                        Behavior on x { NumberAnimation { duration: 140; easing.type: Easing.OutCubic } }
-                    }
-                    MouseArea {
-                        anchors.fill: parent
-                        onClicked: today.banners.doNotDisturb = !today.banners.doNotDisturb
-                    }
+                    settings: today.list.settings
+                    ink: today.fgPrimary
+                    checked: today.banners.doNotDisturb
+                    onClicked: today.banners.doNotDisturb = !today.banners.doNotDisturb
                 }
 
                 Rectangle {

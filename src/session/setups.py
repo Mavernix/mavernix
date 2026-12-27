@@ -6,7 +6,8 @@
     python setups.py load-strings SETUP FILE.toml    every word a file holds
     python setups.py save-strings SETUP FILE.toml    the words that hold, as such a file
     python setups.py reset SETUP                     the setup as it came
-    python setups.py create THEME_SETUP TITLE        a new setup on a theme, as that theme comes
+    python setups.py create THEME_SETUP TITLE [10.8] a new setup on a theme, as that theme comes; with a
+                                                     version, behaving as Macs of that time did
     python setups.py copy SETUP TITLE                a new setup from what holds now
     python setups.py remove SETUP                    one made by `create` or `copy`
 
@@ -26,7 +27,7 @@ import sys
 import tomllib
 from pathlib import Path
 
-from features import changes_for, chosen_variant, load_features
+from features import changes_for, chosen_variant, load_features, unmet_need, usual_variant
 from settle_choices import read_table, state_path, write_table
 from themes import find_theme
 from toml_text import toml_text
@@ -35,6 +36,8 @@ from user_choices import (CONFIG_DIR, choices_path, desktop_names, find_desktop_
                           user_config_dir, with_strings, without_shared)
 
 LONGEST_STRING = 60
+# What a new setup can start as, by the features' `usual_from`.
+VERSIONS = [f"10.{number}" for number in range(5, 15)]
 LARGEST_STRINGS_FILE = 100_000
 
 
@@ -133,8 +136,12 @@ def is_base(config_path):
 
 def theme_note(config):
     """The theme's own sentence about itself."""
+    return theme_tables(config).get("theme", {}).get("description", "")
+
+
+def theme_tables(config):
     with open(find_theme(config["theme"]) / "theme.toml", "rb") as file:
-        return tomllib.load(file).get("theme", {}).get("description", "")
+        return tomllib.load(file)
 
 
 def describe(setup, desktops, features, neutral):
@@ -144,6 +151,7 @@ def describe(setup, desktops, features, neutral):
     config = laid_over(original, held or {})
     table = setup_table(config_path)
 
+    theme = theme_tables(config)
     shown = []
     for name, feature in features.items():
         shown.append({
@@ -155,7 +163,8 @@ def describe(setup, desktops, features, neutral):
             "chosen": chosen_variant(name, feature, config),
             "original": chosen_variant(name, feature, original),
             "variants": [{"name": key, "title": variant["title"], "summary": variant.get("summary", ""),
-                          "since": variant.get("since", "")} for key, variant in feature["variants"].items()],
+                          "since": variant.get("since", ""),
+                          "blocked": unmet_need(variant, theme, config, features)} for key, variant in feature["variants"].items()],
         })
     # A feature is named with this setup's words.
     shown = with_strings(shown, config.get("strings", {}))
@@ -221,7 +230,7 @@ def listed():
         config = read_config_file(find_desktop_config(setup["name"]))
         return setup["own"], config.get("setup", {}).get("order", 50), setup["title"]
     setups.sort(key=order)
-    return {"running": running, "setups": setups}
+    return {"running": running, "setups": setups, "versions": VERSIONS}
 
 
 def known(setup):
@@ -242,7 +251,11 @@ def pick(setup, feature_name, variant):
     feature = load_features().get(feature_name)
     if feature is None or variant not in feature["variants"]:
         raise Problem("This choice is not available any more.")
-    change(known(setup), changes_for(feature_name, feature, variant))
+    config = laid_over(load_desktop_config(find_desktop_config(known(setup))), held_choices(setup))
+    reason = unmet_need(feature["variants"][variant], theme_tables(config), config, load_features())
+    if reason:
+        raise Problem(with_strings(reason, config.get("strings", {})))
+    change(setup, changes_for(feature_name, feature, variant))
 
 
 def set_strings(setup, text):
@@ -305,17 +318,40 @@ def reset(setup):
     write_table(choices_path(find_desktop_config(known(setup))), shared_part(held_choices(setup)))
 
 
-def create(setup, title):
-    return add_setup(known(setup), title, {})
+def create(setup, title, version=""):
+    if version and version not in VERSIONS:
+        raise Problem(f"There is no version {version} to start as.")
+    return add_setup(known(setup), title, {}, as_in(version, setup) if version else {})
+
+
+def as_in(version, setup):
+    """The settings that have a setup behave as Macs of that version did,
+    as far as its theme can."""
+    features = load_features()
+    config = load_desktop_config(find_desktop_config(setup))
+    theme = theme_tables(config)
+    changes = {}
+    for name, feature in features.items():
+        variant = usual_variant(feature, version)
+        if variant and variant != chosen_variant(name, feature, config):
+            changes = laid_over(changes, changes_for(name, feature, variant))
+    # Needs are looked at last, when it is known what the others will be.
+    wanted = laid_over(config, changes)
+    for name, feature in features.items():
+        variant = feature["variants"].get(usual_variant(feature, version))
+        if variant is not None and unmet_need(variant, theme, wanted, features):
+            changes = laid_over(changes, changes_for(name, feature, chosen_variant(name, feature, config)))
+    return changes
 
 
 def copy(setup, title):
     return add_setup(known(setup), title, held_choices(setup))
 
 
-def add_setup(below, title, held):
+def add_setup(below, title, held, settings=None):
     """Writes a setup of the user's own, built on `below`, with its other
-    appearances (the dark one) too. Returns its name."""
+    appearances (the dark one) too. `settings` are part of the setup, `held`
+    what the user has changed about it. Returns its name."""
     title = " ".join(title.split())[:LONGEST_STRING]
     if not title:
         raise Problem("Give the new setup a name.")
@@ -325,7 +361,8 @@ def add_setup(below, title, held):
     while find_desktop_config(name) is not None:
         name, number = f"{base}-{number}", number + 1
     configs = {name: {"based_on": below,
-                      "setup": {"title": title, "description": "Your own setup.", "made_by_user": True}}}
+                      "setup": {"title": title, "description": "Your own setup.", "made_by_user": True},
+                      **(settings or {})}}
     for desktop in desktop_names():
         path = find_desktop_config(desktop)
         if desktop != below and setup_config_path(path).stem == below:
@@ -367,15 +404,15 @@ def remove(setup):
 
 
 COMMANDS = {"list": (listed, 0), "pick": (pick, 3), "strings": (set_strings, 2), "load-strings": (load_strings, 2),
-            "save-strings": (save_strings, 2), "reset": (reset, 1), "create": (create, 2),
+            "save-strings": (save_strings, 2), "reset": (reset, 1), "create": (create, 2, 3),
             "copy": (copy, 2), "remove": (remove, 1)}
 # Read only as the shell starts: the config's texts, and a setup's own values.
 NEED_RESTART = {"strings", "load-strings", "reset"}
 
 
 def main(arguments):
-    command, count = COMMANDS.get(arguments[0] if arguments else "", (None, 0))
-    if command is None or len(arguments) - 1 != count:
+    command, *counts = COMMANDS.get(arguments[0] if arguments else "", (None, 0))
+    if command is None or len(arguments) - 1 not in counts:
         sys.exit(__doc__)
     try:
         created = command(*arguments[1:]) if command is not listed else None

@@ -7,7 +7,9 @@ since = "10.5"
 [variants.off]
 title = "Off"
 set = { panel = { translucent_menu_bar = false } }
+usual_from = "10.0"
 
 [variants.on]
 title = "On"
 set = { panel = { translucent_menu_bar = true } }
+usual_from = "10.5"

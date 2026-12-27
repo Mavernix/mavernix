@@ -281,6 +281,7 @@ Item {
                         x: line.middle
                         anchors.verticalCenter: parent.verticalCenter
                         visible: line.isSwitch
+                        enabled: !line.feature?.variants.find(one => one.name === (checked ? "off" : "on"))?.blocked
                         window: page.window
                         text: line.feature?.variants.find(one => one.name === line.feature.chosen)?.title ?? ""
                         checked: line.feature?.chosen === "on"
@@ -335,6 +336,7 @@ Item {
                 wrapMode: Text.Wrap
                 maximumLineCount: 2
                 text: [
+                    about.held?.blocked || about.feature?.variants.find(one => one.blocked)?.blocked || "",
                     about.held?.summary || about.feature?.summary || "",
                     about.held?.since ? page.window.word("since", "As in %1.").arg(about.held.since) : "",
                     about.original !== undefined && page.isChanged(about.feature)

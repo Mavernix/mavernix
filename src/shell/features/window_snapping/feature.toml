@@ -17,3 +17,4 @@ set = { window = { snap_to_edges = false, snap_keys = true } }
 title = "Off"
 summary = "Windows stay the size you gave them."
 set = { window = { snap_to_edges = false, snap_keys = false } }
+usual_from = "10.0"

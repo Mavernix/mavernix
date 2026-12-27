@@ -97,36 +97,14 @@ Item {
                 text: list.words.do_not_disturb_label ?? "Do Not Disturb"
                 font.bold: true
             }
-            Rectangle {
-                id: quiet
-                readonly property bool on: list.banners.doNotDisturb
+            ThemedCheckBox {
                 anchors.right: parent.right
                 anchors.rightMargin: list.looks.time_right ?? 10
                 anchors.verticalCenter: parent.verticalCenter
-                width: 46
-                height: 20
-                radius: height / 2
-                color: on ? ThemeValues.color(list.theme.panel.title_highlight?.color ?? "#3b7ded") : "#40000000"
-                border.color: "#50000000"
-                Rectangle {
-                    x: quiet.on ? parent.width - width - 1 : 1
-                    y: 1
-                    width: 18
-                    height: 18
-                    radius: height / 2
-                    border.color: "#60000000"
-                    gradient: Gradient {
-                        GradientStop { position: 0; color: "#fdfdfd" }
-                        GradientStop { position: 1; color: "#d2d2d2" }
-                    }
-                    Behavior on x {
-                        NumberAnimation { duration: 140; easing.type: Easing.OutCubic }
-                    }
-                }
-                MouseArea {
-                    anchors.fill: parent
-                    onClicked: list.banners.doNotDisturb = !list.banners.doNotDisturb
-                }
+                settings: list.settings
+                ink: ThemeValues.color(list.looks.text_color ?? "#ffffff")
+                checked: list.banners.doNotDisturb
+                onClicked: list.banners.doNotDisturb = !list.banners.doNotDisturb
             }
         }
 

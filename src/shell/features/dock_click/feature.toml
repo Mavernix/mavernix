@@ -6,6 +6,7 @@ area = "Dock"
 [variants.nothing]
 title = "Nothing"
 set = { dock = { click_minimizes = false } }
+usual_from = "10.0"
 
 [variants.minimize]
 title = "Minimize its window"

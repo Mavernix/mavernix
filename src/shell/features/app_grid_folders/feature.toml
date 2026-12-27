@@ -14,15 +14,18 @@ default = "drawer"
 title = "Off"
 summary = "Every app stands by itself. Your folders come back when you turn them on."
 off = true
+usual_from = "10.0"
 
 [variants.drawer]
 title = "Drawer"
 summary = "The rows part, and the folder opens between them."
 since = "10.7"
 file = "Drawer.qml"
+usual_from = "10.7"
 
 [variants.popup]
 title = "Pop-up"
 summary = "The folder opens in front of the apps."
 since = "10.10"
 file = "Popup.qml"
+usual_from = "10.10"

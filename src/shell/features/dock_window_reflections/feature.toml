@@ -7,7 +7,10 @@ since = "10.5"
 [variants.off]
 title = "Off"
 set = { dock = { window_reflections = false } }
+usual_from = ["10.0", "10.10"]
 
 [variants.on]
 title = "On"
 set = { dock = { window_reflections = true } }
+usual_from = "10.5"
+needs = { theme = { "dock.shelf.shape" = "slab" }, because = "This theme's Dock has no glass to reflect in." }

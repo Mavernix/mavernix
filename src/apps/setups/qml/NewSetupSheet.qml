@@ -10,6 +10,8 @@ Sheet {
     readonly property var bases: setups.all.filter(one => one.base)
     property string baseName: ""
     readonly property var base: bases.find(one => one.name === baseName) ?? bases[0] ?? null
+    // A version whose habits it starts with; "" for the theme's own.
+    property string startAs: ""
     property alias useAtOnce: atOnce.checked
     // The name offered, until another is typed.
     readonly property string offered: base === null ? "" : window.word("new_name", "My %1").arg(base.title)
@@ -33,6 +35,7 @@ Sheet {
             const running = window.runningSetup
             baseName = running?.base ? running.name : bases[0]?.name ?? ""
             atOnce.checked = true
+            startAs = ""
             nameText = offered
             lastOffered = offered
         }
@@ -58,6 +61,29 @@ Sheet {
                 onClicked: sheet.baseName = setup.name
                 onDoubleClicked: sheet.accept()
             }
+        }
+    }
+    Item {
+        width: 1
+        height: 8
+    }
+    // The looks are the theme's either way; this picks its features.
+    Row {
+        spacing: 8
+        Text {
+            anchors.verticalCenter: parent.verticalCenter
+            text: sheet.window.word("start_as", "Behaves as:")
+            color: sheet.window.textColor
+            font.family: sheet.window.fontFamily
+            font.pixelSize: sheet.window.fontSize
+        }
+        PopupButton {
+            window: sheet.window
+            choices: [{ name: "", title: sheet.window.word("start_as_theme", "This theme") }].concat(
+                setups.versions.map(one => ({ name: one, title: (Number(one.split(".")[1]) < 12
+                    ? sheet.window.word("start_as_os_x", "OS X %1") : sheet.window.word("start_as_macos", "macOS %1")).arg(one) })))
+            chosen: sheet.startAs
+            onPicked: name => sheet.startAs = name
         }
     }
     Item {

@@ -6,10 +6,12 @@ area = "Windows"
 [variants.minimize]
 title = "Minimize"
 set = { window = { title_double_click = "minimize" } }
+usual_from = "10.0"
 
 [variants.maximize]
 title = "Zoom"
 set = { window = { title_double_click = "maximize" } }
+usual_from = "10.10"
 
 [variants.none]
 title = "Nothing"

@@ -17,6 +17,8 @@ class Setups : public QObject
     Q_OBJECT
     // What setups.py says of each setup; see its describe().
     Q_PROPERTY(QVariantList all READ all NOTIFY changed)
+    // The versions of Mac OS X a new setup can start as.
+    Q_PROPERTY(QStringList versions READ versions NOTIFY changed)
     // The desktop that runs: a setup's name, or one of its appearances'.
     Q_PROPERTY(QString running READ running NOTIFY changed)
     Q_PROPERTY(bool busy READ busy NOTIFY busyChanged)
@@ -26,6 +28,7 @@ class Setups : public QObject
     explicit Setups(QObject* parent = nullptr);
 
     QVariantList all() const { return setup_list; }
+    QStringList versions() const { return known_versions; }
     QString running() const { return running_desktop; }
     // While a setup is switched to, made or put back. A picked feature and
     // reading the list anew hold up nobody.
@@ -59,6 +62,7 @@ class Setups : public QObject
     // Each a program with its arguments; the first is the one that runs.
     QList<QStringList> waiting;
     QVariantList setup_list;
+    QStringList known_versions;
     QString running_desktop;
     QString problem_text;
 };
