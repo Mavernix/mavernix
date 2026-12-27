@@ -26,6 +26,7 @@ app_grid = "App Grid"
 window_overview = "All Windows"
 notifications = "Notifications"
 trash = "Wastebasket"
+fingerprint = "Fingerprint"
 
 [window]
 button_side = "right"
@@ -918,6 +919,7 @@ all_x11 = false
 # service.
 pam_service = "login"
 password_placeholder = "Password"
+fingerprint_unlock = false
 
 [authentication]
 # Wording of the polkit password dialog.
@@ -925,6 +927,7 @@ password_placeholder = "Password"
 button = "OK"
 cancel = "Cancel"
 icon = "dialog-password"
+fingerprint_unlock = false
 
 [idle]
 # Idle times before locking, screen blanking and sleep; 0 means never. Idle

@@ -1,0 +1,14 @@
+api = 1
+title = "Fingerprint Unlock"
+summary = "Use an enrolled fingerprint reader (fprintd / pam_fprintd) on authentication prompts and the lock screen."
+area = "Security"
+
+[variants.off]
+title = "Off"
+summary = "Always ask for a password."
+set = { lock = { fingerprint_unlock = false }, authentication = { fingerprint_unlock = false } }
+
+[variants.on]
+title = "On"
+summary = "Wait for a fingerprint touch while still accepting a password."
+set = { lock = { fingerprint_unlock = true }, authentication = { fingerprint_unlock = true } }
