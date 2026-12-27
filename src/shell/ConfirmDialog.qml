@@ -145,27 +145,16 @@ PanelWindow {
             offset: Qt.vector2d(overlay.frame.shadow?.offset[0] ?? 0, overlay.frame.shadow?.offset[1] ?? 0)
         }
 
-        // The hairline's three colours are for the top, the sides and the bottom.
+        // Rounded hairline rim following the window frame's corner radius.
         readonly property var rim: overlay.frame.frame.rim ?? []
         Rectangle {
             visible: box.rim.length === 3
-            x: -1; y: -1; width: box.width + 2; height: 1
-            color: ThemeValues.color(box.rim[0])
-        }
-        Rectangle {
-            visible: box.rim.length === 3
-            x: -1; y: 0; width: 1; height: box.height
-            color: ThemeValues.color(box.rim[1])
-        }
-        Rectangle {
-            visible: box.rim.length === 3
-            x: box.width; y: 0; width: 1; height: box.height
-            color: ThemeValues.color(box.rim[1])
-        }
-        Rectangle {
-            visible: box.rim.length === 3
-            x: -1; y: box.height; width: box.width + 2; height: 1
-            color: ThemeValues.color(box.rim[2])
+            anchors.fill: parent
+            anchors.margins: -1
+            radius: (overlay.frame.frame.corner_radius ?? 0) + 1
+            color: "transparent"
+            border.width: 1
+            border.color: ThemeValues.color(box.rim[0])
         }
 
         Item {
