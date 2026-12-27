@@ -38,6 +38,8 @@ Copy one of the config files into `~/.local/share/mavernix/config/` under a new 
 
 You don't have to copy everything. A config that says `based_on = "NAME"` is that desktop with your own keys laid on top. So a tiny file can change just one thing about a desktop you like.
 
+With a `[setup]` table it shows up in the Setups window, with a choices file of its own; without one it is another appearance of that desktop and shares its choices. See [features and setups](features.md).
+
 ## What you change while using it
 
 Some things you change as you go: which programs are in the dock, its size, magnification, and anything you set in the Settings window. These aren't written into the config. They go into a file of your own, `~/.config/mavernix/NAME.json`, which is laid over the config every time the desktop starts.

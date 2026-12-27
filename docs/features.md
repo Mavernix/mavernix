@@ -1,0 +1,159 @@
+# Features and setups
+
+- **Themes** say how it looks.
+- **Features** say what it can do.
+- **Setups** say what belongs together.
+- **The user** has the last word.
+
+A value is looked up in that order: the feature's default, the theme and its
+desktop config, the setup, and then what the user picked.
+
+The window for all of this is **Setups** (`mavernix-setups`, also in
+Settings › General).
+
+## Rules
+
+1. **No theme's name in the code.** The shell, the session and the compositor
+   ask for a theme value or a feature's variant, never which theme runs. The
+   test `TestNoThemeInTheCode` checks it. A look goes into the theme; a
+   different behaviour is a variant.
+2. **Every variant works with every theme.** It takes its colours, fonts and
+   sizes from the theme and has a plain fallback for each value a theme may
+   lack. Try it with `plain`.
+3. **Off means gone:** no icon, no key, no gesture, nothing loaded.
+4. **One pull request per feature**, with its `feature.toml`.
+5. **No artwork of others in the repository.** A variant that needs some says
+   `requires_theme`, and is offered only once that theme was imported.
+
+## A feature
+
+A folder in `src/shell/features/` with a `feature.toml`. The Setups window
+shows it by itself.
+
+```toml
+api = 1
+title = "Notification Center"
+summary = "Keeps the notifications you missed."
+area = "Notifications"          # the heading it stands under
+since = "10.8"                  # the Mac OS X version it is from (optional)
+default = "list"
+
+[brings]                        # goes away with it when it is off
+panel_items = ["notifications"]
+actions = ["notification_list"] # shell actions, with their keys and gestures
+
+[variants.off]
+title = "Off"
+off = true
+
+[variants.list]
+title = "List"
+file = "List.qml"
+
+[variants.today]
+title = "Today view"
+since = "10.10"
+file = "TodayView.qml"
+```
+
+Each variant has exactly one of these:
+
+| Key | Meaning |
+| --- | --- |
+| `file` | A QML file beside the `feature.toml` that is loaded in the feature's place in the shell. |
+| `off = true` | Nothing is loaded. |
+| `set = { window = { snap_keys = false } }` | Ordinary settings from [configuration.md](configuration.md). No code is needed, and the Settings window stays in step. A feature with `set` variants needs no `default`: the settings say which one holds. |
+
+`requires_theme = "NAME"` hides a variant until that theme is there.
+
+### A new place in the shell
+
+A feature with `file` variants needs a place where they run, once, in
+`shell.qml`:
+
+```qml
+FeatureSlot {
+    id: notificationCenter
+    feature: "notification_center"
+    features: features
+    given: ({ settings: shell.settings, banners: banners, choices: userChoices,
+              screen: Qt.binding(() => shell.mainScreen) })
+}
+```
+
+Every variant gets the properties in `given`, and has the functions the shell
+calls. For `notification_center` those are:
+
+| | |
+| --- | --- |
+| given | `screen`, `settings`, `banners` (`kept`, `dismissAll()`, `doNotDisturb`, …), `choices` (`value(table, key)`, `set(table, key, value)`) |
+| asked of it | `toggle()` and `showing` |
+
+`import qs` gives a variant the shell's own components, such as `Fill` and
+`NotificationEntries`. If its file has an error, the default variant runs
+instead and `login.log` says why.
+
+### A variant of one's own
+
+Without touching Mavernix: a folder in `~/.config/mavernix/features/` whose
+`feature.toml` adds to a feature that is there. It is read at the next login
+or `mavernix-switch`.
+
+```toml
+api = 1
+variant_of = "notification_center"
+
+[variants.mine]
+title = "Mine"
+file = "Mine.qml"
+```
+
+Its QML runs with all the rights of the shell, so take one only from
+somebody you trust.
+
+## A setup
+
+A desktop config (`data/config/NAME.toml`, or
+`~/.local/share/mavernix/config/NAME.toml`) with a `[setup]` table. It says
+only what differs from the config it is based on:
+
+```toml
+based_on = "sea-lion"
+
+[setup]
+title = "Sea Lion Remix"
+description = "The look of 10.9 with the Today view of 10.10."
+order = 12                      # its place in the gallery
+
+[features]
+notification_center = "today"
+
+[dock]
+magnification = true
+```
+
+A setup is offered only if its theme is installed. A config that is
+`based_on` a setup and has no `[setup]` table is another appearance of it,
+like the dark one.
+
+What the user changes is kept per setup, in `~/.config/mavernix/NAME.json`;
+"Reset to Original" takes those changes back. What is about the computer and not the look
+(keyboard, pointer, screens, power, the programs in the Dock and so on:
+`SHARED_TABLES` and `SHARED_KEYS` in `src/session/user_choices.py`) goes along
+from one setup to the next.
+
+## Words
+
+The names of a few things are in one table, and texts refer to them:
+
+```toml
+[strings]
+about_computer = "About This PC"
+trash = "Trash"
+
+[dock.words]
+empty_trash = "Empty {string:trash}"
+```
+
+The Setups window changes them for each setup, or loads them from a file with
+lines like those under `[strings]`. This is not a translation system.

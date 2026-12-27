@@ -7,6 +7,7 @@ Mavernix is built from existing parts. [Wayfire](https://github.com/WayfireWM/wa
 - **Code** builds the generic desktop parts: panel, dock, window frames, window overview, app grid, notifications, search. It knows nothing about any particular look.
 - **A theme** (`data/themes/NAME/theme.toml` and its pictures) holds everything about how things look: sizes, colours, fonts, pictures, sounds, and the kind, duration and curve of every animation. See [the theme format](themes/README.md).
 - **A desktop config** (`data/config/NAME.toml`, or one that comes with a look) holds behaviour and layout: which parts are shown and where, which side the window buttons go on, keys, gestures, and the programs in the dock. See [configuration](configuration.md).
+- **A feature** (`src/shell/features/`) is something the desktop can do, in one or more variants; a config with a `[setup]` table picks them. See [features and setups](features.md).
 
 One rule keeps these apart: you should be able to make a different desktop with a different theme and config, without touching the code. If there's something you can't express, the theme format or the config gets a new key. The code never learns about a specific theme.
 

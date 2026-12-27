@@ -1,5 +1,23 @@
 # Changelog
 
+## Unreleased
+
+### Added
+
+- Setups: a window with whole desktops to switch between, each with changes of its own. Pick what each one does, feature by feature, save your own mix, and go back to the original.
+- The Notification Center can be off, a list, or have a Today view with a calendar, a calculator and a world clock (from Darwinism, by Davit-2100).
+- Window snapping can be off, or work with the keys only.
+- The names of a few things, such as "About This PC", can be changed in Setups or loaded from a file.
+- Packages for Ubuntu 26.04 (packaging/ubuntu).
+
+### Changed
+
+- Every setup keeps its settings in a file of its own. The keyboard, the pointer, screens, the Dock's programs and the like go along from one to the next.
+
+### Fixed
+
+- The shell used up over half of the file watchers the system allows a user, one set for every place with icons; it now needs one.
+
 ## 0.8.2 (2026-12-13)
 
 ### Fixed
