@@ -85,11 +85,15 @@ PanelWindow {
     WlrLayershell.layer: overWindow ? WlrLayer.Overlay : WlrLayer.Top
 
     readonly property var hideMotion: (settings.theme.animation ?? ({})).dock_hide ?? ({})
-    readonly property bool wantedInView: !overWindow || pointerOnPanel.hovered || openTitle !== null
+    readonly property bool wantedInView: !overWindow || pointerOnPanel.hovered || edgeHover.hovered || edgeMouse.containsMouse || openTitle !== null
     property bool inView: true
+    onOverWindowChanged: {
+        comingOrGoing.stop()
+        inView = !overWindow
+    }
     onWantedInViewChanged: {
         comingOrGoing.interval = !overWindow ? 0
-            : wantedInView ? (hideMotion.show_delay_ms ?? 0) : (hideMotion.hide_delay_ms ?? 0)
+            : wantedInView ? (hideMotion.show_delay_ms ?? 140) : (hideMotion.hide_delay_ms ?? 280)
         comingOrGoing.restart()
     }
     Timer {
@@ -115,11 +119,35 @@ PanelWindow {
         // The contents are moved away; the pointer is still on the window.
         margin: panel.height
     }
+    Item {
+        id: screenEdgeStrip
+        parent: panel.contentItem
+        readonly property real rows: 4
+        x: 0
+        width: panel.width
+        height: rows
+        y: panel.atBottom ? panel.height - rows : 0
+        visible: panel.overWindow
+
+        Rectangle {
+            anchors.fill: parent
+            color: "#01000000"
+        }
+        HoverHandler {
+            id: edgeHover
+        }
+        MouseArea {
+            id: edgeMouse
+            anchors.fill: parent
+            hoverEnabled: true
+            acceptedButtons: Qt.NoButton
+        }
+    }
     Region {
         id: edgeOnly
-        y: panel.atBottom ? panel.height - 1 : 0
+        y: panel.atBottom ? panel.height - 4 : 0
         width: panel.width
-        height: panel.inView ? panel.height : 1
+        height: panel.inView ? panel.height : 4
     }
 
     readonly property bool translucentMenuBar:
@@ -217,7 +245,7 @@ PanelWindow {
 
     Loader {
         id: leave
-        active: panel.overWindow
+        active: panel.overWindow && (panel.looks.leave_full_screen_button ?? true)
         anchors {
             right: parent.right
             top: background.top
