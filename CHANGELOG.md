@@ -32,6 +32,9 @@
 - Minimizing a window no longer ends the session on a machine without OpenGL, such as some virtual machines.
 - Of two settings changed right after each other, the first could be left standing.
 - The shell used up over half of the file watchers the system allows a user, one set for every place with icons; it now needs one.
+- Themes can lay a repeating picture, such as stripes, over menus, dialogs, bars and the Dock, not only over title bars.
+- A theme can have more than one window frame, such as a metal one, and the config says which programs' windows take it.
+- Dock labels without a bubble, and a default button that pulses, for themes that want them.
 
 ## 0.8.2 (2026-12-13)
 

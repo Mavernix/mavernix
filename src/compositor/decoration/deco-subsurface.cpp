@@ -368,9 +368,9 @@ class simple_decoration_node_t : public wf::scene::node_t, public wf::pointer_in
     int current_thickness;
     int current_titlebar;
 
-    simple_decoration_node_t(wayfire_toplevel_view view) :
+    simple_decoration_node_t(wayfire_toplevel_view view, const std::string& style) :
         node_t(false),
-        theme{},
+        theme{style},
         layout{theme, [=] (wf::geometry_t box)
         {
             wf::scene::damage_node(shared_from_this(), box + get_offset());
@@ -715,11 +715,12 @@ class simple_decoration_node_t : public wf::scene::node_t, public wf::pointer_in
     }
 };
 
-wf::simple_decorator_t::simple_decorator_t(wayfire_toplevel_view view, bool tool_bar_joined)
+wf::simple_decorator_t::simple_decorator_t(wayfire_toplevel_view view, bool tool_bar_joined,
+    const std::string& style)
 {
     this->view = view;
     view_while_alive = view->weak_from_this();
-    deco = std::make_shared<simple_decoration_node_t>(view);
+    deco = std::make_shared<simple_decoration_node_t>(view, style);
     deco->theme.set_tool_bar_joined(tool_bar_joined);
     deco->resize(wf::dimensions(view->get_pending_geometry()));
     wf::scene::add_back(view->get_surface_root_node(), deco);

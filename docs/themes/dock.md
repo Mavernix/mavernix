@@ -104,13 +104,14 @@ empty_icon = "user-trash"
 full_icon = "user-trash-full"
 
 [dock.label]              # optional: the name above the tile under the pointer; font: [fonts].dock_label
-background = "#1e1e1e99"  # a bubble with fully round ends
+background = "#1e1e1e99"  # optional: a bubble with fully round ends; only the text if left out
 text_color = "#ffffff"
 height = 20
 corner_radius = 5         # optional; height / 2 (round ends) if left out
 padding = 11              # space beside the text
 pointer_width = 12        # a triangle under the bubble's middle; 0 for none
 pointer_height = 6
+shadow = { color = "#000000c0", offset = [0, 1], blur = 3 }   # optional: behind the text
 gap = 28                  # from the tile's top up to the pointer's tip
 fade_out_ms = 167         # it appears instantly and fades away
 

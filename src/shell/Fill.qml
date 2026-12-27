@@ -5,6 +5,7 @@
 // Usage:  Fill { anchors.fill: parent; fill: theme.panel.background; themeDirectory: ... }
 
 import QtQuick
+import QtQuick.Effects
 import "ThemeValues.js" as ThemeValues
 
 Item {
@@ -14,6 +15,10 @@ Item {
     property var fill: ({})
     property string themeDirectory: ""
 
+    // How round each corner is: top left, top right, bottom right, bottom left.
+    // Given only by a box some of whose corners are square whatever the fill.
+    property var corners: [fill.radius ?? 0, fill.radius ?? 0, fill.radius ?? 0, fill.radius ?? 0]
+
     readonly property bool isColor: fill.color !== undefined
     readonly property bool isGradient: fill.gradient !== undefined
     readonly property bool isImage: fill.image !== undefined
@@ -22,7 +27,10 @@ Item {
         anchors.fill: parent
         visible: root.isColor
         color: root.isColor ? ThemeValues.color(root.fill.color) : "transparent"
-        radius: root.fill.radius ?? 0
+        topLeftRadius: root.corners[0]
+        topRightRadius: root.corners[1]
+        bottomRightRadius: root.corners[2]
+        bottomLeftRadius: root.corners[3]
     }
 
     // Gradient. QML wants its colour stops as objects, and a theme can have
@@ -31,7 +39,10 @@ Item {
         id: gradientBox
         anchors.fill: parent
         visible: root.isGradient
-        radius: root.fill.radius ?? 0
+        topLeftRadius: root.corners[0]
+        topRightRadius: root.corners[1]
+        bottomRightRadius: root.corners[2]
+        bottomLeftRadius: root.corners[3]
         gradient: Gradient {
             id: gradientStops
         }
@@ -69,12 +80,9 @@ Item {
     readonly property bool coversArea: isImage && fill.fit === "cover"
 
     // Relative to the theme, unless the fill gives a full path.
-    readonly property string imageAddress: {
-        if (!isImage) {
-            return ""
-        }
-        const inTheme = !fill.image.startsWith("/")
-        return "file://" + (inTheme ? themeDirectory + "/" : "") + fill.image
+    readonly property string imageAddress: isImage ? addressOf(fill.image) : ""
+    function addressOf(picture) {
+        return "file://" + (picture.startsWith("/") ? "" : themeDirectory + "/") + picture
     }
 
     readonly property bool failed: coverPicture.status === Image.Error
@@ -111,13 +119,58 @@ Item {
         border.left: slice[3]
     }
 
+    // The texture, repeated from the top left. Only a plainly laid one: the
+    // other ways to blend it need the pixels underneath, which only the
+    // window frame's painter has.
+    readonly property bool hasTexture: fill.overlay !== undefined && (fill.overlay.blend ?? "normal") === "normal"
+    readonly property bool isRounded: corners.some(radius => radius > 0)
+    Loader {
+        anchors.fill: parent
+        active: root.hasTexture
+        opacity: root.fill.overlay?.opacity ?? 1
+        sourceComponent: Item {
+            Item {
+                id: texture
+                anchors.fill: parent
+                clip: true
+                layer.enabled: root.isRounded
+                layer.effect: MultiEffect {
+                    maskEnabled: true
+                    maskSource: textureShape
+                    maskThresholdMin: 0.5
+                    maskSpreadAtMin: 1
+                }
+                Image {
+                    anchors.fill: parent
+                    source: root.hasTexture ? root.addressOf(root.fill.overlay.image) : ""
+                    fillMode: Image.Tile
+                    horizontalAlignment: Image.AlignLeft
+                    verticalAlignment: Image.AlignTop
+                }
+            }
+            Rectangle {
+                id: textureShape
+                anchors.fill: parent
+                visible: false
+                layer.enabled: root.isRounded
+                topLeftRadius: root.corners[0]
+                topRightRadius: root.corners[1]
+                bottomRightRadius: root.corners[2]
+                bottomLeftRadius: root.corners[3]
+            }
+        }
+    }
+
     // Drawn over the fill rather than on its Rectangle so a translucent border
     // still has the fill's tint and blur behind it instead of an unblurred gap.
     Rectangle {
         anchors.fill: parent
         visible: (root.isColor || root.isGradient) && (root.fill.border?.width ?? 0) > 0
         color: "transparent"
-        radius: root.fill.radius ?? 0
+        topLeftRadius: root.corners[0]
+        topRightRadius: root.corners[1]
+        bottomRightRadius: root.corners[2]
+        bottomLeftRadius: root.corners[3]
         border.width: root.fill.border?.width ?? 0
         border.color: root.fill.border !== undefined ? ThemeValues.color(root.fill.border.color) : "transparent"
     }

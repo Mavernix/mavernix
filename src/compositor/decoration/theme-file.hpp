@@ -187,8 +187,11 @@ const size_t RIM_COLOR_COUNT = 3;
 /**
  * Throws std::runtime_error naming the file, key and problem. Unknown keys
  * are an error, so that a misspelt key is noticed.
+ *
+ * @param style  A name from [window.styles], whose looks are laid over the
+ *   ordinary ones; empty, or a name the theme does not have, for none.
  */
-window_theme_t load_window_theme(const std::string& theme_directory);
+window_theme_t load_window_theme(const std::string& theme_directory, const std::string& style = "");
 
 /** A plain grey look that needs no files, for when the theme cannot be loaded. */
 window_theme_t fallback_window_theme();

@@ -71,6 +71,30 @@ class TestThemeFile : public QObject
         }
     }
 
+    void a_style_changes_only_what_it_names()
+    {
+        QTemporaryDir folder;
+        const QString theme = changed_plain_theme(folder, QStringLiteral("[window.buttons.close]\n"),
+            QStringLiteral("[window.styles.metal.titlebar]\nheight = 77\nbackground = { color = \"#112233\" }\n\n"
+                           "[window.buttons.close]\n"));
+        const auto ordinary = themed::load_window_theme(theme.toStdString());
+        const auto metal = themed::load_window_theme(theme.toStdString(), "metal");
+        const auto unknown = themed::load_window_theme(theme.toStdString(), "wood");
+        QVERIFY(ordinary.titlebar_height != 77);
+        QCOMPARE(metal.titlebar_height, 77);
+        QCOMPARE(metal.titlebar_background_joined.color.red, metal.titlebar_background.color.red);
+        QCOMPARE(metal.button_width, ordinary.button_width);
+        QCOMPARE(unknown.titlebar_height, ordinary.titlebar_height);
+    }
+
+    void a_misspelt_key_of_a_style_is_refused()
+    {
+        QTemporaryDir folder;
+        const QString theme = changed_plain_theme(folder, QStringLiteral("[window.buttons.close]\n"),
+            QStringLiteral("[window.styles.metal.titlebar]\nheigth = 77\n\n[window.buttons.close]\n"));
+        QVERIFY_THROWS_EXCEPTION(std::exception, themed::load_window_theme(theme.toStdString(), "metal"));
+    }
+
     void a_missing_theme_is_refused()
     {
         QVERIFY_THROWS_EXCEPTION(std::exception, themed::load_window_theme("/nonexistent"));

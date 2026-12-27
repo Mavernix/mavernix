@@ -11,6 +11,9 @@ Item {
     id: frame
 
     required property var looks
+    // Where a picture of the background is looked up.
+    property string themeDirectory: ""
+    readonly property var backgroundFill: ThemeValues.asFill(looks.background)
 
     // Corners that stay square because the box hangs from something there.
     property bool squareTopLeft: false
@@ -59,13 +62,16 @@ Item {
         }
     }
 
-    Rectangle {
+    Fill {
         anchors.fill: parent
-        color: ThemeValues.color(frame.looks.background)
-        topLeftRadius: frame.squareTopLeft ? 0 : frame.looks.corner_radius
-        topRightRadius: frame.squareTopRight ? 0 : frame.looks.corner_radius
-        bottomLeftRadius: frame.looks.corner_radius
-        bottomRightRadius: frame.looks.corner_radius
+        fill: frame.backgroundFill
+        themeDirectory: frame.themeDirectory
+        corners: [
+            frame.squareTopLeft ? 0 : frame.looks.corner_radius,
+            frame.squareTopRight ? 0 : frame.looks.corner_radius,
+            frame.looks.corner_radius,
+            frame.looks.corner_radius
+        ]
     }
 
     // Drawn over the rim, which so ends where the pointer begins.
@@ -79,7 +85,7 @@ Item {
         preferredRendererType: Shape.CurveRenderer
 
         ShapePath {
-            fillColor: ThemeValues.color(frame.looks.background)
+            fillColor: ThemeValues.color(frame.looks.pointer?.color ?? frame.backgroundFill.color)
             strokeColor: "transparent"
             startX: -pointer.halfWidth
             startY: 0

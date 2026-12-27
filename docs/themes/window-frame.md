@@ -77,4 +77,20 @@ offset = [0, 10]                  # moved right and down by this much
 color_inactive = "#00000040"
 blur_radius_inactive = 12
 offset_inactive = [0, 5]
+
+[window.styles]                   # any names; optional: other frames some programs' windows have
+metal = { titlebar = { background = { image = "images/metal.png" } } }
 ```
+
+A style is written like `[window]` itself, with only what is different:
+
+```
+[window.styles.metal.titlebar]
+height = 24
+background = { color = "#c0c0c0", overlay = { image = "images/metal.png" } }
+
+[window.styles.metal.frame]
+corner_radius = 6
+```
+
+Each key replaces the ordinary one as a whole, so a button (`[window.styles.metal.buttons.close]`) is given with all its states. A new title bar background is also used under a joined tool bar, unless the style has a `background_joined` of its own. Which programs' windows take a style is behaviour, so it's in the config (`style_apps` under `[window]`, [configuration.md](../configuration.md)); a style your theme doesn't have looks like the ordinary frame.

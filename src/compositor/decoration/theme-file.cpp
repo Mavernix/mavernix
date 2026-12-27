@@ -362,6 +362,65 @@ button_theme_t read_button(const toml::table& buttons, const std::string& name,
     return button;
 }
 
+/**
+ * [window] with one of its styles laid over it. Each key of a style replaces
+ * the ordinary one whole, so a button is given with all its states.
+ */
+toml::table window_in_style(const toml::table& window, const std::string& style)
+{
+    toml::table result = window;
+    result.erase("styles");
+    const toml::table *changes = window["styles"][style].as_table();
+    if (changes == nullptr)
+    {
+        return result;
+    }
+
+    const std::string key = "window.styles." + style;
+    reject_unknown_keys(*changes, key, {"titlebar", "buttons", "frame", "shadow"});
+    for (const char *part : {"titlebar", "buttons", "frame", "shadow"})
+    {
+        if (!changes->contains(part))
+        {
+            continue;
+        }
+
+        const toml::table& changed = require_table(*changes, part, key);
+        if (!result.contains(part))
+        {
+            result.insert(part, toml::table{});
+        }
+
+        toml::table *looks = result[part].as_table();
+        if (looks == nullptr)
+        {
+            throw problem(std::string("window.") + part, "must be a table");
+        }
+
+        // The ordinary bar's joined look does not go with another bar.
+        if (part == std::string("titlebar"))
+        {
+            for (const char *name : {"background", "separator"})
+            {
+                for (const char *state : {"", "_inactive"})
+                {
+                    if (changed.contains(std::string(name) + state))
+                    {
+                        looks->erase(std::string(name) + "_joined" + state);
+                    }
+                }
+            }
+        }
+
+        for (const auto& [name, value] : changed)
+        {
+            looks->insert_or_assign(name, value);
+        }
+    }
+
+    return result;
+}
+
 title_align_t parse_align(const std::string& text)
 {
     if (text == "left")
@@ -402,7 +461,7 @@ const fill_t& button_theme_t::look_for(button_state_t state) const
     return looks.at(button_state_t::NORMAL);
 }
 
-window_theme_t load_window_theme(const std::string& theme_directory)
+window_theme_t load_window_theme(const std::string& theme_directory, const std::string& style)
 {
     const std::string file_path = theme_directory + "/theme.toml";
 
@@ -427,7 +486,7 @@ window_theme_t load_window_theme(const std::string& theme_directory)
     theme.title_font_family  = require_string(title_font, "family", "fonts.window_title");
     theme.title_font_size = require_number(title_font, "size", "fonts.window_title");
 
-    const toml::table& window = require_table(document, "window", "");
+    const toml::table window = window_in_style(require_table(document, "window", ""), style);
     // "snap_preview" is not the frame's: the session reads it for the
     // outline a dragged window shows at the screen's side.
     reject_unknown_keys(window, "window", {"titlebar", "buttons", "frame", "shadow", "snap_preview"});

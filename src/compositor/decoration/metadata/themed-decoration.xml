@@ -44,6 +44,11 @@
 			<_long>Windows matching these criteria have a tool bar of their own directly under the title bar; the title bar then takes the theme's joined look, so that the two look like one piece.</_long>
 			<default>none</default>
 		</option>
+		<option name="style_apps" type="string">
+			<_short>Window styles of programs</_short>
+			<_long>Which programs' windows take another of the theme's window styles: STYLE=APP_ID, more than one parted by semicolons.</_long>
+			<default></default>
+		</option>
 		<option name="forced_views" type="string">
 			<_short>Force decorations for specified window types</_short>
 			<_long>Forces window decoration for windows matching the specified criteria, overriding client decoration preference.</_long>

@@ -176,9 +176,10 @@ PanelWindow {
                 maskSource: cornerShape
             }
 
-            Rectangle {
+            Fill {
                 anchors.fill: parent
-                color: ThemeValues.color(overlay.looks.background ?? "#f0f0f0")
+                fill: ThemeValues.asFill(overlay.looks.background, "#f0f0f0")
+                themeDirectory: overlay.themeDirectory
             }
 
             Item {

@@ -148,6 +148,13 @@ def decoration_section(config, theme_dir):
             fail(f"window.joined_tool_bar_apps holds {app_id!r}; it must list program ids as plain strings")
     joined_views = " | ".join(f'app_id is "{app_id}"' for app_id in joined_apps) or "none"
 
+    style_apps = []
+    for style, apps in window.get("style_apps", {}).items():
+        for app_id in apps:
+            if not isinstance(app_id, str) or any(sign in style + app_id for sign in ';="\n'):
+                fail(f"window.style_apps.{style} holds {app_id!r}; it must list program ids as plain strings")
+            style_apps.append(f"{style}={app_id}")
+
     return [
         "[themed-decoration]",
         f"theme = {theme_dir}",
@@ -157,6 +164,7 @@ def decoration_section(config, theme_dir):
         f"maximize_button = {maximize_button}",
         f"resize_grip = {resize_reach}",
         f"joined_views = {joined_views}",
+        f"style_apps = {';'.join(style_apps)}",
     ]
 
 

@@ -32,6 +32,9 @@ button_side = "right"
 button_order = ["minimize", "maximize", "close"]
 # Double click on a title bar: "maximize" (and back), "minimize" or "none".
 title_double_click = "maximize"
+# Programs whose windows take another of the theme's window styles, if it
+# has one of that name:
+# style_apps = { metal = ["org.gnome.Nautilus"] }
 # The maximize button: "maximize" (and back) or "full_screen". With Alt held
 # it does the other.
 maximize_button = "maximize"

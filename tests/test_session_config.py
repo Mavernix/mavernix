@@ -988,6 +988,49 @@ class TestSeaLionMusic(unittest.TestCase):
                              set(self.make_theme.MUSIC_PICTURES))
 
 
+class TestEnlarge(unittest.TestCase):
+    """enlarge.py: the @2x pictures a look's own source does not have."""
+
+    def setUp(self):
+        sys.path.insert(0, str(LOOKS_DIR.parent))
+        self.addCleanup(sys.path.remove, str(LOOKS_DIR.parent))
+        import enlarge
+        from PIL import Image
+        self.enlarge, self.image = enlarge, Image
+
+    def test_halved_again_it_is_nearly_the_picture_it_came_from(self):
+        picture = self.image.new("RGBA", (12, 8), (0, 0, 0, 0))
+        picture.paste((40, 90, 200, 255), (3, 2, 9, 6))
+        larger = self.enlarge.doubled(picture)
+        self.assertEqual(larger.size, (24, 16))
+
+        def error(candidate):
+            halved = candidate.resize(picture.size, self.image.BOX).getchannel("A").tobytes()
+            return sum(abs(held - wanted) for held, wanted in zip(halved, picture.getchannel("A").tobytes(), strict=True))
+
+        self.assertLess(error(larger), error(picture.resize((24, 16), self.image.BICUBIC)) / 2)
+
+    def test_a_texture_still_joins_itself(self):
+        stripes = self.image.new("RGBA", (4, 4), (255, 255, 255, 255))
+        stripes.paste((200, 200, 200, 255), (0, 2, 4, 4))
+        larger = self.enlarge.doubled(stripes, repeating=True)
+        column = [larger.getpixel((3, y))[0] for y in range(8)]
+        # Mirrored about the middle of each stripe, also across the edge.
+        self.assertEqual(column[:4], column[:4][::-1])
+        self.assertEqual(column[4:], column[4:][::-1])
+
+    def test_a_real_double_size_picture_is_kept(self):
+        with tempfile.TemporaryDirectory() as folder:
+            self.image.new("RGBA", (4, 4)).save(Path(folder) / "a.png")
+            self.image.new("RGBA", (4, 4)).save(Path(folder) / "b.png")
+            self.image.new("RGBA", (8, 8), (1, 2, 3, 255)).save(Path(folder) / "a@2x.png")
+            subprocess.run([sys.executable, str(LOOKS_DIR.parent / "enlarge.py"), folder], check=True, capture_output=True)
+            self.assertEqual(sorted(path.name for path in Path(folder).iterdir()),
+                             ["a.png", "a@2x.png", "b.png", "b@2x.png"])
+            with self.image.open(Path(folder) / "a@2x.png") as kept:
+                self.assertEqual(kept.getpixel((0, 0)), (1, 2, 3, 255))
+
+
 class TestSeaLionIcons(unittest.TestCase):
     """make_icons.py reads only what the import takes from the installer, so
     every icon it names must be in needed-files.txt."""

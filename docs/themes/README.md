@@ -99,6 +99,10 @@ Any fill can also have an `overlay`. That's a picture tiled across the whole are
 background = { gradient = ["#f0f0f0", "#d0d0d0"], overlay = { image = "images/grain.png", opacity = 0.2, blend = "overlay" } }
 ```
 
+The shell (panel, menus, dialogs, Dock) draws only `"normal"` ones and leaves the others out: blending needs the pixels underneath, which only the window frame's painter has. A texture repeats from the top left and can have an `@2x` version. For fine stripes, a pattern that repeats every 4 pixels stays even at 125%, 150% and 175% too.
+
+Where a key is documented as a colour, but *or any fill* is written beside it, it takes one of the tables above instead.
+
 *Not settled yet:* whether the stretching middle repeats or scales, per picture.
 
 ## States

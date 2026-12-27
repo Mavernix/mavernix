@@ -2,6 +2,7 @@
 // appears at once and fades out. Looks: [dock.label] and [fonts].dock_label.
 
 import QtQuick
+import QtQuick.Effects
 import "ThemeValues.js" as ThemeValues
 
 Item {
@@ -35,6 +36,15 @@ Item {
 
         Text {
             id: name
+            layer.enabled: label.looks.shadow !== undefined
+            layer.effect: MultiEffect {
+                shadowEnabled: true
+                shadowColor: ThemeValues.color(label.looks.shadow?.color)
+                shadowHorizontalOffset: label.looks.shadow?.offset?.[0] ?? 0
+                shadowVerticalOffset: label.looks.shadow?.offset?.[1] ?? 0
+                blurMax: 16
+                shadowBlur: (label.looks.shadow?.blur ?? 0) / blurMax
+            }
             anchors.centerIn: parent
             text: label.text
             color: ThemeValues.color(label.looks.text_color)

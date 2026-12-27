@@ -6,7 +6,7 @@ These are the menus that drop down from the panel's titles, plus their submenus.
 
 ```toml
 [menu]
-background = "#fffffff2"
+background = "#fffffff2"    # or any fill, such as { color = "#f4f4f4", overlay = { image = "images/stripes.png" } }
 corner_radius = 5         # corners stay square where a menu hangs from the panel or its parent item
 padding = 4               # above the first item and below the last
 
@@ -108,7 +108,7 @@ This is about the shell's own dialogs: the one that asks before you shut down, r
 [dialog]
 width = 440
 title_bar = false              # an empty title bar along the top, in the window frame's look
-background = "#f4f4f4"
+background = "#f4f4f4"         # or any fill
 text_color = "#202020"
 icon_size = 48
 icon_inset = [20, 20]          # the picture's distance from the left and the top
@@ -129,6 +129,8 @@ button_pressed = { color = "#e0e0e0", radius = 4, border = { color = "#b0b0b0", 
 button_default = { color = "#3a6ea5", radius = 4 }           # the button the Return key presses
 button_default_pressed = { color = "#2f5c8c", radius = 4 }
 button_default_text_color = "#ffffff"                        # optional
+button_default_pulse = { color = "#5a8ec5", radius = 4 }    # optional: fades in and out over button_default
+button_pulse_ms = 1000                                      # optional: how long once in and out takes
 button_text_baseline_row = 19  # optional: the row of the button's box the label sits on; centred without it
 top_share = 0.35               # how much of the free height lies above the dialog; 0.5 centres it
 

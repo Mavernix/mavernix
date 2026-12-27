@@ -17,6 +17,12 @@ function color(text) {
     return Qt.rgba(red, green, blue, alpha)
 }
 
+// A theme's background, which may be a colour alone or any fill, as a fill.
+function asFill(value, fallback) {
+    const held = value ?? fallback ?? "#00000000"
+    return typeof held === "string" ? { color: held } : held
+}
+
 // A gradient's colour positions, 0.0 (top) to 1.0 (bottom); spread evenly
 // unless the theme gives them.
 function gradientPositions(fill) {

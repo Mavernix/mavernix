@@ -39,6 +39,21 @@ Item {
         }
     }
 
+    // The default button's second look, faded in and out over the first.
+    Loader {
+        anchors.fill: parent
+        active: button.isDefault && button.enabled && !button.pressed && button.looks.button_default_pulse !== undefined
+        sourceComponent: Fill {
+            themeDirectory: button.themeDirectory
+            fill: button.looks.button_default_pulse
+            SequentialAnimation on opacity {
+                loops: Animation.Infinite
+                NumberAnimation { from: 0; to: 1; duration: (button.looks.button_pulse_ms ?? 1000) / 2; easing.type: Easing.InOutSine }
+                NumberAnimation { from: 1; to: 0; duration: (button.looks.button_pulse_ms ?? 1000) / 2; easing.type: Easing.InOutSine }
+            }
+        }
+    }
+
     Text {
         id: label
         text: button.text

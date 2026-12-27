@@ -16,11 +16,13 @@ namespace decor
 namespace
 {
 /** Every window has its own decoration_theme_t; the parsed theme is shared. */
-std::shared_ptr<const themed::window_theme_t> shared_theme(const std::string& directory)
+std::shared_ptr<const themed::window_theme_t> shared_theme(const std::string& directory,
+    const std::string& style)
 {
+    const std::string key = directory + "\n" + style;
     static std::map<std::string, std::shared_ptr<const themed::window_theme_t>> loaded;
 
-    auto found = loaded.find(directory);
+    auto found = loaded.find(key);
     if (found != loaded.end())
     {
         return found->second;
@@ -29,7 +31,7 @@ std::shared_ptr<const themed::window_theme_t> shared_theme(const std::string& di
     std::shared_ptr<const themed::window_theme_t> theme;
     try
     {
-        theme = std::make_shared<themed::window_theme_t>(themed::load_window_theme(directory));
+        theme = std::make_shared<themed::window_theme_t>(themed::load_window_theme(directory, style));
         LOGI("themed-decoration: loaded theme from ", directory);
     } catch (const std::exception& error)
     {
@@ -40,7 +42,7 @@ std::shared_ptr<const themed::window_theme_t> shared_theme(const std::string& di
     }
 
     // A failure is remembered too, so the error is logged only once.
-    return loaded[directory] = theme;
+    return loaded[key] = theme;
 }
 
 const themed::button_theme_t& button_theme(const themed::window_theme_t& theme,
@@ -60,8 +62,8 @@ const themed::button_theme_t& button_theme(const themed::window_theme_t& theme,
 }
 } // anonymous namespace
 
-decoration_theme_t::decoration_theme_t() :
-    theme(shared_theme(theme_directory))
+decoration_theme_t::decoration_theme_t(const std::string& style) :
+    theme(shared_theme(theme_directory, style))
 {}
 
 const themed::window_theme_t& decoration_theme_t::values() const

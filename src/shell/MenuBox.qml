@@ -341,6 +341,7 @@ Item {
 
     BoxFrame {
         looks: menu.looks
+        themeDirectory: menu.settings.theme_directory
         squareTopLeft: menu.squareTopLeft
         squareTopRight: menu.squareTopRight
         pointerX: menu.pointerX

@@ -21,7 +21,7 @@ class decoration_theme_t
 {
   public:
     /** Loads the theme option's theme, or a plain built-in look if that fails. */
-    decoration_theme_t();
+    explicit decoration_theme_t(const std::string& style);
 
     /** The theme's values, for code that lays things out. */
     const themed::window_theme_t& values() const;
