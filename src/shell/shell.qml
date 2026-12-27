@@ -246,9 +246,15 @@ ShellRoot {
         banners: banners
     }
 
+    FingerprintDialog {
+        id: fingerprintDialog
+        settings: shell.settings
+    }
+
     Authentication {
         settings: shell.settings
         dialog: confirmDialog
+        fingerprintDialog: fingerprintDialog
     }
 
     BluetoothPairing {

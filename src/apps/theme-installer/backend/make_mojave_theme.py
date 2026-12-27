@@ -865,6 +865,16 @@ def extract_status_and_dialog_icons(root, catalogs, palette, images_dir):
                 save_pair(pair[0], pair[1], dialog_dir / name)
                 dialog_icons[name] = f"images/dialog/{name}.png"
 
+    # Optional fingerprint prompt icon from TouchID.prefPane (user's generated theme only).
+    fp_pair = find_icon_asset(
+        root,
+        ["System/Library/PreferencePanes/TouchID.prefPane/Contents/Resources/touchid_icon.icns"],
+        64,
+    )
+    if fp_pair is not None:
+        save_pair(fp_pair[0], fp_pair[1], dialog_dir / "fingerprint")
+        dialog_icons["fingerprint"] = "images/dialog/fingerprint.png"
+
     # Panel status icons at native menu-extra point sizes (1x and @2x).
     battery_dir = root / "System/Library/PrivateFrameworks/BatteryUIKit.framework/Versions/A/Resources"
     pdf_status_sources = {
