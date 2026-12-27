@@ -50,7 +50,7 @@
 namespace fullscreen_desktops
 {
 // The slide back has ended by then, whatever the theme's timing.
-constexpr int SLIDE_GIVEN_UP_MS = 2500;
+constexpr int SLIDE_GIVEN_UP_MS = 800;
 
 class screen_t : public wf::per_output_plugin_instance_t
 {

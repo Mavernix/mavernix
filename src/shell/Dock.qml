@@ -33,17 +33,15 @@ PanelWindow {
     // With window reflections the glass is a surface of its own in the
     // overlay layer, and the icons must stay above it there.
     //
-    // In the top layer the compositor puts a fullscreen window above the
-    // dock; the overlay layer is above it. Where the dock may come out over
-    // such a window it waits there below the screen's edge; elsewhere it
-    // goes back to the top layer (and the glass away). Either way it keeps
-    // its space: when that changes, Wayfire's grid (0.11) fits maximized
-    // windows anew and, doing so, takes them out of full screen. A
-    // browser's video left full screen as soon as it got there.
-    readonly property bool inOverlay: raised || overWindow || (windowReflections && !fullscreenApplication)
+    // Keep the dock on the overlay layer so it can reveal above fullscreen
+    // windows on bottom-edge hover AND never calls set_layer() mid-switch
+    // (reparenting between layers would pull it out of still-surfaces' holder
+    // during desktop slides). exclusiveZone is unchanged so Wayfire's grid
+    // never takes fullscreen windows out of full screen.
+    readonly property bool inOverlay: true
     property var fullScreen: null
     readonly property bool overWindow: fullScreen?.edgesReveal ?? false
-    WlrLayershell.layer: inOverlay ? WlrLayer.Overlay : WlrLayer.Top
+    WlrLayershell.layer: WlrLayer.Overlay
     // Lets the compositor tell this surface from the shell's others.
     WlrLayershell.namespace: "mavernix-dock"
 
@@ -1096,9 +1094,6 @@ PanelWindow {
     Connections {
         target: dockDesktops
         function onSwipeChanged() {
-            if (!dock.overWindow && !dock.fullscreenApplication && !dockDesktops.currentHasFullscreen) {
-                return
-            }
             if (dockDesktops.swipeActive) {
                 if (dock.swipeStartSunk < 0) {
                     dock.swipeStartSunk = dockDesktops.swipeDockSunk >= 0.5 ? 1.0 : 0.0

@@ -95,7 +95,10 @@ PanelWindow {
     Desktops {
         id: desktops
         screenName: panel.screen?.name ?? ""
-        onChanged: panel.updateFullscreenLatch()
+        onChanged: {
+            panel.updateFullscreenLatch()
+            panel.syncFullscreenTitlebar()
+        }
     }
 
     readonly property bool allowEdgeReveal:
@@ -178,12 +181,12 @@ PanelWindow {
     onMenuShowingChanged: updateFullscreenLatch()
 
     function syncFullscreenTitlebar() {
-        const wanted = panel.hidesInFullscreen && panel.inView && !panel.concealed && !panel.atBottom
+        const wanted = panel.hidesInFullscreen && panel.inView && !panel.concealed
         desktops.setFullscreenBar(
             panel.screen?.name ?? "",
             wanted,
-            panel.height,
-            panel.hideMotion.duration_ms ?? 200,
+            panel.atBottom ? 0 : panel.height,
+            panel.hideMotion.duration_ms ?? 220,
             panel.hideMotion.curve ?? "ease-in-out"
         )
     }
@@ -192,14 +195,9 @@ PanelWindow {
     property real sunk: inView ? 0 : 1
     Behavior on sunk {
         NumberAnimation {
-            duration: panel.hideMotion.duration_ms ?? 0
+            duration: panel.hideMotion.duration_ms ?? 220
             easing.type: ThemeValues.easing(panel.hideMotion.curve ?? "ease-in-out")
         }
-    }
-    Binding {
-        target: panel.contentItem
-        property: "y"
-        value: panel.sunk * panel.height * (panel.atBottom ? 1 : -1)
     }
 
     Item {
@@ -208,9 +206,7 @@ PanelWindow {
         visible: panel.hidesInFullscreen && !panel.concealed
         width: parent.width
         height: rows
-        y: panel.atBottom
-            ? parent.height - panel.sunk * panel.height - rows
-            : panel.sunk * panel.height
+        y: panel.atBottom ? parent.height - rows : 0
 
         Rectangle {
             anchors.fill: parent
@@ -226,121 +222,125 @@ PanelWindow {
             acceptedButtons: Qt.NoButton
         }
     }
+
     Item {
         id: panelArea
-        anchors.fill: parent
+        x: 0
+        y: panel.atBottom ? panel.sunk * panel.height : -panel.sunk * panel.height
+        width: parent.width
+        height: parent.height
         z: 1
         HoverHandler {
             id: panelHover
+        }
+
+        // A translucent bar is meant for the desktop's picture; over a window its
+        // text would show through.
+        Rectangle {
+            anchors.fill: background
+            visible: panel.hidesInFullscreen
+            color: ThemeValues.color(panel.looks.text_color).hslLightness < 0.5 ? "#d6d6d6" : "#1c1c1c"
+        }
+
+        Fill {
+            id: background
+            fill: panel.looks.background
+            opacity: panel.translucentMenuBar
+                     ? Math.max(0, Math.min(1, panel.choices?.value("blur", "panel_opacity")
+                        ?? panel.settings.theme.blur?.panel_opacity ?? 1)) : 1
+            themeDirectory: panel.themeDirectory
+            anchors {
+                left: parent.left
+                right: parent.right
+                top: panel.atBottom ? separator.bottom : parent.top
+                bottom: panel.atBottom ? parent.bottom : separator.top
+            }
+        }
+
+        Column {
+            id: separator
+            anchors {
+                left: parent.left
+                right: parent.right
+                top: panel.atBottom ? parent.top : undefined
+                bottom: panel.atBottom ? undefined : parent.bottom
+            }
+
+            Repeater {
+                // Listed from the line next to the desktop; reversed for a top panel,
+                // since a column fills downwards.
+                model: panel.atBottom ? panel.separatorColors
+                                      : panel.separatorColors.slice().reverse()
+                Rectangle {
+                    required property string modelData
+                    width: separator.width
+                    height: 1
+                    color: ThemeValues.color(modelData)
+                }
+            }
+        }
+
+        Column {
+            id: highlight
+            anchors {
+                left: parent.left
+                right: parent.right
+                top: panel.atBottom ? undefined : parent.top
+                bottom: panel.atBottom ? parent.bottom : undefined
+            }
+
+            Repeater {
+                // Listed from the screen's edge; reversed for a bottom panel.
+                model: panel.atBottom ? panel.highlightColors.slice().reverse()
+                                      : panel.highlightColors
+                Rectangle {
+                    required property string modelData
+                    width: highlight.width
+                    height: 1
+                    color: ThemeValues.color(modelData)
+                }
+            }
+        }
+
+        PanelItems {
+            anchors {
+                left: parent.left
+                leftMargin: panel.looks.edge_padding
+                top: background.top
+                bottom: background.bottom
+            }
+            names: panel.itemsAt("left")
+            panel: panel
+        }
+
+        PanelItems {
+            anchors {
+                right: parent.right
+                rightMargin: leave.active ? leave.width + 6 : panel.looks.edge_padding
+                top: background.top
+                bottom: background.bottom
+            }
+            names: panel.itemsAt("right")
+            panel: panel
+        }
+
+        Loader {
+            id: leave
+            active: panel.overWindow && (panel.looks.leave_full_screen_button ?? true)
+            anchors {
+                right: parent.right
+                top: background.top
+                bottom: background.bottom
+            }
+            sourceComponent: LeaveFullScreen {
+                bar: panel
+                application: panel.fullScreen.application
+            }
         }
     }
 
     readonly property bool translucentMenuBar:
         choices?.value("panel", "translucent_menu_bar") ?? layout.translucent_menu_bar ?? false
-
-    // A translucent bar is meant for the desktop's picture; over a window its
-    // text would show through.
-    Rectangle {
-        anchors.fill: background
-        visible: panel.hidesInFullscreen
-        color: ThemeValues.color(panel.looks.text_color).hslLightness < 0.5 ? "#d6d6d6" : "#1c1c1c"
-    }
-
-    Fill {
-        id: background
-        fill: panel.looks.background
-        opacity: panel.translucentMenuBar
-                 ? Math.max(0, Math.min(1, panel.choices?.value("blur", "panel_opacity")
-                    ?? panel.settings.theme.blur?.panel_opacity ?? 1)) : 1
-        themeDirectory: panel.themeDirectory
-        anchors {
-            left: parent.left
-            right: parent.right
-            top: panel.atBottom ? separator.bottom : parent.top
-            bottom: panel.atBottom ? parent.bottom : separator.top
-        }
-    }
-
-    Column {
-        id: separator
-        anchors {
-            left: parent.left
-            right: parent.right
-            top: panel.atBottom ? parent.top : undefined
-            bottom: panel.atBottom ? undefined : parent.bottom
-        }
-
-        Repeater {
-            // Listed from the line next to the desktop; reversed for a top panel,
-            // since a column fills downwards.
-            model: panel.atBottom ? panel.separatorColors
-                                  : panel.separatorColors.slice().reverse()
-            Rectangle {
-                required property string modelData
-                width: separator.width
-                height: 1
-                color: ThemeValues.color(modelData)
-            }
-        }
-    }
-
-    Column {
-        id: highlight
-        anchors {
-            left: parent.left
-            right: parent.right
-            top: panel.atBottom ? undefined : parent.top
-            bottom: panel.atBottom ? parent.bottom : undefined
-        }
-
-        Repeater {
-            // Listed from the screen's edge; reversed for a bottom panel.
-            model: panel.atBottom ? panel.highlightColors.slice().reverse()
-                                  : panel.highlightColors
-            Rectangle {
-                required property string modelData
-                width: highlight.width
-                height: 1
-                color: ThemeValues.color(modelData)
-            }
-        }
-    }
-
-    PanelItems {
-        anchors {
-            left: parent.left
-            leftMargin: panel.looks.edge_padding
-            top: background.top
-            bottom: background.bottom
-        }
-        names: panel.itemsAt("left")
-        panel: panel
-    }
-
-    PanelItems {
-        anchors {
-            right: parent.right
-            rightMargin: leave.active ? leave.width + 6 : panel.looks.edge_padding
-            top: background.top
-            bottom: background.bottom
-        }
-        names: panel.itemsAt("right")
-        panel: panel
-    }
-
-    Loader {
-        id: leave
-        active: panel.overWindow && (panel.looks.leave_full_screen_button ?? true)
-        anchors {
-            right: parent.right
-            top: background.top
-            bottom: background.bottom
-        }
-        sourceComponent: LeaveFullScreen {
-            bar: panel
-            application: panel.fullScreen.application
-        }
-    }
 
     Loader {
         active: panel.looks.shadow !== undefined
@@ -363,6 +363,7 @@ PanelWindow {
         if (openTitle !== null) {
             shownTitle = openTitle
         }
+        updateFullscreenLatch()
     }
     readonly property bool menuShowing: titleMenu.visible
 
@@ -372,6 +373,7 @@ PanelWindow {
         function onActiveToplevelChanged() {
             panel.closeMenu()
             panel.updateFullscreenLatch()
+            panel.syncFullscreenTitlebar()
         }
     }
 
