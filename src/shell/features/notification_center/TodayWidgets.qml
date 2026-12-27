@@ -117,7 +117,7 @@ Item {
                     Column {
                         anchors.verticalCenter: parent.verticalCenter
                         Text {
-                            text: "Do Not Disturb"
+                            text: today.list.settings.config.notifications?.do_not_disturb_label ?? "Do Not Disturb"
                             color: today.fgPrimary
                             font.family: today.fontFamily
                             font.pixelSize: 13

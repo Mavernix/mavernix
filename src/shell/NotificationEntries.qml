@@ -17,6 +17,12 @@ Item {
     required property var settings
     required property var banners
     property bool cards: false
+    // Has a Do Not Disturb switch above the list, out of sight until the list
+    // is scrolled down to it, as on OS X 10.8; in sight while it is on.
+    property bool quietSwitch: false
+    function tuckAway() {
+        flickable.contentY = quietSwitch && !banners.doNotDisturb ? quietRow.height : 0
+    }
     property color cardColor: "transparent"
     property color cardBorderColor: "transparent"
 
@@ -70,15 +76,64 @@ Item {
     }
 
     Flickable {
+        id: flickable
         anchors.fill: parent
-        contentHeight: column.height
+        // A short list too can be scrolled as far as the switch is high.
+        contentHeight: Math.max(quietRow.height + column.height, height + quietRow.height)
         clip: true
-        visible: list.sections.length > 0
+        Component.onCompleted: list.tuckAway()
 
         TrackpadScroll {}
 
+        Item {
+            id: quietRow
+            visible: list.quietSwitch
+            width: parent.width
+            height: visible ? 40 : 0
+
+            ListText {
+                x: list.looks.text_left ?? 30
+                anchors.verticalCenter: parent.verticalCenter
+                text: list.words.do_not_disturb_label ?? "Do Not Disturb"
+                font.bold: true
+            }
+            Rectangle {
+                id: quiet
+                readonly property bool on: list.banners.doNotDisturb
+                anchors.right: parent.right
+                anchors.rightMargin: list.looks.time_right ?? 10
+                anchors.verticalCenter: parent.verticalCenter
+                width: 46
+                height: 20
+                radius: height / 2
+                color: on ? ThemeValues.color(list.theme.panel.title_highlight?.color ?? "#3b7ded") : "#40000000"
+                border.color: "#50000000"
+                Rectangle {
+                    x: quiet.on ? parent.width - width - 1 : 1
+                    y: 1
+                    width: 18
+                    height: 18
+                    radius: height / 2
+                    border.color: "#60000000"
+                    gradient: Gradient {
+                        GradientStop { position: 0; color: "#fdfdfd" }
+                        GradientStop { position: 1; color: "#d2d2d2" }
+                    }
+                    Behavior on x {
+                        NumberAnimation { duration: 140; easing.type: Easing.OutCubic }
+                    }
+                }
+                MouseArea {
+                    anchors.fill: parent
+                    onClicked: list.banners.doNotDisturb = !list.banners.doNotDisturb
+                }
+            }
+        }
+
         Column {
             id: column
+            y: quietRow.height
+            visible: list.sections.length > 0
             width: parent.width
             spacing: list.cards ? 10 : 0
 

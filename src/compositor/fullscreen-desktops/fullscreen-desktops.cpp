@@ -246,7 +246,8 @@ class screen_t : public wf::per_output_plugin_instance_t
     void put_below_dock(const wayfire_view& surface) const
     {
         const std::string name = surface->get_app_id();
-        const bool known = (name == "mavernix-app-grid") || (name == "mavernix-window-overview");
+        const bool known =
+            (name == "mavernix-app-grid") || (name == "mavernix-window-overview") || (name == "desktop-notifications");
         if (known && (wf::get_view_layer(surface) == wf::scene::layer::OVERLAY))
         {
             wf::scene::readd_back(output->node_for_layer(wf::scene::layer::OVERLAY), surface->get_root_node());

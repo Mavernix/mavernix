@@ -61,8 +61,12 @@ PanelWindow {
         }
     }
     readonly property bool showing: shown > 0
+    onShowingChanged: entries.tuckAway()
     // Another variant takes this one's place: the desktop comes home first.
+    // The Do Not Disturb switch goes with the list: without it nobody could
+    // turn that off.
     Component.onDestruction: {
+        banners.doNotDisturb = false
         if (pushes && open) {
             desktopAside.move(screen.name, 0, 0, "linear")
         }
@@ -92,7 +96,8 @@ PanelWindow {
     implicitWidth: looks.width ?? 300
     exclusionMode: ExclusionMode.Ignore
     WlrLayershell.namespace: "desktop-notifications"
-    WlrLayershell.layer: WlrLayer.Top
+    property var fullScreen: null
+    WlrLayershell.layer: fullScreen?.active ? WlrLayer.Overlay : WlrLayer.Top
     WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
     color: "transparent"
 
@@ -120,9 +125,11 @@ PanelWindow {
             }
 
             NotificationEntries {
+                id: entries
                 anchors.fill: parent
                 settings: list.settings
                 banners: list.banners
+                quietSwitch: true
             }
         }
 

@@ -383,6 +383,7 @@ banner_seconds = 5
 # Wording of the notification list; %1 is a number.
 list_title = "{string:notifications}"
 none_label = "No notifications"
+do_not_disturb_label = "Do Not Disturb"
 time_now = "now"
 time_minutes = "%1 min ago"
 time_hours = "%1 h ago"

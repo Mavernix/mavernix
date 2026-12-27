@@ -70,7 +70,8 @@ PanelWindow {
     margins.top: theme.panel?.height ?? 0
     exclusionMode: ExclusionMode.Ignore
     WlrLayershell.namespace: "desktop-notifications"
-    WlrLayershell.layer: WlrLayer.Top
+    property var fullScreen: null
+    WlrLayershell.layer: fullScreen?.active ? WlrLayer.Overlay : WlrLayer.Top
     WlrLayershell.keyboardFocus: open ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
     color: "transparent"
     mask: Region {

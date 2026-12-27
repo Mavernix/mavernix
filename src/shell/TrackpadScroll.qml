@@ -41,7 +41,8 @@ WheelHandler {
             scrollStarted()
         }
 
-        const dy = event.pixelDelta.y
+        // Some devices count as a touchpad yet scroll in steps, without pixels.
+        const dy = event.pixelDelta.y !== 0 ? event.pixelDelta.y : event.angleDelta.y / 2
         if (dy !== 0) {
             flickable.cancelFlick()
             const maxY = Math.max(0, flickable.contentHeight - flickable.height)

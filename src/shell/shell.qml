@@ -97,6 +97,8 @@ ShellRoot {
         choices: userChoices
     }
 
+    readonly property bool doNotDisturb: banners.doNotDisturb
+
     Banners {
         id: banners
         screen: shell.mainScreen
@@ -147,6 +149,7 @@ ShellRoot {
             screen: Qt.binding(() => shell.mainScreen),
             settings: shell.settings,
             banners: banners,
+            fullScreen: fullScreen,
             choices: userChoices
         })
     }
