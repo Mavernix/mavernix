@@ -8,9 +8,40 @@ Desktops::Desktops(QObject* parent) : QObject(parent)
 {
     connect(&compositor, &CompositorSocket::connected, this, &Desktops::startWatching);
     connect(&compositor, &CompositorSocket::eventReceived, this, [this](const QJsonObject& event) {
-        if (event.value("event").toString() == "wset-workspace-changed")
+        const QString name = event.value("event").toString();
+        if (name == "wset-workspace-changed")
         {
             takeScreen(event.value("output-data").toObject());
+        }
+        else if (name == "fullscreen-desktops-changed")
+        {
+            const QString outName = event.value("output").toString();
+            if (!targetScreenName.isEmpty() && !outName.isEmpty() && (outName != targetScreenName))
+            {
+                return;
+            }
+            const bool hasFs = event.value("has-fullscreen").toBool(false);
+            if (hasFs != hasFullscreenOnCurrent)
+            {
+                hasFullscreenOnCurrent = hasFs;
+                emit changed();
+            }
+        }
+        else if (name == "fullscreen-desktops-swipe")
+        {
+            const QString outName = event.value("output").toString();
+            if (!targetScreenName.isEmpty() && !outName.isEmpty() && (outName != targetScreenName))
+            {
+                return;
+            }
+            const bool active = event.value("active").toBool(false);
+            const qreal sunk = event.value("sunk").toDouble(0.0);
+            if ((active != m_swipeActive) || !qFuzzyCompare(sunk, m_swipeDockSunk))
+            {
+                m_swipeActive = active;
+                m_swipeDockSunk = sunk;
+                emit swipeChanged();
+            }
         }
     });
 
@@ -32,10 +63,40 @@ qreal Desktops::screenWidth() const
     return width;
 }
 
+QString Desktops::screenName() const
+{
+    return targetScreenName;
+}
+
+void Desktops::setScreenName(const QString& name)
+{
+    if (targetScreenName != name)
+    {
+        targetScreenName = name;
+        emit screenNameChanged();
+    }
+}
+
+bool Desktops::currentHasFullscreen() const
+{
+    return hasFullscreenOnCurrent;
+}
+
+bool Desktops::swipeActive() const
+{
+    return m_swipeActive;
+}
+
+qreal Desktops::swipeDockSunk() const
+{
+    return m_swipeDockSunk;
+}
+
 void Desktops::startWatching()
 {
     const QJsonObject wanted{{"events", QJsonArray{"wset-workspace-changed"}}};
     compositor.request("window-rules/events/watch", wanted, [](const QJsonObject&) {});
+    compositor.request("fullscreen-desktops/watch", {}, [](const QJsonObject&) {});
     refresh();
 }
 
