@@ -315,6 +315,11 @@ next_desktop = "<ctrl> <alt> KEY_RIGHT"
 # Virtual desktops: how many there are, and the most allowed.
 count = 2
 most = 16
+# Give a full-screen window a desktop of its own, after the others.
+full_screen_apart = true
+# Let the menu bar and the dock come out over a full-screen window (but not
+# over the games of [game_keys]) when the pointer reaches their edge.
+full_screen_edges = true
 # A window held at a side moves to the next desktop after this long. Left
 # out: never.
 drag_to_edge_ms = 900

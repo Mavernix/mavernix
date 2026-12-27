@@ -144,7 +144,10 @@ PanelWindow {
     exclusionMode: ExclusionMode.Ignore
     // Among surfaces of one layer the compositor promises no order, so while
     // the grid is open the dock asks to be above it and the panel hides.
-    WlrLayershell.layer: WlrLayer.Top
+    property var fullScreen: null
+    WlrLayershell.layer: fullScreen?.active ? WlrLayer.Overlay : WlrLayer.Top
+    // By this name the compositor puts it below the dock there.
+    WlrLayershell.namespace: "mavernix-app-grid"
     WlrLayershell.keyboardFocus: open ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
     color: "transparent"
 
@@ -501,6 +504,17 @@ PanelWindow {
         opacity: grid.open && (grid.contentReady || !grid.holdingBack) ? 1 : 0
         Behavior on opacity {
             NumberAnimation { duration: grid.open ? grid.openDuration : grid.closeDuration }
+        }
+
+        // The blurred picture is thin at its edges, where a full-screen
+        // window would show through; the desktop's own picture does not.
+        Loader {
+            anchors.fill: parent
+            active: grid.awake && (grid.fullScreen?.active ?? false)
+            sourceComponent: Fill {
+                fill: grid.desktopFill
+                themeDirectory: grid.themeDirectory
+            }
         }
 
         Loader {

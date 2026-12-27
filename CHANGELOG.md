@@ -6,6 +6,8 @@
 
 - Setups: a window with whole desktops to switch between, each with changes of its own. Build your own on a theme you imported, pick what it does feature by feature, and go back to the original, whole or one feature at a time.
 - Eight more features to pick per setup: badges, hiding, window reflections and the click on the front app's icon in the Dock, the translucent menu bar, the search field above the apps, what Quit closes, and shaking the mouse to find the pointer.
+- A window that goes full screen gets a desktop of its own, as on macOS from 10.7, to swipe to and from; it is named after its program in the window overview. Each setup can also keep it over the desktop it is on.
+- Over a full-screen window, the menu bar and the Dock come out when the pointer reaches their edge (never over games), and the app grid and window overview open in front of it.
 - Folders in the app grid: drop one app on another. They open as a drawer between the rows, as on OS X 10.9, or in front of the apps, as on macOS 10.14; each setup picks one, or none.
 - The app grid keeps your own order: drag an app to its place, to the screen's edge for the next page. Or have it by name.
 - Badges: the Dock shows the number of unread messages on a program's icon, for programs that report one.

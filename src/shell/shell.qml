@@ -110,6 +110,7 @@ ShellRoot {
     readonly property bool searchOpen: searchBox.open
 
     WindowOverview {
+        fullScreen: fullScreen
         id: windowOverview
         screen: shell.mainScreen
         settings: shell.settings
@@ -188,8 +189,16 @@ ShellRoot {
         outputVolume: outputVolume
     }
 
+    FullScreen {
+        id: fullScreen
+        screen: shell.mainScreen
+        settings: shell.settings
+        choices: userChoices
+    }
+
     Panel {
         screen: shell.mainScreen
+        fullScreen: fullScreen
         settings: shell.settings
         applicationMenu: applicationMenu
         confirmDialog: confirmDialog
@@ -205,6 +214,7 @@ ShellRoot {
     AppGrid {
         screen: shell.mainScreen
         id: appGrid
+        fullScreen: fullScreen
         settings: shell.settings
         choices: userChoices
         features: features
@@ -372,6 +382,7 @@ ShellRoot {
     Dock {
         id: dock
         screen: shell.mainScreen
+        fullScreen: fullScreen
         settings: shell.settings
         shell: shell
         choices: userChoices

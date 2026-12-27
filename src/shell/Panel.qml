@@ -73,7 +73,54 @@ PanelWindow {
     Region {
         id: nothing
     }
-    mask: concealed ? nothing : null
+    mask: concealed ? nothing : sunk > 0 ? edgeOnly : null
+
+    // --- Over a full-screen window ---------------------------------------------
+    // The panel waits beyond the screen's edge until the pointer reaches it.
+    // Its reserved strip stays: a change of it makes the compositor fit the
+    // windows anew, which takes them out of full screen.
+
+    property var fullScreen: null
+    readonly property bool overWindow: fullScreen?.edgesReveal ?? false
+    WlrLayershell.layer: overWindow ? WlrLayer.Overlay : WlrLayer.Top
+
+    readonly property var hideMotion: (settings.theme.animation ?? ({})).dock_hide ?? ({})
+    readonly property bool wantedInView: !overWindow || pointerOnPanel.hovered || openTitle !== null
+    property bool inView: true
+    onWantedInViewChanged: {
+        comingOrGoing.interval = !overWindow ? 0
+            : wantedInView ? (hideMotion.show_delay_ms ?? 0) : (hideMotion.hide_delay_ms ?? 0)
+        comingOrGoing.restart()
+    }
+    Timer {
+        id: comingOrGoing
+        onTriggered: panel.inView = panel.wantedInView
+    }
+    // 0 in view, 1 beyond the edge.
+    property real sunk: inView ? 0 : 1
+    Behavior on sunk {
+        NumberAnimation {
+            duration: panel.hideMotion.duration_ms ?? 0
+            easing.type: ThemeValues.easing(panel.hideMotion.curve ?? "ease-in-out")
+        }
+    }
+    Binding {
+        target: panel.contentItem
+        property: "y"
+        value: panel.sunk * panel.height * (panel.atBottom ? 1 : -1)
+    }
+    HoverHandler {
+        id: pointerOnPanel
+        parent: panel.contentItem
+        // The contents are moved away; the pointer is still on the window.
+        margin: panel.height
+    }
+    Region {
+        id: edgeOnly
+        y: panel.atBottom ? panel.height - 1 : 0
+        width: panel.width
+        height: panel.inView ? panel.height : 1
+    }
 
     readonly property bool translucentMenuBar:
         choices?.value("panel", "translucent_menu_bar") ?? layout.translucent_menu_bar ?? false

@@ -39,6 +39,18 @@ Not everything new needs a choice. Two questions decide:
   Then it is part of Mavernix, with an ordinary setting if it needs one, and
   takes its looks from the theme like everything else.
 
+## Setups or System Preferences
+
+Each choice should have one obvious place:
+
+- **System Preferences** is about the computer and the person at it: screens,
+  sound, network, power, keyboard, pointer, programs. The same in every setup.
+- **Setups** is about what makes one desktop different from another: how
+  windows, the Dock and the overview behave, and what programs look like.
+
+The Dock's size, magnification and hiding are in both, because the Dock pane
+is where anybody looks for them. Both places change the same value.
+
 ## A feature
 
 A folder in `src/shell/features/` with a `feature.toml`. The Setups window

@@ -34,19 +34,20 @@ PanelWindow {
     // overlay layer, and the icons must stay above it there.
     //
     // In the top layer the compositor puts a fullscreen window above the
-    // dock; the overlay layer is above it. So for a fullscreen window the
-    // dock goes back to the top layer (and the glass away), rather than
-    // hiding: a hidden dock gives its space back, and Wayfire's grid
-    // (0.11) then fits maximized windows to the larger space and, doing
-    // so, takes them out of full screen. A browser's video left full
-    // screen as soon as it got there.
-    readonly property bool inOverlay: raised || (windowReflections && !fullscreenApplication)
+    // dock; the overlay layer is above it. Where the dock may come out over
+    // such a window it waits there below the screen's edge; elsewhere it
+    // goes back to the top layer (and the glass away). Either way it keeps
+    // its space: when that changes, Wayfire's grid (0.11) fits maximized
+    // windows anew and, doing so, takes them out of full screen. A
+    // browser's video left full screen as soon as it got there.
+    readonly property bool inOverlay: raised || overWindow || (windowReflections && !fullscreenApplication)
+    property var fullScreen: null
+    readonly property bool overWindow: fullScreen?.edgesReveal ?? false
     WlrLayershell.layer: inOverlay ? WlrLayer.Overlay : WlrLayer.Top
     // Lets the compositor tell this surface from the shell's others.
     WlrLayershell.namespace: "mavernix-dock"
 
-    readonly property bool fullscreenApplication: ToplevelManager.toplevels.values.some(window =>
-        window.fullscreen && window.activated && window.screens.some(screen => screen.name === dock.screen?.name))
+    readonly property bool fullscreenApplication: fullScreen?.active ?? false
     visible: keepShown.canShow
     KeepShown {
         id: keepShown
@@ -989,7 +990,7 @@ PanelWindow {
     readonly property var hideMotion: (settings.theme.animation ?? ({})).dock_hide ?? ({})
     // What keeps the dock in view: the pointer, a menu or folder, a drag, a
     // resize, or the shell raising it.
-    readonly property bool keptInView: !hidesItself || pointerInside || atScreenEdge.hovered
+    readonly property bool keptInView: (!hidesItself && !overWindow) || pointerInside || atScreenEdge.hovered
         || menuIndex >= 0 || folderIndex >= 0 || dragged !== null || draggedIconSize > 0 || raised
     property bool inView: true
     onKeptInViewChanged: {

@@ -1137,8 +1137,12 @@ def desktop_sections(config, theme, key_lines):
         f"duration = {duration}",
         "wraparound = false",
     ]
-    sections = [vswitch]
-    plugins = []
+    own_desktop = wishes.get("full_screen_apart", False)
+    if not isinstance(own_desktop, bool):
+        fail("[desktops] full_screen_apart must be true or false")
+    # Loaded either way: see the plugin on why it is switched, not left out.
+    sections = [vswitch, ["[fullscreen-desktops]", f"enabled = {str(own_desktop).lower()}"]]
+    plugins = ["fullscreen-desktops"]
 
     # still-surfaces keeps shell parts still while desktops slide, or slides
     # them "as two": the old desktop keeps a snapshot, the new one the live part.

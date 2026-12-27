@@ -1,0 +1,15 @@
+api = 1
+title = "Full Screen"
+summary = "Where a window goes when it fills the whole screen."
+area = "Windows"
+
+[variants.desktop]
+title = "Its own desktop"
+summary = "Swipe between it and the other desktops."
+since = "10.7"
+set = { desktops = { full_screen_apart = true } }
+
+[variants.in_place]
+title = "Over the desktop"
+summary = "It covers the desktop it is on."
+set = { desktops = { full_screen_apart = false } }

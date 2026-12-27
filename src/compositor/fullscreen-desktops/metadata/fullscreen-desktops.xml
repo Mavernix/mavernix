@@ -1,0 +1,13 @@
+<?xml version="1.0"?>
+<wayfire>
+	<plugin name="fullscreen-desktops">
+		<_short>Full-Screen Desktops</_short>
+		<_long>A window that goes full screen gets a desktop of its own after the last one, and is back where it was when it leaves full screen.</_long>
+		<category>Desktop</category>
+		<option name="enabled" type="bool">
+			<_short>Enabled</_short>
+			<_long>Whether a full-screen window gets a desktop of its own. Off, it fills the desktop it is on.</_long>
+			<default>true</default>
+		</option>
+	</plugin>
+</wayfire>

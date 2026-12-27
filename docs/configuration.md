@@ -212,6 +212,8 @@ Both are kept by desktop entry ID, so they belong to a desktop like everything e
 
 An empty value, or Use Original, brings back the application's own.
 
+A window that goes full screen gets a desktop of its own after the others, and is back where it was when it leaves full screen (Setups, Windows, Full Screen; `[desktops] full_screen_apart`). The menu bar and the dock come out over it when the pointer reaches their edge, except over the games of `[game_keys]`; `full_screen_edges = false` keeps them away altogether.
+
 In the app grid, drag an app to its place, or onto another app to put both in a folder; the icons give way when the pointer rests. A click on an open folder's name changes it, and an app dragged out of the folder leaves it. The order and the folders are the same in every setup. Setups, App Grid picks how folders open (or none) and whether the apps stand by name instead (`[app_grid] own_order = false`).
 
 To take an application out of the app grid, right-click it there and choose Hide from the App Grid, or untick Show in the app grid in Settings, App Icons & Names. That's also where you bring it back. The search and the dock's Programs folder still list it. It's saved as `[app_grid] hidden = ["htop", ...]`, by desktop entry ID.

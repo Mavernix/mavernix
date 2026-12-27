@@ -309,7 +309,25 @@ PanelWindow {
     Desktops {
         id: desktops
         // Its windows have been moved away, so the last one is now empty.
-        onGapClosed: overview.setDesktopCount(overview.desktopCount - 1)
+        onGapClosed: overview.setDesktopCount(overview.ordinaryDesktops - 1)
+    }
+
+    // Those after the ordinary ones hold one full-screen window each and come
+    // and go with it (the compositor's plugin "fullscreen-desktops").
+    readonly property int ordinaryDesktops:
+        Math.max(1, Math.min(desktopCount, userChoices.value("desktops", "count")
+                             ?? settings.config.desktops?.count ?? desktopCount))
+
+    function nameOfDesktop(index) {
+        if (index >= ordinaryDesktops) {
+            const window = windowsOn(index).find(window => window.fullscreen) ?? windowsOn(index)[0]
+            return window === undefined ? ""
+                : ApplicationName.of(ApplicationEntry.of(DesktopEntries, window.appId), userChoices)
+                  || window.title
+        }
+        return ordinaryDesktops === 1
+            ? (words.desktop_name ?? "Desktop")
+            : (words.desktop_numbered_name ?? "Desktop %1").replace("%1", index + 1)
     }
 
     readonly property int mostDesktops: userChoices.value("desktops", "most") ?? 16
@@ -334,13 +352,13 @@ PanelWindow {
     }
 
     function addDesktop() {
-        if (overview.desktopCount < mostDesktops) {
-            setDesktopCount(overview.desktopCount + 1)
+        if (overview.ordinaryDesktops < mostDesktops) {
+            setDesktopCount(overview.ordinaryDesktops + 1)
         }
     }
 
     function removeDesktop(index) {
-        if (overview.desktopCount > 1) {
+        if (overview.ordinaryDesktops > 1 && index < overview.ordinaryDesktops) {
             desktops.closeGap(index)
         }
     }
@@ -370,7 +388,7 @@ PanelWindow {
         if (looks.strip === undefined || y < top || y > top + stripPictureHeight) {
             return -1
         }
-        for (let index = 0; index < overview.desktopCount; index++) {
+        for (let index = 0; index < overview.ordinaryDesktops; index++) {
             const left = stripPictureX(index)
             if (x >= left && x <= left + stripPictureWidth) {
                 return index
@@ -411,7 +429,10 @@ PanelWindow {
     exclusionMode: ExclusionMode.Ignore
     // Above windows but below what the shell raises (the dock); the panel
     // shares this layer and is concealed meanwhile.
-    WlrLayershell.layer: WlrLayer.Top
+    property var fullScreen: null
+    WlrLayershell.layer: fullScreen?.active ? WlrLayer.Overlay : WlrLayer.Top
+    // By this name the compositor puts it below the dock there.
+    WlrLayershell.namespace: "mavernix-window-overview"
     WlrLayershell.keyboardFocus: open ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
     color: "transparent"
 
@@ -622,9 +643,7 @@ PanelWindow {
                         OverviewLabel {
                             id: collapsedLabel
                             anchors.centerIn: parent
-                            text: overview.desktopCount === 1
-                                ? (overview.words.desktop_name ?? "Desktop")
-                                : (overview.words.desktop_numbered_name ?? "Desktop %1").replace("%1", index + 1)
+                            text: overview.nameOfDesktop(index)
                         }
                         MouseArea {
                             id: collapsedMouse
@@ -637,7 +656,7 @@ PanelWindow {
             }
 
             MouseArea {
-                visible: overview.desktopCount < overview.mostDesktops
+                visible: overview.ordinaryDesktops < overview.mostDesktops
                 anchors.right: parent.right
                 anchors.rightMargin: 14
                 anchors.verticalCenter: parent.verticalCenter
@@ -706,9 +725,7 @@ PanelWindow {
                 OverviewLabel {
                     anchors.horizontalCenter: parent.horizontalCenter
                     y: parent.height + (overview.stripLooks.name_gap ?? 12)
-                    text: overview.desktopCount === 1
-                        ? (overview.words.desktop_name ?? "")
-                        : (overview.words.desktop_numbered_name ?? "%1").replace("%1", desktopItem.index + 1)
+                    text: overview.nameOfDesktop(desktopItem.index)
                 }
 
                 MouseArea {
@@ -721,6 +738,8 @@ PanelWindow {
                 // The remove button, on the picture's corner after the pointer rests a
                 // while. The only desktop cannot be removed.
                 readonly property var closeButton: overview.stripLooks.close_button ?? ({})
+                readonly property bool removable:
+                    overview.ordinaryDesktops > 1 && index < overview.ordinaryDesktops
                 property bool rested: false
                 HoverHandler {
                     id: pointerOver
@@ -742,13 +761,13 @@ PanelWindow {
                 }
                 // Without the theme's picture, a plain round button.
                 CloseCircle {
-                    visible: overview.stripLooks.close_button === undefined && overview.desktopCount > 1 && desktopItem.rested
+                    visible: overview.stripLooks.close_button === undefined && desktopItem.removable && desktopItem.rested
                     x: -width / 2
                     y: -height / 2
                     onClicked: overview.removeDesktop(desktopItem.index)
                 }
                 Image {
-                    visible: overview.stripLooks.close_button !== undefined && overview.desktopCount > 1 && desktopItem.rested
+                    visible: overview.stripLooks.close_button !== undefined && desktopItem.removable && desktopItem.rested
                     source: overview.stripLooks.close_button !== undefined
                         ? "file://" + overview.themeDirectory + "/"
                             + (closeArea.pressed ? (desktopItem.closeButton.pressed ?? desktopItem.closeButton.image)
@@ -773,7 +792,7 @@ PanelWindow {
         Item {
             id: addTile
             readonly property var tile: overview.stripLooks.add_tile ?? ({})
-            readonly property bool wanted: nearCorner.containsMouse && overview.desktopCount < overview.mostDesktops
+            readonly property bool wanted: nearCorner.containsMouse && overview.ordinaryDesktops < overview.mostDesktops
             // 0 hidden, 1 fully out.
             property real out: wanted ? 1 : 0
             Behavior on out {
