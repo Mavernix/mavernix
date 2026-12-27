@@ -186,12 +186,12 @@ VARIANT_DEFAULTS = {
         "window_inner_rim_lines": 'inner_rim          = ["#ffffff38", "#ffffff2e", "#ffffff29"]\ninner_rim_inactive = ["#ffffff24", "#ffffff1c", "#ffffff18"]\n',
         "panel_highlight": "#ffffff18",
         "panel_text": "#ffffff",
-        "menu_bg": "#28282acc",
+        "menu_bg": "#2a2a2ea8",
         "menu_rim": "#ffffff26",
         "menu_sep": "#ffffff1c",
         "menu_arrow": "#cccccc",
-        "dock_bg": "#1e1e20a8",
-        "dock_border": "#ffffff29",
+        "dock_bg": "#36363b96",
+        "dock_border": "#ffffff1f",
         "dock_indicator": "#ffffffd9",
         "dock_separator": "#ffffff40",
         "dock_grid_bg": "#262629cc",
@@ -460,6 +460,14 @@ def find_icon_asset(root, names, size_1x):
                     img = Image.open(out_base.with_suffix(".png")).convert("RGBA")
         elif suffix in (".png", ".tif", ".tiff"):
             img = Image.open(path).convert("RGBA")
+            hidpi_path = path.with_name(f"{path.stem}@2x{path.suffix}")
+            img2 = Image.open(hidpi_path).convert("RGBA") if hidpi_path.is_file() else None
+            if img2 is None:
+                img2 = img.resize((size_1x * 2, size_1x * 2), Image.LANCZOS)
+            elif img2.size != (size_1x * 2, size_1x * 2):
+                img2 = img2.resize((size_1x * 2, size_1x * 2), Image.LANCZOS)
+            img1 = img if img.size == (size_1x, size_1x) else img.resize((size_1x, size_1x), Image.LANCZOS)
+            return img1, img2
         if img is not None:
             img2 = img.resize((size_1x * 2, size_1x * 2), Image.LANCZOS)
             img1 = img.resize((size_1x, size_1x), Image.LANCZOS)
@@ -982,16 +990,22 @@ def extract_status_and_dialog_icons(root, catalogs, palette, images_dir):
 def extract_dock_assets(root, catalogs, palette, images_dir, variant="light"):
     """Writes Dock trash, poof strip, and Mojave grid box assets."""
     dock_dir = root / DOCK_RESOURCES
-    empty_pair = find_icon_asset(
-        root,
-        [f"{DOCK_RESOURCES}/trashempty.png", f"{CORETYPES_RESOURCES}/TrashIcon.icns"],
-        128,
-    )
-    full_pair = find_icon_asset(
-        root,
-        [f"{DOCK_RESOURCES}/trashfull.png", f"{CORETYPES_RESOURCES}/FullTrashIcon.icns"],
-        128,
-    )
+    if variant == "dark":
+        empty_candidates = [
+            f"{DOCK_RESOURCES}/trashempty2.png",
+            f"{DOCK_RESOURCES}/trashempty.png",
+            f"{CORETYPES_RESOURCES}/TrashIcon.icns",
+        ]
+        full_candidates = [
+            f"{DOCK_RESOURCES}/trashfull2.png",
+            f"{DOCK_RESOURCES}/trashfull.png",
+            f"{CORETYPES_RESOURCES}/FullTrashIcon.icns",
+        ]
+    else:
+        empty_candidates = [f"{DOCK_RESOURCES}/trashempty.png", f"{CORETYPES_RESOURCES}/TrashIcon.icns"]
+        full_candidates = [f"{DOCK_RESOURCES}/trashfull.png", f"{CORETYPES_RESOURCES}/FullTrashIcon.icns"]
+    empty_pair = find_icon_asset(root, empty_candidates, 128)
+    full_pair = find_icon_asset(root, full_candidates, 128)
     if empty_pair:
         save_pair(empty_pair[0], empty_pair[1], images_dir / "dock-trash-empty")
     if full_pair:
@@ -1392,7 +1406,7 @@ app_store_text    = {{ family = "{font_family}", size = 12 }}
 app_store_small   = {{ family = "{font_family}", size = 10 }}
 app_store_button  = {{ family = "{font_family}", size = 9, bold = true }}
 program_switcher = {{ family = "{font_family}", size = 12, bold = true }}
-desktop_icon = {{ family = "{font_family}", size = 12, bold = true }}
+desktop_icon = {{ family = "{font_family}", size = 12, bold = false }}
 banner_title = {{ family = "{font_family}", size = 13, bold = true }}
 banner_text  = {{ family = "{font_family}", size = 11 }}
 app_grid_label = {{ family = "{font_family}", size = 13, bold = true }}
@@ -1462,9 +1476,9 @@ separator = ["{palette["panel_separator"]}"]
 highlight = ["{palette["panel_highlight"]}"]
 logo = "images/panel-logo.png"
 text_color = "{panel_text}"
-edge_padding = 16
-logo_spacing = 16
-item_spacing = 18
+edge_padding = 18
+logo_spacing = 18
+item_spacing = 20
 app_name_bold = true
 shadow = {{ color = "#00000060", blur = 12 }}
 title_highlight = {{ image = "images/panel-title-highlight.png" }}
@@ -1495,11 +1509,11 @@ title_top = 20
 title_line_height = 17
 text_gap = 6
 text_line_height = 14
-button_gap_above = 10
-button_inset = [14, 14]
+button_gap_above = 16
+button_inset = [20, 18]
 button_padding = 18
-button_min_width = 88
-button_height = 26
+button_min_width = 78
+button_height = 22
 button = {{ image = "images/controls/button.png", slice = [5, 5, 5, 5] }}
 button_pressed = {{ image = "images/controls/button-pressed.png", slice = [5, 5, 5, 5] }}
 button_default = {{ image = "images/controls/button-default.png", slice = [5, 5, 5, 5] }}
@@ -1911,8 +1925,8 @@ compact_icon_size = 52
 compact_up_to_height = 800
 tile_margin = 1
 headroom = 1
-base = [0.0, 5]
-end_padding = [0.0, 3]
+base = [0.0, 6]
+end_padding = [0.0, 4]
 row_shift = 0
 end_trim = 0
 fit_spare_tiles = 2
@@ -1929,7 +1943,7 @@ tile_appear_scale = 0.1
 [dock.shelf]
 shape = "box"
 flat_bottom = true
-height_above_base = [1.0, 1]
+height_above_base = [1.0, 2]
 background = {{ color = "{palette["dock_bg"]}", radius = 5 }}
 
 [dock.indicator]
@@ -1939,9 +1953,9 @@ height = 4
 center_height = 3
 
 [dock.separator]
-width = 0.5
-bottom = 5
-top_gap = 4
+width = 0.45
+bottom = 7
+top_gap = 7
 color = "{palette["dock_separator"]}"
 line_width = 1
 
@@ -2261,7 +2275,7 @@ edge_to_icon_middle = 62
 bottom_room = 110
 picked = {{ color = "#0000004f", radius = 5, border = {{ color = "#ffffff3b", width = 2 }} }}
 picked_reach = 4
-name = {{ color = "#ffffff", shadow_color = "#000000a0", height = 18, padding = 7, gap = 5, most_width = 110, picked_background = {{ color = "{accent}", radius = 9 }} }}
+name = {{ color = "#ffffff", shadow_color = "#000000a0", height = 18, padding = 6, gap = 5, most_width = 110, picked_background = {{ color = "{accent}", radius = 4 }} }}
 preview_frame = {{ color = "#ffffff", width = 3, share = 0.86, shadow_color = "#00000080", shadow_blur = 4, shadow_drop = 1 }}
 band = {{ color = "#ffffff26", border_color = "#ffffff91", border_width = 1 }}
 """
@@ -2342,7 +2356,7 @@ def main():
     button_size = extract_traffic_lights(catalogs, palette, images_dir)
     extract_panel_assets(root, catalogs, palette, images_dir)
     status_icons, dialog_icons, has_volume_pictures = extract_status_and_dialog_icons(root, catalogs, palette, images_dir)
-    extract_dock_assets(root, catalogs, palette, images_dir, variant)
+    extract_dock_assets(root, catalogs, palette, images_dir, variant=variant)
     extract_controls(catalogs, palette, images_dir)
     make_app_pictures(root, catalogs, variant, images_dir)
 

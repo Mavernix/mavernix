@@ -2123,14 +2123,14 @@ class TestMojaveTheme(SessionTestCase):
             self.assertEqual(cfg["panel"]["height"], 24)
             self.assertEqual(len(cfg["panel"]["separator"]), 1)
             self.assertNotEqual(cfg["window"]["frame"]["rim"][0][1:7], "ffffff")
-            self.assertEqual(cfg["dock"]["end_padding"], [0.0, 3])
-            self.assertEqual(cfg["dock"]["base"], [0.0, 5])
+            self.assertEqual(cfg["dock"]["end_padding"], [0.0, 4])
+            self.assertEqual(cfg["dock"]["base"], [0.0, 6])
             self.assertEqual(cfg["dock"]["headroom"], 1)
             self.assertEqual(cfg["volume_display"]["segments"]["width"], 9)
             self.assertIn("track_color", cfg["volume_display"]["segments"])
             self.assertEqual(cfg["lock"]["backdrop_veil"], {"color": "#00000000"})
             self.assertEqual(cfg["lock"]["box"]["fill"], {"color": "#00000000"})
-            self.assertEqual(cfg["dock"]["shelf"]["height_above_base"], [1.0, 1])
+            self.assertEqual(cfg["dock"]["shelf"]["height_above_base"], [1.0, 2])
             self.assertEqual(cfg["dock"]["indicator"]["center_height"], 3)
 
         # Look desktop configs validate via mojave.toml + mojave-dark.toml
