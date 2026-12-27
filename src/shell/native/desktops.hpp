@@ -25,6 +25,7 @@ class Desktops : public QObject
     Q_PROPERTY(bool currentHasFullscreen READ currentHasFullscreen NOTIFY changed)
     Q_PROPERTY(bool swipeActive READ swipeActive NOTIFY swipeChanged)
     Q_PROPERTY(qreal swipeDockSunk READ swipeDockSunk NOTIFY swipeChanged)
+    Q_PROPERTY(bool titlebarHovered READ titlebarHovered NOTIFY titlebarHoveredChanged)
 
   public:
     explicit Desktops(QObject* parent = nullptr);
@@ -37,6 +38,7 @@ class Desktops : public QObject
     bool currentHasFullscreen() const;
     bool swipeActive() const;
     qreal swipeDockSunk() const;
+    bool titlebarHovered() const;
 
     Q_INVOKABLE void show(int index);
     // The compositor sends no event when the count changes; whoever
@@ -58,6 +60,10 @@ class Desktops : public QObject
     void gapClosed();
     void screenNameChanged();
     void swipeChanged();
+    void titlebarHoveredChanged();
+
+  private slots:
+    void onClientTitlebarHover(const QString& output, bool hovered);
 
   private:
     void startWatching();
@@ -74,4 +80,5 @@ class Desktops : public QObject
     bool hasFullscreenOnCurrent = false;
     bool m_swipeActive = false;
     qreal m_swipeDockSunk = 0.0;
+    bool clientTitlebarHovered = false;
 };

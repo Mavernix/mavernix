@@ -1,11 +1,16 @@
 #include "desktops.hpp"
 
+#include <QDBusConnection>
 #include <QJsonArray>
 
 #include <cmath>
 
 Desktops::Desktops(QObject* parent) : QObject(parent)
 {
+    QDBusConnection::sessionBus().connect(QString(), QStringLiteral("/org/mavernix/Shell/FullscreenBar"),
+        QStringLiteral("org.mavernix.Shell.FullscreenBar"), QStringLiteral("TitlebarHover"), this,
+        SLOT(onClientTitlebarHover(QString, bool)));
+
     connect(&compositor, &CompositorSocket::connected, this, &Desktops::startWatching);
     connect(&compositor, &CompositorSocket::eventReceived, this, [this](const QJsonObject& event) {
         const QString name = event.value("event").toString();
@@ -90,6 +95,20 @@ bool Desktops::swipeActive() const
 qreal Desktops::swipeDockSunk() const
 {
     return m_swipeDockSunk;
+}
+
+bool Desktops::titlebarHovered() const
+{
+    return clientTitlebarHovered;
+}
+
+void Desktops::onClientTitlebarHover(const QString&, bool hovered)
+{
+    if (clientTitlebarHovered != hovered)
+    {
+        clientTitlebarHovered = hovered;
+        emit titlebarHoveredChanged();
+    }
 }
 
 void Desktops::startWatching()
