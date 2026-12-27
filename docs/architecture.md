@@ -1,61 +1,257 @@
-# How the desktop is put together
+# How Mavernix works, and how to add to it
 
-Mavernix is built from existing parts. [Wayfire](https://github.com/WayfireWM/wayfire) is the compositor, [Quickshell](https://quickshell.org) runs the shell, and Qt draws the desktop's own programs. Our code adds what none of them has: the panel, dock and overlays, a few compositor plugins, the session that ties it all together, and a theme format that every part reads.
+Mavernix is a desktop made of a few parts:
 
-## Three layers
+- [Wayfire](https://github.com/WayfireWM/wayfire) manages the windows. We add plugins to it.
+- [Quickshell](https://quickshell.org) runs our shell: the menu bar, the Dock, the app grid, notifications.
+- Python scripts start it all and turn config files into settings.
+- Qt draws our own programs, such as System Preferences and Setups.
 
-- **Code** builds the generic desktop parts: panel, dock, window frames, window overview, app grid, notifications, search. It knows nothing about any particular look.
-- **A theme** (`data/themes/NAME/theme.toml` and its pictures) holds everything about how things look: sizes, colours, fonts, pictures, sounds, and the kind, duration and curve of every animation. See [the theme format](themes/README.md).
-- **A desktop config** (`data/config/NAME.toml`, or one that comes with a look) holds behaviour and layout: which parts are shown and where, which side the window buttons go on, keys, gestures, and the programs in the dock. See [configuration](configuration.md).
-- **A feature** (`src/shell/features/`) is something the desktop can do, in one or more variants; a config with a `[setup]` table picks them. See [features and setups](features.md).
+## The idea
 
-One rule keeps these apart: you should be able to make a different desktop with a different theme and config, without touching the code. If there's something you can't express, the theme format or the config gets a new key. The code never learns about a specific theme.
+Four things are kept apart:
 
-## The parts
-
-| Folder | What it is | Language |
+| | Says | Is |
 |---|---|---|
-| `src/session/` | starts the desktop: turns a config and its theme into settings for the compositor and the shell, sets up the environment, then runs Wayfire | shell scripts, Python |
-| `src/compositor/` | Wayfire plugins: window frames drawn from the theme, the minimise effects and the pop of opening windows, pictures of single windows for the dock, touchpad gestures, keys that tile windows, shared edges between tiled windows, title bars kept out from under the menu bar, parts of the shell that stay put while desktops slide, sliding the desktop aside for the list of notifications, windows asking for attention, recording a shortcut, function keys left to games | C++ |
-| `src/shell/` | the panel, dock, desktop icons, menus, notifications, app grid, window overview, search, lock screen | QML, run by Quickshell |
-| `src/shell/native/` | a QML module for things QML can't do: application menus over D-Bus, file kinds, icons, folder watching, the compositor's socket | C++ |
-| `src/apps/settings/` | the settings window | C++, Qt Widgets |
-| `src/apps/app-store/` | the App Store: a window over a back end (`backend/`) that finds the apps an organisation publishes on GitHub and installs them for the user ([publishing an app](app-store.md)) | C++ with QML; Python |
-| `src/apps/theme-installer/` | the Theme Installer: a window on top of a back end (`backend/`) that makes a look's themes from an installer you own. Each look is a folder in `backend/looks/` ([looks](looks.md)) | C++ with QML; Python |
-| `data/` | what gets installed and read: configs, themes, looks for other programs, the sound pack | TOML, pictures |
-| `tests/` | the tests | C++, Python |
-| `dev/` | trying the desktop in a container, plus small tools that made some of the data | shell, Python |
+| **Theme** | how it looks | `theme.toml` and pictures |
+| **Feature** | what it can do | a folder with a `feature.toml` |
+| **Setup** | what belongs together | a config file: a theme and a choice of features |
+| **User** | what they changed | `~/.config/mavernix/NAME.json` |
 
-## How they talk
+Each one can change what the ones before it say, so the user always wins.
 
-1. **At login**, `start-desktop` reads the chosen desktop config and finds its theme. Then `configure-desktop` writes the session's state into `$XDG_RUNTIME_DIR/mavernix/`:
-   - `session.ini`: Wayfire's settings (`make_wayfire_config.py`). They load our plugins and tell them where the theme's folder is.
-   - `shell.json`: the config and the theme, for the shell and the programs (`make_shell_config.py`).
-   - toolkit themes for GTK and Qt programs, made from the theme's `[controls]` (`make_app_theme.py`).
-   - desktop entries for the desktop's own programs, and the environment for everything started in the session.
+**The code never asks which theme is running.** A new look is a value in the theme. A new behaviour is a feature. A test checks this.
 
-   Then it becomes Wayfire, and Wayfire starts the shell.
-2. **The shell and the programs** read `shell.json`. Its path is in `DESKTOP_SHELL_SETTINGS`. When you change something while the desktop runs (the dock's contents, anything in the settings window), it goes into your own file, `~/.config/mavernix/NAME.json`. That file is laid over the config at the next start, and the shell watches it.
-3. **The shell and the compositor** talk over Wayfire's IPC socket. The shell asks for things like window pictures and desktop switches, and the compositor's plugins report back.
-4. **Switching desktop** while the session runs (`mavernix-switch NAME`, or the Theme pane in the settings window) runs `configure-desktop` again and restarts the shell. The compositor rereads its settings on its own.
+## Folders
 
-## Where things are installed
+```
+src/
+  shell/              menu bar, Dock, app grid, search, lock screen    QML
+    shell.qml           puts all parts together; start reading here
+    features/           one folder for each feature                    TOML, QML
+    status/             the small icons in the menu bar                QML
+    native/             what QML can't do by itself                    C++
+  compositor/         Wayfire plugins, one folder each                 C++
+  session/            login, configs, features, setups                 Python, shell
+    make_wayfire_config.py   writes the settings for Wayfire
+    make_shell_config.py     writes the settings for the shell
+    features.py              reads the features
+    setups.py                makes, changes and lists setups
+    user_choices.py          adds what the user changed
+  apps/
+    settings/           System Preferences                             C++
+    setups/             the Setups window                              C++, QML
+    app-store/          the App Store                                  C++, QML, Python
+    theme-installer/    makes themes from an Apple installer           C++, QML, Python
+      backend/looks/      one folder for each look it can make
+data/
+  config/             setups that come with Mavernix                   TOML
+    plain.toml          the default settings, with comments
+  themes/plain/       the only theme in the repository
+docs/  tests/  dev/  packaging/
+```
 
-| Path | What |
+## What happens at login
+
+```
+start-desktop            picks the setup
+  └ configure-desktop    joins theme, setup and the user's changes, and writes:
+      ├ session.ini        for Wayfire
+      ├ shell.json         for the shell and our programs
+      └ looks for GTK and Qt programs
+  └ Wayfire              starts, loads our plugins, starts the shell
+      └ shell.qml        reads shell.json and shows the desktop
+```
+
+The files are written to `$XDG_RUNTIME_DIR/mavernix/`. The logs `login.log` and `session.log` are there too.
+
+- **The user changes something:** it is saved in `~/.config/mavernix/NAME.json`. The shell watches that file, so most changes show at once.
+- **The user switches the setup:** `mavernix-switch NAME` writes the files again and restarts the shell. Windows stay open.
+- **The shell needs something from Wayfire,** such as a picture of a window: it asks over Wayfire's socket.
+
+## I want to add…
+
+| | Where | You write |
+|---|---|---|
+| [a switch for a setting that exists](#a-switch) | `src/shell/features/NAME/` | TOML |
+| [another version of a feature](#another-version-of-a-feature) | the feature's folder | TOML, QML |
+| [a new part of the desktop](#a-new-part-of-the-desktop) | `src/shell/features/NAME/` and `shell.qml` | TOML, QML |
+| [something windows do](#something-windows-do) | `src/compositor/NAME/` | C++, Python, TOML |
+| [a theme](#a-theme) | a theme folder and a config | TOML, pictures |
+| [a setup](#a-setup) | `data/config/NAME.toml` | TOML |
+| [a theme made from an Apple installer](looks.md) | `looks/NAME/` | TOML, Python |
+| [an icon in the menu bar](panel-items.md) | `src/shell/status/` | QML, or only TOML |
+| [something only some people want](extensions.md) | an extension, outside this repository | QML |
+
+First ask: would somebody want it in one desktop and not in another? Then it is a feature. If it is simply better for everyone, just build it in.
+
+### A switch
+
+For a setting that is already in `plain.toml`. One file, no code. This is `src/shell/features/dock_magnification/feature.toml`:
+
+```toml
+api = 1
+title = "Magnification"
+summary = "Icons grow under the pointer."
+area = "Dock"                  # the heading in the Setups window
+since = "10.0"                 # the Mac OS X version it is from
+
+[variants.off]
+title = "Off"
+set = { dock = { magnification = false } }
+
+[variants.on]
+title = "On"
+set = { dock = { magnification = true } }
+```
+
+That's all. Setups shows it, saves it for each setup, and can restore it.
+
+### Another version of a feature
+
+The versions of a feature are its *variants*. To add one:
+
+1. Put your QML file in the feature's folder.
+2. Add it to the `feature.toml`:
+
+   ```toml
+   [variants.compact]
+   title = "Compact"
+   file = "Compact.qml"
+   ```
+
+3. Give it the same properties and functions as the other variants. Copy one of them to start.
+
+You can try this without changing Mavernix: [a variant of one's own](features.md#a-variant-of-ones-own).
+
+### A new part of the desktop
+
+1. Make `src/shell/features/NAME/` with a `feature.toml` and your QML file. Give it an `off` variant, and say which one is the `default`:
+
+   ```toml
+   default = "simple"
+
+   [variants.off]
+   title = "Off"
+   off = true
+
+   [variants.simple]
+   title = "On"
+   file = "Simple.qml"
+   ```
+
+2. Give it a place in `src/shell/shell.qml`. `given` is what your QML file gets:
+
+   ```qml
+   FeatureSlot {
+       id: myFeature
+       feature: "NAME"
+       features: features
+       given: ({ settings: shell.settings, choices: userChoices })
+   }
+   ```
+
+3. Does it need a key or a gesture? Add an action to `run()` in `shell.qml`, and name it under `[brings]` in the `feature.toml`. Then it goes away when the feature is off.
+
+Without step 2 nothing loads your file. A test tells you if you forget it.
+
+### Something windows do
+
+This takes the most steps, because Wayfire plugins are C++. A small one to copy is `shake-to-find`:
+
+1. **The plugin:** `src/compositor/NAME/`, with its options in `metadata/NAME.xml`. Add the folder to `src/compositor/meson.build`.
+2. **The setting:** add it to `data/config/plain.toml`, with a comment, and to [configuration.md](configuration.md).
+3. **The link between them:** in `src/session/make_wayfire_config.py`, load the plugin if the setting is on. See `shake_to_find_plugins()` and where it is called.
+4. **The switch:** a `feature.toml`, as [above](#a-switch).
+
+### A theme
+
+Start from a theme that exists and change only what you want. No build is needed:
+
+1. Write `~/.local/share/mavernix/themes/my-theme/theme.toml`:
+
+   ```toml
+   based_on = "plain"
+
+   [theme]
+   name = "My Theme"
+   format = 0
+
+   [panel]
+   background = { gradient = ["#c04040", "#902020"] }
+   ```
+
+2. Write `~/.local/share/mavernix/config/my-theme.toml`, so that it can be picked:
+
+   ```toml
+   based_on = "plain"
+   theme = "my-theme"
+
+   [setup]
+   title = "My Theme"
+   description = "Red on top."
+   ```
+
+3. Check it with `mavernix-check-theme ~/.local/share/mavernix/themes/my-theme`, which finds misspelt keys.
+4. Use it with `mavernix-switch my-theme`, or pick it in Setups.
+
+All keys are in [the theme format](themes/README.md). Is a key missing that you need? Add it to the code with a plain fallback, and to those documents.
+
+### A setup
+
+A setup says only what is different from the one it is based on:
+
+```toml
+based_on = "sea-lion"
+
+[setup]
+title = "Sea Lion Remix"
+description = "The look of 10.9 with the Today view of 10.10."
+
+[features]
+notification_center = "today"
+
+[dock]
+magnification = true
+```
+
+In `data/config/` it comes with Mavernix. In `~/.local/share/mavernix/config/` it is only yours. You don't have to write one by hand: Setups makes, exports and imports them.
+
+## Rules
+
+- It works with the `plain` theme.
+- Off means gone: no icon, no key, nothing loaded.
+- No Apple files in the repository.
+- New behaviour comes with a test. Most are in `tests/test_session_config.py`.
+
+More in [CONTRIBUTING.md](../CONTRIBUTING.md) and [features and setups](features.md).
+
+## Try it
+
+```sh
+dev/run-in-container        # builds it and opens the desktop in a window
+dev/run-in-container shell  # after a change in src/shell/: takes seconds
+dev/run-in-container stop
+```
+
+Something doesn't show up? Look in `dev/out/state/login.log` first. It names features and files with mistakes.
+
+## Where it ends up
+
+| Installed | What |
 |---|---|
-| `PREFIX/lib/mavernix/session/` | the session's scripts, plus `paths.sh` and `paths.py`. Meson writes those two, and they tell the scripts where everything else is |
-| `PREFIX/lib/mavernix/bin/` | the desktop's own programs, put on the session's `PATH` |
-| `PREFIX/lib/mavernix/wayfire/` | the compositor plugins |
-| `PREFIX/lib/mavernix/qml/` | the shell's native module |
-| `PREFIX/share/mavernix/` | the shell's QML, the programs' QML, configs, themes, looks, sounds, the plugins' option descriptions |
-| `PREFIX/share/wayland-sessions/mavernix.desktop` | the entry on the login screen |
+| `PREFIX/share/mavernix/` | the shell, configs, themes |
+| `PREFIX/lib/mavernix/session/` | the scripts |
+| `PREFIX/lib/mavernix/wayfire/` | the Wayfire plugins |
+| `PREFIX/lib/mavernix/bin/` | our programs |
+| `PREFIX/lib/mavernix/qml/` | the shell's C++ part |
 
-## The user's files
-
-| Path | What |
+| The user's | What |
 |---|---|
-| `~/.config/mavernix/desktop` | which desktop starts |
-| `~/.config/mavernix/NAME.json` | what the user changed in desktop NAME |
-| `~/.config/mavernix/extensions/` | the user's extensions |
-| `~/.local/share/mavernix/apps/` | the apps installed from the App Store, each with a desktop entry in `~/.local/share/applications/` |
-| `~/.local/share/mavernix/themes/` | the user's themes, including the imported Sea Lion theme. These are checked before the installed ones |
+| `~/.config/mavernix/desktop` | which setup starts |
+| `~/.config/mavernix/NAME.json` | what they changed in setup NAME |
+| `~/.config/mavernix/features/` | their own variants and switches |
+| `~/.config/mavernix/extensions/` | their extensions |
+| `~/.local/share/mavernix/config/` | their setups, and those of imported themes |
+| `~/.local/share/mavernix/themes/` | imported themes and their own |
+| `~/.local/share/mavernix/apps/` | programs from the App Store |
