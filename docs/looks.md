@@ -47,6 +47,20 @@ A `tool` is a Python script in the look's own folder or, if there is none of tha
 
 When you drop a file on the Theme Installer, it checks it against every look's `recognise` list. That takes a second or two, because it only needs the image's list of files.
 
+## Pictures at double size
+
+An older system's pictures come in one size only, and would be soft on a dense screen. As a last step, `enlarge.py` makes an `@2x` picture for each that has none:
+
+```toml
+[[make]]
+stage = "double-size"
+what = "Pictures for dense screens"
+tool = "enlarge.py"
+arguments = ["{themes}/NAME/images", "--repeating", "stripes.png"]
+```
+
+Textures are named after `--repeating`, so that they still join themselves. What can be drawn from measurements instead, such as lines, stripes and plain shapes, is better drawn in both sizes by the look's own script: `enlarge.py` leaves pictures alone that already have an `@2x` version.
+
 ## Checking the installer
 
 `needed-files.txt` lists every file the look takes, with its SHA-256. The import checks each file as it comes out of the installer:
