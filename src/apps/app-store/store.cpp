@@ -101,8 +101,8 @@ void Store::refresh()
         refresh_again = true;
         return;
     }
-    catalog_process =
-        startBackEnd({QStringLiteral("catalog"), organisation, topic, extensions_repository, apps_repository});
+    catalog_process = startBackEnd({QStringLiteral("catalog"), QStringLiteral("--system"), organisation, topic,
+        extensions_repository, apps_repository});
     emit loadingChanged();
 
     QProcess* process = catalog_process;
@@ -137,14 +137,81 @@ void Store::refresh()
     });
 }
 
+void Store::searchRemote(const QString& query)
+{
+    if (search_process != nullptr)
+    {
+        search_process->kill();
+        search_process = nullptr;
+    }
+    const QString trimmed = query.trimmed();
+    if (trimmed.size() < 2)
+    {
+        if (!remote_search_list.isEmpty())
+        {
+            remote_search_list.clear();
+            emit remoteSearchChanged();
+        }
+        return;
+    }
+    search_process = startBackEnd({QStringLiteral("search"), trimmed});
+    QProcess* process = search_process;
+    connect(process, &QProcess::finished, this, [this, process]() {
+        if (search_process == process)
+        {
+            search_process = nullptr;
+        }
+        QByteArray output = process->readAllStandardOutput();
+        const QList<QVariantMap> reports = take_reports(output);
+        const QVariantMap report = reports.isEmpty() ? QVariantMap() : reports.last();
+        if (report.value(QStringLiteral("event")).toString() == QLatin1String("search"))
+        {
+            remote_search_list = report.value(QStringLiteral("apps")).toList();
+            emit remoteSearchChanged();
+        }
+    });
+}
+
 void Store::install(const QString& name)
 {
-    queue({QStringLiteral("install"), name});
+    queue({QStringLiteral("install"), name, {}});
+}
+
+void Store::update(const QString& name)
+{
+    if (name.contains(QLatin1Char(':')))
+    {
+        queue({QStringLiteral("update"), name, {}});
+    }
+    else
+    {
+        install(name);
+    }
+}
+
+void Store::updateAll(const QStringList& names)
+{
+    QStringList system_pkgs;
+    for (const QString& name : names)
+    {
+        if (name.contains(QLatin1Char(':')))
+        {
+            system_pkgs << name;
+        }
+        else
+        {
+            install(name);
+        }
+    }
+    if (!system_pkgs.isEmpty())
+    {
+        queue({QStringLiteral("update_all"), system_pkgs.first(), system_pkgs});
+    }
 }
 
 void Store::remove(const QString& name)
 {
-    queue({QStringLiteral("remove"), name});
+    queue({QStringLiteral("remove"), name, {}});
 }
 
 void Store::open(const QString& name)
@@ -155,7 +222,8 @@ void Store::open(const QString& name)
         if (details.value(QStringLiteral("name")).toString() == name)
         {
             const QString command = details.value(QStringLiteral("installed_command")).toString();
-            if (command.isEmpty() || !QProcess::startDetached(command, {}))
+            const QStringList parts = QProcess::splitCommand(command);
+            if (parts.isEmpty() || !QProcess::startDetached(parts.first(), parts.mid(1)))
             {
                 log(QStringLiteral("could not start %1 (%2)").arg(name, command));
             }
@@ -197,10 +265,24 @@ void Store::startNextJob()
         running_job.action == QLatin1String("remove") ? QStringLiteral("removing") : QStringLiteral("downloading"));
     log(QStringLiteral("%1 %2").arg(running_job.action, running_job.name));
 
-    const QStringList arguments = running_job.action == QLatin1String("install")
-                                      ? QStringList{QStringLiteral("install"), organisation, topic, running_job.name,
-                                            extensions_repository, apps_repository}
-                                      : QStringList{QStringLiteral("remove"), running_job.name};
+    QStringList arguments;
+    if (running_job.action == QLatin1String("install"))
+    {
+        arguments = {QStringLiteral("install"), organisation, topic, running_job.name,
+            extensions_repository, apps_repository};
+    }
+    else if (running_job.action == QLatin1String("update"))
+    {
+        arguments = {QStringLiteral("update"), running_job.name};
+    }
+    else if (running_job.action == QLatin1String("update_all"))
+    {
+        arguments = QStringList{QStringLiteral("update_all")} + running_job.names;
+    }
+    else
+    {
+        arguments = {QStringLiteral("remove"), running_job.name};
+    }
     job_process = startBackEnd(arguments);
     connect(job_process, &QProcess::readyReadStandardOutput, this, [this]() {
         unread_report += job_process->readAllStandardOutput();

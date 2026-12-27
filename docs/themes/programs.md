@@ -179,9 +179,16 @@ app_store_small   = { family = "DejaVu Sans", size = 11 }               # catego
 app_store_button  = { family = "DejaVu Sans", size = 10, bold = true }  # GET, OPEN and the like
 
 [app_store]
+layout = "toolbar"                   # optional: "toolbar" or "sidebar"
 width = 960                          # the window's size when it opens
 height = 660
 background = "#ffffff"
+sidebar_bg = "#ececef"               # optional: sidebar fill (supports alpha for blur)
+sidebar_border = "#d0d0d4"           # optional: divider beside the sidebar
+sidebar_selection = "#d4d4d8"        # optional: active sidebar row fill
+card_bg = "#f4f4f6"                  # optional: featured hero/card fill
+card_border = "#dcdce0"              # optional: featured hero/card border
+accent_color = "#007aff"             # optional: accent colour in sidebar layout
 text_color = "#202020"
 heading_color = "#202020"            # the headings over parts of a page
 secondary_text_color = "#808080"     # categories, versions, the Information labels

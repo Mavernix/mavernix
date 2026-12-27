@@ -1551,27 +1551,47 @@ button_disabled = {{ image = "images/controls/button-small-disabled.png", slice 
 button_disabled_text_color = "{palette["disabled_text"]}"
 
 [app_store]
-width = 1000
-height = 650
+layout = "sidebar"
+width = 1040
+height = 680
 background = "{palette["window_bg"]}"
+sidebar_bg = "{"#26262ab8" if is_dark else "#ececefb8"}"
+sidebar_border = "{palette["border"]}"
+sidebar_selection = "{"#ffffff1e" if is_dark else "#00000016"}"
+card_bg = "{"#2a2a2e" if is_dark else "#f6f6f8"}"
+card_border = "{palette["border"]}"
+accent_color = "{accent}"
 text_color = "{palette["text"]}"
 heading_color = "{palette["secondary_text"]}"
 secondary_text_color = "{palette["secondary_text"]}"
 failure_text_color = "#c03030"
 separator_color = "{palette["border"]}"
-side_margin = 20
+side_margin = 24
 toolbar = {{ gradient = ["{palette["toolbar_top"]}", "{palette["toolbar_bottom"]}"] }}
 toolbar_inactive = {{ gradient = ["{palette["toolbar_inactive_top"]}", "{palette["toolbar_inactive_bottom"]}"] }}
 toolbar_border_color = "{palette["toolbar_line"]}"
 toolbar_border_color_inactive = "{palette["toolbar_line_inactive"]}"
 toolbar_margin = 8
+toolbar_height = 33
+toolbar_controls_top = 2
+tab_height = 22
+tab_padding = 10
+tab_selected_text_color = "{palette["text"]}"
+tab_selected = {{ color = "{"#ffffff1e" if is_dark else "#00000018"}", radius = 4 }}
 back_forward_size = [53, 23]
+back_forward = {{ color = "{palette["button_bg"]}", radius = 4, border = {{ color = "{palette["button_border"]}", width = 1 }} }}
+back_forward_pressed = {{ color = "{palette["button_pressed"]}", radius = 4, border = {{ color = "{palette["button_border"]}", width = 1 }} }}
+back_forward_inactive = {{ color = "{palette["control_fill"]}", radius = 4, border = {{ color = "{palette["border"]}", width = 1 }} }}
+back_forward_separator = {{ color = "{palette["button_border"]}" }}
+back_forward_separator_width = 1
+back_forward_separator_inset = [2, 2]
 arrow_color = "{palette["text"]}"
-search_field_size = [148, 23]
+search_field_size = [180, 26]
+search_field = {{ color = "{palette["control_fill"]}", radius = 6, border = {{ color = "{palette["button_border"]}", width = 1 }} }}
 search_text_color = "{palette["text"]}"
 tab_text_color = "{palette["text"]}"
-badge = {{ color = "#00000000" }}
-badge_text_color = "{accent}"
+badge = {{ color = "{accent}", radius = 9 }}
+badge_text_color = "#ffffff"
 heading_height = 30
 tile_width = 245
 tile_height = 108
@@ -1579,11 +1599,11 @@ tile_icon_size = 64
 page_icon_size = 128
 information_width = 190
 screenshot_height = 340
-row_height = 64
-row_icon_size = 40
-button_height = 22
-small_button_height = 15
-button_padding = 10
+row_height = 68
+row_icon_size = 44
+button_height = 24
+small_button_height = 22
+button_padding = 12
 button = {{ color = "{palette["button_bg"]}", radius = 4, border = {{ color = "{palette["button_border"]}", width = 1 }} }}
 button_pressed = {{ color = "{palette["button_pressed"]}", radius = 4 }}
 button_text_color = "{palette["text"]}"
@@ -1592,7 +1612,6 @@ button_confirm_pressed = {{ color = "{accent}", radius = 4 }}
 button_confirm_text_color = "{palette["accent_text"]}"
 progress_track = {{ color = "{palette["control_fill"]}", radius = 3 }}
 progress_bar = {{ color = "{accent}", radius = 3 }}
-{make_theme.APP_STORE_STAND_INS}
 
 [theme_installer]
 width = 640

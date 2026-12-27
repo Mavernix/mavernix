@@ -25,6 +25,7 @@ import time
 
 import bundles
 import catalog
+import pkg_sources
 import web
 
 # The window redraws its progress bar at most this often.
@@ -88,6 +89,9 @@ def apps_with_installed_versions(apps):
         offered |= set(records)
     apps.sort(key=lambda app: app["title"].lower())
     for app in apps:
+        app.setdefault("source", "mavernix")
+        app.setdefault("source_label", "Mavernix")
+        app.setdefault("rating", 0.0)
         record = installed[app["kind"]].get(app["name"])
         app["installed_version"] = record["version"] if record else ""
         app["installed_command"] = bundles.installed_command(app["name"], record) if record and app["kind"] == "app" else ""
@@ -95,15 +99,6 @@ def apps_with_installed_versions(apps):
 
 
 def install(organisation, topic, name, extensions_repository="", apps_repository=""):
-    offered, problem = find_everything(organisation, topic, extensions_repository, apps_repository)
-    offered, left_out = without_missing_themes(offered)
-    apps = {app["name"]: app for app in offered}
-    if name in left_out:
-        raise web.StoreProblem(f"{name} needs the {' or '.join(left_out[name])} theme, which isn't installed.")
-    if name not in apps:
-        # Better the reason something wasn't read than "not offered".
-        raise web.StoreProblem(problem or f"{name} isn't offered in the App Store (anymore).")
-
     last_report = 0.0
 
     def on_progress(step, fraction):
@@ -113,12 +108,51 @@ def install(organisation, topic, name, extensions_repository="", apps_repository
             report("progress", step=step, fraction=round(min(fraction, 1.0), 3))
             last_report = now
 
+    if ":" in name:
+        pkg_sources.install_system_package(name, on_progress)
+        return
+
+    offered, problem = find_everything(organisation, topic, extensions_repository, apps_repository)
+    offered, left_out = without_missing_themes(offered)
+    apps = {app["name"]: app for app in offered}
+    if name in left_out:
+        raise web.StoreProblem(f"{name} needs the {' or '.join(left_out[name])} theme, which isn't installed.")
+    if name not in apps:
+        # Better the reason something wasn't read than "not offered".
+        raise web.StoreProblem(problem or f"{name} isn't offered in the App Store (anymore).")
+
     bundles.install(apps[name], on_progress)
 
 
 def main(arguments):
-    command, *rest = arguments or [""]
-    if command == "catalog" and len(rest) in (2, 3, 4):
+    include_system = "--system" in arguments
+    args = [arg for arg in arguments if arg != "--system"]
+    command, *rest = args or [""]
+    if command == "update_all":
+        last_report = 0.0
+
+        def on_progress(step, fraction):
+            nonlocal last_report
+            now = time.monotonic()
+            if step != "downloading" or now - last_report >= PROGRESS_INTERVAL_SECONDS:
+                report("progress", step=step, fraction=round(min(fraction, 1.0), 3))
+                last_report = now
+
+        pkg_sources.update_all_system(rest, on_progress)
+        report("done")
+    elif command == "update" and len(rest) == 1:
+        last_report = 0.0
+
+        def on_progress(step, fraction):
+            nonlocal last_report
+            now = time.monotonic()
+            if step != "downloading" or now - last_report >= PROGRESS_INTERVAL_SECONDS:
+                report("progress", step=step, fraction=round(min(fraction, 1.0), 3))
+                last_report = now
+
+        pkg_sources.update_system_package(rest[0], on_progress)
+        report("done")
+    elif command == "catalog" and len(rest) in (2, 3, 4):
         # Without GitHub (offline, or past its limit) the installed apps still
         # show, so they can be opened and removed.
         try:
@@ -128,13 +162,22 @@ def main(arguments):
         offered, left_out = without_missing_themes(offered)
         for name, needed in left_out.items():
             print(f"app-store: leaving out {name} until the theme {' or '.join(needed)} is installed", file=sys.stderr)
-        report("catalog", apps=apps_with_installed_versions(offered), problem=problem)
+        combined = apps_with_installed_versions(offered)
+        if include_system:
+            combined.extend(pkg_sources.load_system_catalog())
+            combined.sort(key=lambda app: app["title"].lower())
+        report("catalog", apps=combined, problem=problem)
     elif command == "install" and len(rest) in (3, 4, 5):
         install(*rest)
         report("done")
     elif command == "remove" and len(rest) == 1:
-        bundles.remove(*rest)
+        if ":" in rest[0]:
+            pkg_sources.remove_system_package(rest[0], lambda step, frac: report("progress", step=step, fraction=round(frac, 3)))
+        else:
+            bundles.remove(*rest)
         report("done")
+    elif command == "search" and len(rest) == 1:
+        report("search", apps=pkg_sources.search_aur(rest[0]))
     else:
         print(__doc__, file=sys.stderr)
         return 2
