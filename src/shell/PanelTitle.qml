@@ -47,6 +47,7 @@ Item {
     signal scrolled(real notches)
 
     readonly property bool open: panel.openTitle === title
+    readonly property bool hovered: titleArea.containsMouse
     // Set by a title that opened something other than a menu.
     property bool held: false
     // Its menu, open or still fading out, or something else it opened.
@@ -120,6 +121,7 @@ Item {
     }
 
     MouseArea {
+        id: titleArea
         x: -title.boxOverhang
         width: title.width + 2 * title.boxOverhang
         y: -title.itemRow.y

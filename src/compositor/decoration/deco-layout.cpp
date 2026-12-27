@@ -109,6 +109,7 @@ wf::geometry_t decoration_layout_t::create_buttons(int width, int)
             button_geometry, damage_callback, theme));
         this->layout_areas.back()->as_button().set_button_type(type);
         const bool disabled = (fixed_size && (type == BUTTON_TOGGLE_MAXIMIZE)) ||
+            (fullscreen_mode && (type == BUTTON_MINIMIZE)) ||
             ((type == BUTTON_MINIMIZE) && !(theme.button_flags & BUTTON_MINIMIZE));
         this->layout_areas.back()->as_button().set_enabled(!disabled);
 
@@ -169,7 +170,7 @@ void decoration_layout_t::resize(int width, int height)
 
     // Resize strips first: find_area_at takes the first match, so they win
     // over the title bar.
-    if (!fixed_size)
+    if (!fixed_size && !fullscreen_mode)
     {
         create_resize_areas(width, height);
     }
@@ -299,7 +300,7 @@ decoration_layout_t::action_response_t decoration_layout_t::handle_motion(
     // and the least finger movement would drag the window away.
     auto pressed_area = is_grabbed ? find_area_at(grab_origin) : nullptr;
     if (pressed_area && (pressed_area->get_type() & DECORATION_AREA_MOVE_BIT) &&
-        !double_click_at_release)
+        !double_click_at_release && !fullscreen_mode)
     {
         is_grabbed = false;
         return {DECORATION_ACTION_MOVE, 0};
@@ -360,6 +361,10 @@ decoration_layout_t::action_response_t decoration_layout_t::handle_press_event(
     {
         double_click_at_release = false;
         is_grabbed = false;
+        if (fullscreen_mode)
+        {
+            return {DECORATION_ACTION_NONE, 0};
+        }
         if (button == BTN_LEFT)
         {
             // "maximize", "minimize", or anything else for nothing.
@@ -400,6 +405,11 @@ decoration_layout_t::action_response_t decoration_layout_t::handle_press_event(
                   case BUTTON_TOGGLE_MAXIMIZE:
                     if (button == BTN_LEFT)
                     {
+                        if (fullscreen_mode)
+                        {
+                            return {DECORATION_ACTION_TOGGLE_FULLSCREEN, 0};
+                        }
+
                         return {DECORATION_ACTION_MAXIMIZE_BUTTON, 0};
                     } else if (button == BTN_MIDDLE)
                     {
@@ -525,6 +535,17 @@ void decoration_layout_t::set_fixed_size(bool is_fixed)
     this->fixed_size = is_fixed;
     resize(frame_width, frame_height);
     damage_callback({0.0, 0.0, (double)frame_width, (double)frame_height});
+}
+
+void decoration_layout_t::set_fullscreen(bool is_fullscreen)
+{
+    if (this->fullscreen_mode == is_fullscreen)
+    {
+        return;
+    }
+
+    this->fullscreen_mode = is_fullscreen;
+    resize(frame_width, frame_height);
 }
 
 void decoration_layout_t::handle_focus_lost()
