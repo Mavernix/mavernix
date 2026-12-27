@@ -182,6 +182,9 @@ QtObject {
             shown.sort(byName)
         }
 
+        const subfolders = wanted.map(subfolder => ({ name: subfolder.name, path: "",
+                                                      icon: subfolder.icon ?? "folder",
+                                                      genericIcon: "folder", entries: [] }))
         const top = []
         for (const entry of shown) {
             const asEntry = { name: name(entry), path: entry.id, icon: icons.nameFor(entry),

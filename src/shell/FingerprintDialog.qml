@@ -55,9 +55,6 @@ PanelWindow {
         if (rel !== "" && themeDirectory !== "") {
             return "file://" + themeDirectory + "/" + rel
         }
-        if (themeDirectory !== "") {
-            return "file://" + themeDirectory + "/images/dialog/fingerprint.png"
-        }
         return ""
     }
     readonly property bool showFingerprintBadge: (request?.fingerprintAvailable ?? false)
