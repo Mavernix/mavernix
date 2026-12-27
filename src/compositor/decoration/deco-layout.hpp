@@ -71,6 +71,8 @@ enum decoration_layout_action_t
     DECORATION_ACTION_MINIMIZE                 = 5,
     DECORATION_ACTION_TOGGLE_MAXIMIZE_VERTICAL = 6,
     DECORATION_ACTION_TOGGLE_MAXIMIZE_HORIZONTAL = 7,
+    /* What the option "maximize_button" says, or with Alt held the other */
+    DECORATION_ACTION_MAXIMIZE_BUTTON          = 8,
 };
 
 class decoration_theme_t;

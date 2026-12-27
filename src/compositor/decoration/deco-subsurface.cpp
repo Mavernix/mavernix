@@ -13,6 +13,7 @@
 
 #include <wayfire/nonstd/wlroots.hpp>
 #include <wayfire/output.hpp>
+#include <wayfire/seat.hpp>
 #include <wayfire/opengl.hpp>
 #include <wayfire/core.hpp>
 #include <wayfire/view-transform.hpp>
@@ -579,6 +580,8 @@ class simple_decoration_node_t : public wf::scene::node_t, public wf::pointer_in
         handle_action(layout.handle_press_event(ev.state == WL_POINTER_BUTTON_STATE_PRESSED, ev.button));
     }
 
+    wf::option_wrapper_t<std::string> maximize_button{"themed-decoration/maximize_button"};
+
     void toogle_maximize_all_edges(std::shared_ptr<wf::toplevel_view_interface_t> view,
         uint32_t edges_to_switch)
     {
@@ -621,6 +624,19 @@ class simple_decoration_node_t : public wf::scene::node_t, public wf::pointer_in
 
               case wf::decor::DECORATION_ACTION_TOGGLE_MAXIMIZE:
                 return toogle_maximize_all_edges(view, wf::TILED_EDGES_ALL);
+
+              case wf::decor::DECORATION_ACTION_MAXIMIZE_BUTTON:
+              {
+                const std::string wanted = maximize_button;
+                const bool other = wf::get_core().seat->get_keyboard_modifiers() & WLR_MODIFIER_ALT;
+                if ((wanted == "full_screen") != other)
+                {
+                    return wf::get_core().default_wm->fullscreen_request(view, view->get_output(),
+                        !view->pending_fullscreen());
+                }
+
+                return toogle_maximize_all_edges(view, wf::TILED_EDGES_ALL);
+              }
 
               case wf::decor::DECORATION_ACTION_TOGGLE_MAXIMIZE_VERTICAL:
                 return toogle_maximize_edges(view, WLR_EDGE_TOP | WLR_EDGE_BOTTOM);

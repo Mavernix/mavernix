@@ -125,6 +125,14 @@ PanelWindow {
     readonly property bool translucentMenuBar:
         choices?.value("panel", "translucent_menu_bar") ?? layout.translucent_menu_bar ?? false
 
+    // A translucent bar is meant for the desktop's picture; over a window its
+    // text would show through.
+    Rectangle {
+        anchors.fill: background
+        visible: panel.overWindow
+        color: ThemeValues.color(panel.looks.text_color).hslLightness < 0.5 ? "#d6d6d6" : "#1c1c1c"
+    }
+
     Fill {
         id: background
         fill: panel.looks.background
@@ -199,7 +207,7 @@ PanelWindow {
     PanelItems {
         anchors {
             right: parent.right
-            rightMargin: panel.looks.edge_padding
+            rightMargin: leave.active ? leave.width + 6 : panel.looks.edge_padding
             top: background.top
             bottom: background.bottom
         }
@@ -208,7 +216,21 @@ PanelWindow {
     }
 
     Loader {
-        active: panel.looks.shadow !== undefined && !panel.concealed
+        id: leave
+        active: panel.overWindow
+        anchors {
+            right: parent.right
+            top: background.top
+            bottom: background.bottom
+        }
+        sourceComponent: LeaveFullScreen {
+            bar: panel
+            application: panel.fullScreen.application
+        }
+    }
+
+    Loader {
+        active: panel.looks.shadow !== undefined && !panel.concealed && !panel.overWindow
         sourceComponent: PanelShadow {
             screen: panel.screen
             forPanel: panel

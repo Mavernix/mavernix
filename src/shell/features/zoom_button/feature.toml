@@ -1,0 +1,14 @@
+api = 1
+title = "Zoom Button"
+summary = "What the green button does. With Alt held it does the other."
+area = "Windows"
+
+[variants.zoom]
+title = "Zoom"
+summary = "The window fills the desktop, and shrinks back."
+set = { window = { maximize_button = "maximize" } }
+
+[variants.full_screen]
+title = "Full screen"
+since = "10.10"
+set = { window = { maximize_button = "full_screen" } }

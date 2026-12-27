@@ -24,6 +24,11 @@
 			<_long>What pressing a window's title bar twice in quick succession does: maximize (and back), minimize, or none.</_long>
 			<default>maximize</default>
 		</option>
+		<option name="maximize_button" type="string">
+			<_short>Maximize button</_short>
+			<_long>What the button named maximize does: maximize (and back) or full_screen. With Alt held it does the other.</_long>
+			<default>maximize</default>
+		</option>
 		<option name="resize_grip" type="int">
 			<_short>Resize strip</_short>
 			<_long>How far outside a window's edge a press still takes hold of the edge to resize it. Below 0 for the theme's own value.</_long>

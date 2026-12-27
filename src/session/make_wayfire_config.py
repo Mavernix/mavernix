@@ -134,6 +134,10 @@ def decoration_section(config, theme_dir):
         fail(f'window.title_double_click is "{double_click}"; '
              'it must be "maximize", "minimize" or "none"')
 
+    maximize_button = window.get("maximize_button", "maximize")
+    if maximize_button not in ("maximize", "full_screen"):
+        fail(f'window.maximize_button is "{maximize_button}"; it must be "maximize" or "full_screen"')
+
     # -1: the theme's own resize strip.
     resize_reach = int(window.get("resize_reach", -1))
 
@@ -150,6 +154,7 @@ def decoration_section(config, theme_dir):
         f"button_side = {side}",
         f"button_order = {' '.join(order)}",
         f"title_double_click = {double_click}",
+        f"maximize_button = {maximize_button}",
         f"resize_grip = {resize_reach}",
         f"joined_views = {joined_views}",
     ]

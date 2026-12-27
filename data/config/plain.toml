@@ -32,6 +32,9 @@ button_side = "right"
 button_order = ["minimize", "maximize", "close"]
 # Double click on a title bar: "maximize" (and back), "minimize" or "none".
 title_double_click = "maximize"
+# The maximize button: "maximize" (and back) or "full_screen". With Alt held
+# it does the other.
+maximize_button = "maximize"
 
 # A window dragged to a side takes that half, to a corner that quarter, to
 # the top the whole screen. The distances are in pixels from the edge.
