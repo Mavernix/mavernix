@@ -18,6 +18,7 @@ class Desktops : public QObject
     Q_PROPERTY(QString screenName READ screenName WRITE setScreenName NOTIFY screenNameChanged)
     Q_PROPERTY(QVariantList fullscreenSpaces READ fullscreenSpaces NOTIFY changed)
     Q_PROPERTY(bool currentHasFullscreen READ currentHasFullscreen NOTIFY changed)
+    Q_PROPERTY(bool authoritativeFullscreen READ authoritativeFullscreen NOTIFY fullscreenStateChanged)
     Q_PROPERTY(bool swipeActive READ swipeActive NOTIFY swipeChanged)
     Q_PROPERTY(qreal swipeDockSunk READ swipeDockSunk NOTIFY swipeChanged)
     Q_PROPERTY(bool titlebarHovered READ titlebarHovered NOTIFY titlebarHoveredChanged)
@@ -32,6 +33,7 @@ class Desktops : public QObject
     void setScreenName(const QString& name);
     QVariantList fullscreenSpaces() const;
     bool currentHasFullscreen() const;
+    bool authoritativeFullscreen() const;
     bool swipeActive() const;
     qreal swipeDockSunk() const;
     bool titlebarHovered() const;
@@ -58,6 +60,7 @@ class Desktops : public QObject
 
   signals:
     void changed();
+    void fullscreenStateChanged();
     void gapClosed();
     void screenNameChanged();
     void swipeChanged();
@@ -80,6 +83,7 @@ class Desktops : public QObject
     QString targetScreenName;
     QVariantList fullscreenSpaceList;
     bool hasFullscreenOnCurrent = false;
+    bool hasAuthoritativeFullscreen = false;
     bool m_swipeActive = false;
     qreal m_swipeDockSunk = 0.0;
     bool fullscreenTitlebarHovered = false;

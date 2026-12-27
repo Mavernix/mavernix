@@ -45,7 +45,11 @@ PanelWindow {
     // Lets the compositor tell this surface from the shell's others.
     WlrLayershell.namespace: "mavernix-dock"
 
-    readonly property bool fullscreenApplication: dockDesktops.currentHasFullscreen || (fullScreen?.active ?? false)
+    readonly property bool fullscreenApplication: dockDesktops.authoritativeFullscreen
+        ? dockDesktops.currentHasFullscreen
+        : ToplevelManager.toplevels.values.some(window =>
+            window.fullscreen && window.activated
+            && window.screens.some(screen => screen.name === dock.screen?.name))
     visible: keepShown.canShow
     KeepShown {
         id: keepShown
@@ -992,6 +996,14 @@ PanelWindow {
     // With [dock] autohide or a fullscreen window, the dock sinks below the
     // screen's edge until the pointer reaches it; waits and motion are the
     // theme's [animation.dock_hide].
+    property bool switchingScreen: false
+    onScreenChanged: {
+        if (switchingScreen) {
+            sunkAnim.stop()
+            dock.sunk = 1.0
+            dock.sunkTarget = 1.0
+        }
+    }
 
     Desktops {
         id: dockDesktops
@@ -1021,15 +1033,15 @@ PanelWindow {
     }
     // What keeps the dock in view: the pointer, a menu or folder, a drag, a
     // resize, or the shell raising it.
-    readonly property bool keptInView: (!hidesItself && !overWindow && !fullscreenApplication) || pointerInside || atScreenEdge.hovered
-        || edgeMouse.containsMouse
-        || menuIndex >= 0 || folderIndex >= 0 || dragged !== null || draggedIconSize > 0 || raised
+    readonly property bool keptInView: !switchingScreen && ((!hidesItself && !fullscreenApplication)
+        || pointerInside || atScreenEdge.hovered || edgeMouse.containsMouse
+        || menuIndex >= 0 || folderIndex >= 0 || dragged !== null || draggedIconSize > 0 || raised)
     property bool inView: true
     onKeptInViewChanged: {
         if (dockDesktops.swipeActive || dock.holdingSwipeTarget) {
             return
         }
-        if (wasFullscreen || fullscreenTransitioning) {
+        if (switchingScreen || wasFullscreen || fullscreenTransitioning) {
             wasFullscreen = false
             fullscreenTransitioning = false
             comingOrGoing.stop()
@@ -1047,12 +1059,14 @@ PanelWindow {
     // Behavior binding) so it always starts from the exact current position
     // and can never jump or pop up/down at the end of a swipe.
     property real sunk: 0
+    property real sunkTarget: 0
     property bool holdingSwipeTarget: false
     property real swipeStartSunk: -1
+    property int swipeOriginDesktop: -1
     property double swipeStartMs: 0
     Timer {
         id: postSwipeHold
-        interval: 600
+        interval: 350
         onTriggered: {
             dock.holdingSwipeTarget = false
             comingOrGoing.stop()
@@ -1070,16 +1084,23 @@ PanelWindow {
         if (Math.abs(dock.sunk - target) < 0.002) {
             sunkAnim.stop()
             dock.sunk = target
+            dock.sunkTarget = target
             return
         }
-        sunkAnim.stop()
-        sunkAnim.from = dock.sunk
-        sunkAnim.to = target
-        sunkAnim.duration = fromSwipe
+        if (sunkAnim.running && Math.abs(dock.sunkTarget - target) < 0.002) {
+            return
+        }
+        const baseDuration = fromSwipe
             ? Math.max(dock.hideMotion.duration_ms ?? 220, 260)
             : ((dock.fullscreenApplication || dock.wasFullscreen)
                 ? Math.max(dock.hideMotion.duration_ms ?? 220, 380)
                 : (dock.hideMotion.duration_ms ?? 220))
+        const dist = Math.abs(target - dock.sunk)
+        dock.sunkTarget = target
+        sunkAnim.stop()
+        sunkAnim.from = dock.sunk
+        sunkAnim.to = target
+        sunkAnim.duration = Math.max(90, Math.round(baseDuration * dist))
         sunkAnim.easing.type = (fromSwipe || dock.fullscreenApplication || dock.wasFullscreen)
             ? Easing.OutCubic
             : ThemeValues.easing(dock.hideMotion.curve ?? "ease-in-out")
@@ -1097,6 +1118,7 @@ PanelWindow {
             if (dockDesktops.swipeActive) {
                 if (dock.swipeStartSunk < 0) {
                     dock.swipeStartSunk = dockDesktops.swipeDockSunk >= 0.5 ? 1.0 : 0.0
+                    dock.swipeOriginDesktop = dockDesktops.current
                     dock.swipeStartMs = Date.now()
                 }
                 sunkAnim.stop()
@@ -1104,12 +1126,13 @@ PanelWindow {
                 comingOrGoing.stop()
                 dock.holdingSwipeTarget = false
                 dock.sunk = dockDesktops.swipeDockSunk
+                dock.sunkTarget = dockDesktops.swipeDockSunk
             } else if (dockDesktops.swipeDockSunk >= 0.0) {
                 const elapsed = Date.now() - dock.swipeStartMs
                 const start = dock.swipeStartSunk >= 0 ? dock.swipeStartSunk : (dock.sunk >= 0.5 ? 1.0 : 0.0)
                 const delta = dockDesktops.swipeDockSunk - start
                 let target
-                if (elapsed < 220 && Math.abs(delta) > 0.06) {
+                if (elapsed < 260 && Math.abs(delta) > 0.025) {
                     target = delta > 0 ? 1.0 : 0.0
                 } else {
                     target = dockDesktops.swipeDockSunk >= 0.35 ? 1.0 : 0.0
@@ -1121,13 +1144,14 @@ PanelWindow {
                 postSwipeHold.restart()
             }
         }
-        function onChanged() {
-            if (!dockDesktops.swipeActive && dock.holdingSwipeTarget) {
+        function onFullscreenStateChanged() {
+            if (!dockDesktops.swipeActive && dock.holdingSwipeTarget
+                    && dockDesktops.current !== dock.swipeOriginDesktop) {
                 const realTarget = dockDesktops.currentHasFullscreen ? 1.0 : 0.0
                 const currentTarget = dock.inView ? 0.0 : 1.0
+                postSwipeHold.stop()
+                dock.holdingSwipeTarget = false
                 if (Math.abs(currentTarget - realTarget) > 0.05) {
-                    postSwipeHold.stop()
-                    dock.holdingSwipeTarget = false
                     comingOrGoing.stop()
                     dock.inView = (realTarget < 0.5)
                     dock.animateSunkTo(realTarget, true)

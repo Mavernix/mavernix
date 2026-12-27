@@ -25,6 +25,7 @@ PanelWindow {
     property var features: null
     // The shell's UserChoices, for what the user changes from the panel; may be null.
     property var choices: null
+    property bool isActiveDisplay: true
     // A panel end's items: the config's, with extensions' items added on the
     // inner side; an item the config lists itself stays where it is.
     // Items the person hid in the settings (Dock & Menu Bar) are left out.
@@ -311,6 +312,8 @@ PanelWindow {
             }
             names: panel.itemsAt("left")
             panel: panel
+            opacity: (panel.isActiveDisplay || panel.menuShowing || panel.openTitle !== null) ? 1.0 : 0.45
+            Behavior on opacity { NumberAnimation { duration: 120 } }
         }
 
         PanelItems {
@@ -322,6 +325,8 @@ PanelWindow {
             }
             names: panel.itemsAt("right")
             panel: panel
+            opacity: (panel.isActiveDisplay || panel.menuShowing || panel.openTitle !== null) ? 1.0 : 0.45
+            Behavior on opacity { NumberAnimation { duration: 120 } }
         }
 
         Loader {

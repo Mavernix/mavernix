@@ -1424,10 +1424,12 @@ class plugin_t : public wf::per_output_plugin_t<screen_t>
         if (std::find(watchers.begin(), watchers.end(), client) == watchers.end())
         {
             watchers.push_back(client);
-            for (const auto& [output, inst] : output_instance)
-            {
-                client->send_json(inst->state_json());
-            }
+        }
+        // Always send a fresh snapshot so clients that switched target outputs
+        // immediately learn the new output's fullscreen state.
+        for (const auto& [output, inst] : output_instance)
+        {
+            client->send_json(inst->state_json());
         }
         return wf::ipc::json_ok();
     };

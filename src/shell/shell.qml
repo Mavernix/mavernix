@@ -30,6 +30,16 @@ ShellRoot {
         const screens = Quickshell.screens
         return screens.find(screen => screen.name === wanted) ?? screens[0] ?? null
     }
+    property var dockScreen: mainScreen
+    onMainScreenChanged: dockScreen = mainScreen
+
+    readonly property string focusedScreenName: {
+        const active = ToplevelManager.activeToplevel
+        if (active && active.screens && active.screens.length > 0) {
+            return active.screens[0].name
+        }
+        return mainScreen ? mainScreen.name : ""
+    }
 
     // X11 programs, games above all, take the main screen for their own.
     MainScreen {
@@ -212,19 +222,35 @@ ShellRoot {
         choices: userChoices
     }
 
-    Panel {
-        screen: shell.mainScreen
-        fullScreen: fullScreen
-        settings: shell.settings
-        applicationMenu: applicationMenu
-        confirmDialog: confirmDialog
-        outputVolume: outputVolume
-        shell: shell
-        extensions: extensions
-        features: features
-        choices: userChoices
-        // Out of sight while a full-screen overlay covers the screen.
-        concealed: appGrid.open || windowOverview.showing
+    Variants {
+        id: panelVariants
+        model: Quickshell.screens
+        Scope {
+            required property var modelData
+            FullScreen {
+                id: screenFullScreen
+                screen: modelData
+                settings: shell.settings
+                choices: userChoices
+            }
+            Panel {
+                screen: modelData
+                fullScreen: screenFullScreen
+                settings: shell.settings
+                applicationMenu: applicationMenu
+                confirmDialog: confirmDialog
+                outputVolume: outputVolume
+                shell: shell
+                extensions: extensions
+                features: features
+                choices: userChoices
+                isActiveDisplay: shell.focusedScreenName === ""
+                    ? (modelData === shell.mainScreen)
+                    : (modelData.name === shell.focusedScreenName)
+                // Out of sight while a full-screen overlay covers the main screen.
+                concealed: (modelData === shell.mainScreen) && (appGrid.open || windowOverview.showing)
+            }
+        }
     }
 
     AppGrid {
@@ -409,7 +435,7 @@ ShellRoot {
 
     Dock {
         id: dock
-        screen: shell.mainScreen
+        screen: shell.dockScreen ?? shell.mainScreen
         fullScreen: fullScreen
         settings: shell.settings
         shell: shell
@@ -418,5 +444,44 @@ ShellRoot {
         confirmDialog: confirmDialog
         // In front of overlays that reach down behind it.
         raised: appGrid.open || (notificationCenter.item?.showing ?? false) || windowOverview.showing
+    }
+
+    property var pendingDockScreen: null
+    Timer {
+        id: dockScreenSwap
+        interval: Math.max(16, dock.hideMotion.duration_ms ?? 250) + 20
+        onTriggered: {
+            if (shell.pendingDockScreen !== null) {
+                shell.dockScreen = shell.pendingDockScreen
+                shell.pendingDockScreen = null
+            }
+            dock.switchingScreen = false
+        }
+    }
+
+    Variants {
+        model: Quickshell.screens
+        PanelWindow {
+            required property var modelData
+            screen: modelData
+            visible: Quickshell.screens.length > 1 && modelData !== (shell.dockScreen ?? shell.mainScreen)
+            anchors { left: true; right: true; bottom: true }
+            implicitHeight: 2
+            exclusionMode: ExclusionMode.Ignore
+            exclusiveZone: 0
+            WlrLayershell.namespace: "mavernix-dock-edge"
+            WlrLayershell.layer: WlrLayer.Overlay
+            color: "transparent"
+            Rectangle { anchors.fill: parent; color: "#01000000" }
+            HoverHandler {
+                onHoveredChanged: {
+                    if (hovered && shell.dockScreen !== modelData && shell.pendingDockScreen !== modelData) {
+                        shell.pendingDockScreen = modelData
+                        dock.switchingScreen = true
+                        dockScreenSwap.restart()
+                    }
+                }
+            }
+        }
     }
 }

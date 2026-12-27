@@ -37,6 +37,7 @@ Desktops::Desktops(QObject* parent) : QObject(parent)
     connect(&compositor, &CompositorSocket::disconnected, this, [this] {
         fullscreenSpaceList.clear();
         hasFullscreenOnCurrent = false;
+        hasAuthoritativeFullscreen = false;
         if (m_swipeActive || !qFuzzyIsNull(m_swipeDockSunk))
         {
             m_swipeActive = false;
@@ -51,6 +52,7 @@ Desktops::Desktops(QObject* parent) : QObject(parent)
                 emit titlebarHoveredChanged();
             }
         }
+        emit fullscreenStateChanged();
         emit changed();
     });
     connect(&compositor, &CompositorSocket::eventReceived, this, [this](const QJsonObject& event) {
@@ -85,6 +87,8 @@ Desktops::Desktops(QObject* parent) : QObject(parent)
             fullscreenSpaceList = std::move(spaces);
             hasFullscreenOnCurrent =
                 event.value("current-has-fullscreen").toBool(event.value("has-fullscreen").toBool(false));
+            hasAuthoritativeFullscreen = true;
+            emit fullscreenStateChanged();
             emit changed();
         }
         else if (name == "fullscreen-desktops-swipe")
@@ -142,7 +146,24 @@ void Desktops::setScreenName(const QString& name)
     if (targetScreenName != name)
     {
         targetScreenName = name;
+        screenId = -1;
+        fullscreenSpaceList.clear();
+        hasFullscreenOnCurrent = false;
+        hasAuthoritativeFullscreen = false;
+        if (m_swipeActive || !qFuzzyIsNull(m_swipeDockSunk))
+        {
+            m_swipeActive = false;
+            m_swipeDockSunk = 0.0;
+            emit swipeChanged();
+        }
         emit screenNameChanged();
+        emit fullscreenStateChanged();
+        emit changed();
+        if (compositor.isConnected())
+        {
+            refresh();
+            compositor.request("fullscreen-desktops/watch", {}, [](const QJsonObject&) {});
+        }
     }
 }
 
@@ -154,6 +175,11 @@ QVariantList Desktops::fullscreenSpaces() const
 bool Desktops::currentHasFullscreen() const
 {
     return hasFullscreenOnCurrent;
+}
+
+bool Desktops::authoritativeFullscreen() const
+{
+    return hasAuthoritativeFullscreen;
 }
 
 bool Desktops::swipeActive() const
@@ -216,6 +242,14 @@ void Desktops::refresh()
 
 void Desktops::takeScreen(const QJsonObject& screen)
 {
+    if (!targetScreenName.isEmpty())
+    {
+        const QString name = screen.value("name").toString();
+        if (!name.isEmpty() && name != targetScreenName)
+        {
+            return;
+        }
+    }
     const int id = screen.value("id").toInt(-1);
     if ((screenId != -1) && (id != screenId))
     {
