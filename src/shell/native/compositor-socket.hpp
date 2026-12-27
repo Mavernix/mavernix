@@ -19,6 +19,7 @@ class CompositorSocket : public QObject
     using AnswerHandler = std::function<void(const QJsonObject& answer)>;
 
     explicit CompositorSocket(QObject* parent = nullptr);
+    ~CompositorSocket() override;
 
     // Separate from the constructor: a local socket may connect at once,
     // before the caller listens for `connected`.
@@ -39,8 +40,9 @@ class CompositorSocket : public QObject
   private:
     void readAvailableMessages();
 
-    QLocalSocket socket;
     QByteArray unread;
     // Oldest first, matching the order answers arrive in.
     QQueue<AnswerHandler> waitingForAnswer;
+    // Destroyed before the buffers above so a late disconnect cannot touch them.
+    QLocalSocket socket;
 };

@@ -536,15 +536,28 @@ static QString desktopFile()
     return QStandardPaths::writableLocation(QStandardPaths::GenericConfigLocation) + QStringLiteral("/mavernix/desktop");
 }
 
-static int desktopDesign()
+static int designFromDesktopName(QString d)
 {
-    QFile f(desktopFile());
-    if (!f.open(QIODevice::ReadOnly))
-        return -1;
-    QString d = QString::fromUtf8(f.readLine()).trimmed().toLower();
+    d = d.trimmed().toLower();
     if (d.startsWith(QLatin1String("classic-")))
         d = d.mid(8);
     return d.startsWith(QLatin1String("mojave")) ? 2 : d.startsWith(QLatin1String("sea-lion")) ? 1 : -1;
+}
+
+static int desktopDesign()
+{
+    // Prefer the resolved theme directory so user-made setups like "my-mojave-dark"
+    // still match their underlying theme ("mojave-dark").
+    const QString dir = Theme::themeDirectory();
+    if (!dir.isEmpty()) {
+        const int fromTheme = designFromDesktopName(QFileInfo(dir).fileName());
+        if (fromTheme >= 0)
+            return fromTheme;
+    }
+    QFile f(desktopFile());
+    if (!f.open(QIODevice::ReadOnly))
+        return -1;
+    return designFromDesktopName(QString::fromUtf8(f.readLine()));
 }
 
 static int desktopIsDark()
@@ -613,6 +626,8 @@ Theme::Theme()
     watchDesign();
 }
 
+static QString finderShellSettingsPath();
+
 void Theme::watchDesign()
 {
     if (qEnvironmentVariableIsSet("MAVERNIX_FINDER_DESIGN"))
@@ -632,9 +647,17 @@ void Theme::watchDesign()
     watcher->addPath(QFileInfo(desk).absolutePath());
     if (QFileInfo::exists(desk))
         watcher->addPath(desk);
-    auto recheck = [watcher, file, desk, settle] {
-        for (const QString &f : {file, desk})
-            if (QFileInfo::exists(f) && !watcher->files().contains(f))
+    const QString shellCfg = finderShellSettingsPath();
+    if (!shellCfg.isEmpty()) {
+        const QString shellDir = QFileInfo(shellCfg).absolutePath();
+        if (QFileInfo(shellDir).isDir())
+            watcher->addPath(shellDir);
+        if (QFileInfo::exists(shellCfg))
+            watcher->addPath(shellCfg);
+    }
+    auto recheck = [watcher, file, desk, shellCfg, settle] {
+        for (const QString &f : {file, desk, shellCfg})
+            if (!f.isEmpty() && QFileInfo::exists(f) && !watcher->files().contains(f))
                 watcher->addPath(f);
         settle->start();
     };
@@ -786,8 +809,6 @@ void Theme::setMode(Mode m, bool persist)
                          m == Light ? QStringLiteral("light") : m == Dark ? QStringLiteral("dark") : QStringLiteral("auto"));
     reevaluate();
 }
-
-static QString finderShellSettingsPath();
 
 bool Theme::refreshFont()
 {

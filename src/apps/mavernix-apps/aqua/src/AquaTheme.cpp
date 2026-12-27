@@ -672,12 +672,9 @@ QString Theme::desktopFile()
     return QStandardPaths::writableLocation(QStandardPaths::GenericConfigLocation) + QStringLiteral("/mavernix/desktop");
 }
 
-int Theme::desktopDesign()
+static int designFromDesktopName(QString d)
 {
-    QFile f(desktopFile());
-    if (!f.open(QIODevice::ReadOnly))
-        return -1;
-    QString d = QString::fromUtf8(f.readLine()).trimmed().toLower();
+    d = d.trimmed().toLower();
     if (d.startsWith(QLatin1String("classic-")))
         d = d.mid(8);
     if (d.startsWith(QLatin1String("mojave")))
@@ -685,6 +682,22 @@ int Theme::desktopDesign()
     if (d.startsWith(QLatin1String("sea-lion")))
         return int(Design::Mavericks);
     return -1;
+}
+
+int Theme::desktopDesign()
+{
+    // Prefer the resolved theme directory so user-made setups like "my-mojave-dark"
+    // still match their underlying theme ("mojave-dark").
+    const QString dir = themeDirectory();
+    if (!dir.isEmpty()) {
+        const int fromTheme = designFromDesktopName(QFileInfo(dir).fileName());
+        if (fromTheme >= 0)
+            return fromTheme;
+    }
+    QFile f(desktopFile());
+    if (!f.open(QIODevice::ReadOnly))
+        return -1;
+    return designFromDesktopName(QString::fromUtf8(f.readLine()));
 }
 
 static int desktopIsDark()
@@ -820,9 +833,17 @@ void Theme::watchDesign()
     watcher->addPath(deskDir);
     if (QFileInfo::exists(desk))
         watcher->addPath(desk);
-    auto recheck = [watcher, file, desk, settle] {
-        for (const QString &f : {file, desk})
-            if (QFileInfo::exists(f) && !watcher->files().contains(f))
+    const QString shellCfg = aquaShellSettingsPath();
+    if (!shellCfg.isEmpty()) {
+        const QString shellDir = QFileInfo(shellCfg).absolutePath();
+        if (QFileInfo(shellDir).isDir())
+            watcher->addPath(shellDir);
+        if (QFileInfo::exists(shellCfg))
+            watcher->addPath(shellCfg);
+    }
+    auto recheck = [watcher, file, desk, shellCfg, settle] {
+        for (const QString &f : {file, desk, shellCfg})
+            if (!f.isEmpty() && QFileInfo::exists(f) && !watcher->files().contains(f))
                 watcher->addPath(f);
         settle->start();
     };

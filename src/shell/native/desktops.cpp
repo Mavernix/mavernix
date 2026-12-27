@@ -194,10 +194,23 @@ void Desktops::refresh()
 {
     compositor.request("window-rules/list-outputs", {}, [this](const QJsonObject& answer) {
         const QJsonArray screens = answer.value("list").toArray();
-        if (!screens.isEmpty())
+        if (screens.isEmpty())
         {
-            takeScreen(screens.first().toObject());
+            return;
         }
+        if (!targetScreenName.isEmpty())
+        {
+            for (const QJsonValue& value : screens)
+            {
+                const QJsonObject screen = value.toObject();
+                if (screen.value("name").toString() == targetScreenName)
+                {
+                    takeScreen(screen);
+                    return;
+                }
+            }
+        }
+        takeScreen(screens.first().toObject());
     });
 }
 

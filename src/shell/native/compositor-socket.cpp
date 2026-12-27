@@ -26,6 +26,11 @@ CompositorSocket::CompositorSocket(QObject* parent) : QObject(parent)
     });
 }
 
+CompositorSocket::~CompositorSocket()
+{
+    socket.disconnect(this);
+}
+
 void CompositorSocket::open()
 {
     const QString path = qEnvironmentVariable("WAYFIRE_SOCKET");

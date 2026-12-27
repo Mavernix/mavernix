@@ -23,11 +23,12 @@ PanelWindow {
     required property var choices
 
     readonly property string backdropMode:
-        theme.dashboard?.backdrop ?? (choices?.value("dashboard", "backdrop") ?? "blur")
+        settings.theme.dashboard?.backdrop ?? (choices?.value("dashboard", "backdrop") ?? "blur")
     readonly property bool useGridBackdrop: backdropMode === "grid"
     readonly property bool isDark: (settings.theme.appearance ?? "") === "dark"
         || (settings.theme.theme?.dark ?? false)
 
+    readonly property bool dashboardEnabled: true
     readonly property bool active: desktops.current === 0
     readonly property int panelHeight: settings.theme.panel?.height ?? 24
     property int lastDesktop: 1
@@ -37,12 +38,13 @@ PanelWindow {
 
     Desktops {
         id: desktops
+        screenName: dashboard.screen?.name ?? ""
         onChanged: {
             if (desktops.current > 0) {
                 dashboard.lastDesktop = desktops.current
             }
             if (!dashboard.initialJumpDone && desktops.count > 1) {
-                if (!startupSentinel.loaded) {
+                if (!startupSentinel.checked) {
                     startupSentinel.reload()
                 } else if (startupSentinel.needsJump) {
                     startupSentinel.needsJump = false
@@ -62,14 +64,14 @@ PanelWindow {
     FileView {
         id: startupSentinel
         path: (Quickshell.env("XDG_RUNTIME_DIR") || "/tmp") + "/mavernix/dashboard-started"
-        property bool loaded: false
+        property bool checked: false
         property bool needsJump: false
         onLoaded: {
-            loaded = true
+            checked = true
             dashboard.initialJumpDone = true
         }
         onLoadFailed: {
-            loaded = true
+            checked = true
             if (dashboard.dashboardEnabled && desktops.count > 1) {
                 dashboard.initialJumpDone = true
                 if (desktops.current === 0) {

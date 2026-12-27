@@ -249,6 +249,7 @@ PanelWindow {
 
     WindowPictures {
         id: pictures
+        screenName: overview.screen?.name ?? ""
         folder: Quickshell.env("XDG_RUNTIME_DIR") + "/mavernix/window-pictures"
     }
     Connections {
@@ -312,6 +313,7 @@ PanelWindow {
 
     Desktops {
         id: desktops
+        screenName: overview.screen?.name ?? ""
         // Its windows have been moved away, so the last one is now empty.
         onGapClosed: overview.setDesktopCount(overview.ordinaryDesktops - 1)
     }
