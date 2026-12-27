@@ -517,20 +517,30 @@ PanelWindow {
             }
         }
 
-        Loader {
-            id: backdrop
+        Item {
+            id: backdropClip
+            readonly property bool hasBlur: (grid.looks.background_blur ?? 0) > 0
+            readonly property int blurPad: hasBlur ? 96 : 0
             anchors.fill: parent
-            active: grid.awake
-            sourceComponent: Fill {
-                fill: grid.desktopFill
-                themeDirectory: grid.themeDirectory
-                layer.enabled: true
-                layer.effect: MultiEffect {
-                    blurEnabled: (grid.looks.background_blur ?? 0) > 0
-                    blur: 1
-                    // The theme gives the blur as a Gaussian's sigma in pixels;
-                    // Qt's blurMax is a radius, about three sigmas.
-                    blurMax: 3 * (grid.looks.background_blur ?? 0)
+            clip: true
+
+            Loader {
+                id: backdrop
+                anchors.fill: parent
+                anchors.margins: -backdropClip.blurPad
+                active: grid.awake
+                sourceComponent: Fill {
+                    fill: grid.desktopFill
+                    themeDirectory: grid.themeDirectory
+                    layer.enabled: backdropClip.hasBlur
+                    layer.effect: MultiEffect {
+                        blurEnabled: backdropClip.hasBlur
+                        blur: 1
+                        // The theme gives the blur as a Gaussian's sigma in pixels;
+                        // Qt's blurMax is a radius, about three sigmas.
+                        blurMax: 3 * (grid.looks.background_blur ?? 0)
+                        autoPaddingEnabled: false
+                    }
                 }
             }
         }

@@ -957,7 +957,7 @@ def extract_status_and_dialog_icons(root, catalogs, palette, images_dir):
     return status_icons, dialog_icons, has_volume_pictures
 
 
-def extract_dock_assets(root, catalogs, palette, images_dir):
+def extract_dock_assets(root, catalogs, palette, images_dir, variant="light"):
     """Writes Dock trash, poof strip, and Mojave grid box assets."""
     dock_dir = root / DOCK_RESOURCES
     empty_pair = find_icon_asset(
@@ -996,6 +996,45 @@ def extract_dock_assets(root, catalogs, palette, images_dir):
         strip2 = strip1.resize((128, 640), Image.LANCZOS)
         poof_pair = (strip1, strip2)
     save_pair(stacked_frames(poof_pair[0]), stacked_frames(poof_pair[1]), images_dir / "dock-poof")
+
+    # Open stack indicator (down arrow tile shown in the Dock while a stack is open).
+    arrow_pair = None
+    if (dock_dir / "pileArrow.png").is_file():
+        img1 = Image.open(dock_dir / "pileArrow.png").convert("RGBA")
+        p2 = dock_dir / "pileArrow@2x.png"
+        img2 = Image.open(p2).convert("RGBA") if p2.is_file() else img1.resize((img1.width * 2, img1.height * 2), Image.LANCZOS)
+        arrow_pair = (img1, img2)
+    elif "dock" in catalogs:
+        arrow_pair = catalogs["dock"].best_pair([r"pileArrow"])
+    if arrow_pair is None:
+        arrow_pair = make_stack_open_arrow_pair(variant)
+    save_pair(arrow_pair[0], arrow_pair[1], images_dir / "dock-folder-tile-open")
+
+
+def make_stack_open_arrow_pair(variant="light"):
+    """Draws a crisp open-stack down-arrow tile at 128 and 256 px."""
+    imgs = []
+    stroke = (255, 255, 255, 190) if variant == "dark" else (0, 0, 0, 110)
+    fill_bg = (40, 40, 44, 150) if variant == "dark" else (255, 255, 255, 190)
+    tri_fill = (255, 255, 255, 210) if variant == "dark" else (96, 96, 102, 200)
+    for size in (128, 256):
+        # Render at 2x then downsample for clean antialiased edges.
+        scale = 2
+        s = size * scale
+        canvas = Image.new("RGBA", (s, s), (0, 0, 0, 0))
+        d = ImageDraw.Draw(canvas)
+        pad = round(s * 0.06)
+        radius = round(s * 0.14)
+        border = max(2, round(s * 0.02))
+        d.rounded_rectangle((pad, pad, s - pad, s - pad), radius=radius,
+                            fill=fill_bg, outline=stroke, width=border)
+        cx = s / 2
+        top = round(s * 0.43)
+        bot = round(s * 0.65)
+        half_w = round(s * 0.21)
+        d.polygon([(cx - half_w, top), (cx + half_w, top), (cx, bot)], fill=tri_fill)
+        imgs.append(canvas.resize((size, size), Image.LANCZOS))
+    return (imgs[0], imgs[1])
 
 
 def poof_from_frames(root):
@@ -1914,6 +1953,9 @@ scroll_arrow_height = 19
 scroll_speed = 100
 top_margin = 5
 
+[dock.folder]
+open_image = "images/dock-folder-tile-open.png"
+
 [dock.folder.grid]
 side_padding = 16
 cell_width = 128
@@ -2147,8 +2189,8 @@ close_duration_ms = 220
 
 [animation.dock_folder]
 kind = "grow"
-duration_ms = 220
-close_duration_ms = 150
+duration_ms = 380
+close_duration_ms = 260
 
 [animation.dock_folder_fan]
 kind = "rise"
@@ -2258,7 +2300,7 @@ def main():
     button_size = extract_traffic_lights(catalogs, palette, images_dir)
     extract_panel_assets(root, catalogs, palette, images_dir)
     status_icons, dialog_icons, has_volume_pictures = extract_status_and_dialog_icons(root, catalogs, palette, images_dir)
-    extract_dock_assets(root, catalogs, palette, images_dir)
+    extract_dock_assets(root, catalogs, palette, images_dir, variant)
     extract_controls(catalogs, palette, images_dir)
     make_app_pictures(root, catalogs, variant, images_dir)
 

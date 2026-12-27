@@ -11,9 +11,13 @@ import "ThemeValues.js" as ThemeValues
 Item {
     id: fan
 
-    IconSource {
-        id: themeIcons
+    property var sharedIcons: null
+    Loader {
+        id: localIconsLoader
+        active: fan.sharedIcons === null
+        sourceComponent: IconSource {}
     }
+    readonly property var activeIcons: fan.sharedIcons ?? localIconsLoader.item
 
     required property var settings
 
@@ -22,6 +26,7 @@ Item {
     // The last entry's name when all files show, and when some do not.
     property string openLabel: ""
     property string moreLabel: "%1"
+    property var resolveDragPath: null
     // How far the fan has risen out of its tile, from 0 to 1.
     property real shown: 1
     property real freeHeight: 800
@@ -30,6 +35,8 @@ Item {
 
     signal fileChosen(string path)
     signal folderChosen()
+    signal dragStarted()
+    signal dragFinished()
 
     readonly property var looks: settings.theme.dock.folder?.fan ?? ({})
     readonly property var labelLooks: looks.label ?? settings.theme.dock.label
@@ -113,12 +120,13 @@ Item {
                 (hasOwnPicture ? (fan.looks.open_image_size ?? fan.baseIconSize) * fan.fanScale : fan.iconSize)
 
             FolderEntryVisual {
+                id: entryVisual
                 x: -width / 2
                 y: -height / 2
                 width: entry.pictureSize
                 height: entry.pictureSize
                 file: entry.file
-                icons: themeIcons
+                icons: fan.activeIcons
                 ownPicture: entry.hasOwnPicture ? ("file://" + fan.themeDirectory + "/" + fan.looks.open_image) : ""
                 previewFrame: fan.previewFrame
                 showPhotoPreview: true
@@ -156,12 +164,67 @@ Item {
                 }
             }
 
+            property string dragPicture: ""
+            property string resolvedDragPath: ""
+            function resetDragProxy() {
+                dragProxy.x = -entry.pictureSize / 2
+                dragProxy.y = -entry.pictureSize / 2
+            }
+
+            Item {
+                id: dragProxy
+                x: -entry.pictureSize / 2
+                y: -entry.pictureSize / 2
+                width: entry.pictureSize
+                height: entry.pictureSize
+                readonly property string filePath: entry.resolvedDragPath
+                readonly property bool draggable: entry.file !== null && entry.file.entries === undefined
+                Drag.active: press.drag.active && filePath !== ""
+                Drag.dragType: Drag.Automatic
+                Drag.supportedActions: Qt.CopyAction | Qt.MoveAction | Qt.LinkAction
+                Drag.mimeData: filePath !== "" ? ({
+                    "text/uri-list": "file://" + encodeURI(filePath).replace(/#/g, "%23").replace(/\?/g, "%3F") + "\r\n",
+                    "text/plain": filePath
+                }) : ({})
+                Drag.imageSource: entry.dragPicture !== "" ? entry.dragPicture
+                    : (entryVisual.isPicture ? entryVisual.encodedFileUrl : entryVisual.resolvedIcon)
+                Drag.imageSourceSize: Qt.size(Math.max(16, Math.round(width)), Math.max(16, Math.round(height)))
+                Drag.hotSpot: Qt.point(width / 2, height / 2)
+                Drag.onActiveChanged: {
+                    if (Drag.active) {
+                        fan.dragStarted()
+                    }
+                }
+                Drag.onDragFinished: {
+                    entry.resetDragProxy()
+                    fan.dragFinished()
+                }
+            }
+
             MouseArea {
                 id: press
                 x: Math.min(-fan.iconSize / 2, bubble.x)
                 y: -fan.iconSize / 2
                 width: Math.max(fan.iconSize / 2, bubble.x + bubble.width) - x
                 height: fan.iconSize
+                preventStealing: dragProxy.draggable
+                drag.target: dragProxy.draggable ? dragProxy : null
+                drag.threshold: Qt.styleHints.startDragDistance
+                onPressed: {
+                    entry.resetDragProxy()
+                    entry.dragPicture = ""
+                    if (dragProxy.draggable) {
+                        const candidate = fan.resolveDragPath
+                            ? fan.resolveDragPath(entry.file)
+                            : (entry.file?.path ?? "")
+                        entry.resolvedDragPath = candidate.startsWith("/") ? candidate : ""
+                        if (entry.resolvedDragPath !== "") {
+                            entryVisual.grabToImage(result => { entry.dragPicture = result.url })
+                        }
+                    } else {
+                        entry.resolvedDragPath = ""
+                    }
+                }
                 onClicked: {
                     if (entry.file !== null) {
                         // A fan cannot open a folder inside; the folder's own place can.

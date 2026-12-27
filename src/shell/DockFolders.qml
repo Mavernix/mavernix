@@ -102,13 +102,73 @@ QtObject {
         return 0
     }
 
+    // When a program's desktop entry file lives on disk, return its path (or "").
+    property var _desktopFileCache: ({})
+    function programDesktopFile(id) {
+        if (!id) {
+            return ""
+        }
+        if (_desktopFileCache[id] !== undefined) {
+            return _desktopFileCache[id]
+        }
+        let found = ""
+        for (const directory of programDirectories) {
+            const candidate = directory + "/" + id + ".desktop"
+            if (fileKinds.momentOf(candidate, "modified") > 0) {
+                found = candidate
+                break
+            }
+        }
+        _desktopFileCache[id] = found
+        return found
+    }
+
+    function dragPathOf(folder, file) {
+        if (file === null || file === undefined || file.entries !== undefined) {
+            return ""
+        }
+        const raw = file.path ?? ""
+        if (raw.startsWith("/")) {
+            return raw
+        }
+        if (isProgramFolder(folder)) {
+            return programDesktopFile(raw)
+        }
+        return ""
+    }
+
     // The installed programs as entries, in the folder's order (one of
     // `orders`): by name; by the date of their desktop entry ("added" is
     // when it was installed), newest first; or by "kind", their main
     // category, then by name. Subfolders that have programs come among the
     // programs by name, after them in the other orders.
+    // Cache programEntries() across stack switches; invalidated when desktop
+    // entries or icon theme change.
+    property var _programEntriesCache: ({})
+    readonly property Connections _appsWatch: Connections {
+        target: DesktopEntries.applications
+        function onValuesChanged() {
+            folders._programEntriesCache = ({})
+        }
+    }
+    readonly property Connections _iconsWatch: Connections {
+        target: folders.icons
+        function onRevisionChanged() {
+            folders._programEntriesCache = ({})
+        }
+    }
+
     function programEntries(folder) {
+        if (!folder) {
+            return []
+        }
         const order = folder.order ?? "name"
+        const wanted = folder.subfolders ?? []
+        const cacheKey = (folder.name ?? "") + "|" + order + "|"
+            + wanted.map(s => (s.name ?? "") + ":" + (s.categories ?? []).join(",")).join(";")
+        if (_programEntriesCache[cacheKey] !== undefined) {
+            return _programEntriesCache[cacheKey]
+        }
         const shown = DesktopEntries.applications.values.filter(entry => !entry.noDisplay)
         const name = entry => ApplicationName.of(entry, icons.choices)
         const byName = (first, second) => name(first).localeCompare(name(second))
@@ -122,10 +182,6 @@ QtObject {
             shown.sort(byName)
         }
 
-        const wanted = folder.subfolders ?? []
-        const subfolders = wanted.map(subfolder => ({ name: subfolder.name, path: "",
-                                                      icon: subfolder.icon ?? "folder",
-                                                      genericIcon: "folder", entries: [] }))
         const top = []
         for (const entry of shown) {
             const asEntry = { name: name(entry), path: entry.id, icon: icons.nameFor(entry),
@@ -139,10 +195,11 @@ QtObject {
             }
         }
         const filled = subfolders.filter(subfolder => subfolder.entries.length > 0)
-        if (order !== "name") {
-            return top.concat(filled)
-        }
-        return top.concat(filled).sort((first, second) => first.name.localeCompare(second.name))
+        const result = order !== "name"
+            ? top.concat(filled)
+            : top.concat(filled).sort((first, second) => first.name.localeCompare(second.name))
+        _programEntriesCache[cacheKey] = result
+        return result
     }
 
     // --- Opening ------------------------------------------------------------------
