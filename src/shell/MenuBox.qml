@@ -50,6 +50,19 @@ Item {
     // -1 for none.
     property int hoveredIndex: -1
     property int submenuIndex: -1
+    property int hoveredItemId: -1
+    property int submenuItemId: -1
+
+    function itemHasSubmenu(item) {
+        return item !== undefined && (Boolean(item.hasSubmenu ?? false) || (item.children?.length ?? 0) > 0)
+    }
+
+    onHoveredIndexChanged: {
+        hoveredItemId = (hoveredIndex >= 0 && hoveredIndex < items.length) ? (items[hoveredIndex]?.id ?? -1) : -1
+    }
+    onSubmenuIndexChanged: {
+        submenuItemId = (submenuIndex >= 0 && submenuIndex < items.length) ? (items[submenuIndex]?.id ?? -1) : -1
+    }
 
     // While the menu goes away (MenuOverlay.qml), it stays as it was: the
     // pointer no longer moves the mark, and `blinking` turns the marked
@@ -58,6 +71,17 @@ Item {
     property bool blinking: false
 
     onItemsChanged: {
+        // Keep an open submenu (and hover mark) anchored to its item id across
+        // live LayoutUpdated / AboutToShow refreshes so lazy submenus stay open.
+        if (submenuItemId >= 0) {
+            const keptSub = items.findIndex(item => item.id === submenuItemId)
+            submenuIndex = keptSub
+            if (keptSub >= 0) {
+                const keptHover = hoveredItemId >= 0 ? items.findIndex(item => item.id === hoveredItemId) : -1
+                hoveredIndex = keptHover
+                return
+            }
+        }
         hoveredIndex = -1
         submenuIndex = -1
         forgetCrossing()
@@ -113,7 +137,7 @@ Item {
 
     // Returns whether there was a submenu to open.
     function openMarkedSubmenu() {
-        if (!canBeMarked(hoveredIndex) || items[hoveredIndex].children.length === 0) {
+        if (!canBeMarked(hoveredIndex) || !itemHasSubmenu(items[hoveredIndex])) {
             return false
         }
         submenuWanted(items[hoveredIndex].id)
@@ -195,7 +219,7 @@ Item {
         }
         hoveredIndex = index
         const item = items[index]
-        if (item.children.length > 0 && item.enabled) {
+        if (itemHasSubmenu(item) && item.enabled) {
             submenuWanted(item.id)
             submenuIndex = index
         } else {
@@ -376,7 +400,7 @@ Item {
                     required property var modelData
 
                     readonly property bool isSeparator: modelData.separator
-                    readonly property bool hasSubmenu: modelData.children.length > 0
+                    readonly property bool hasSubmenu: menu.itemHasSubmenu(modelData)
                     readonly property bool selected:
                         !isSeparator && modelData.enabled && !menu.blinking
                         && (menu.hoveredIndex === index || menu.submenuIndex === index)
@@ -573,7 +597,13 @@ Item {
                             }
                         }
                         onClicked: {
-                            if (!row.isSeparator && row.modelData.enabled && !row.hasSubmenu) {
+                            if (row.isSeparator || !row.modelData.enabled) {
+                                return
+                            }
+                            if (row.hasSubmenu) {
+                                menu.submenuWanted(row.modelData.id)
+                                menu.submenuIndex = row.index
+                            } else {
                                 menu.chosen(row.modelData.id)
                             }
                         }
@@ -675,20 +705,33 @@ Item {
     Loader {
         id: submenu
         readonly property var row: menu.submenuIndex >= 0 ? rowItems.itemAt(menu.submenuIndex) : null
-        onRowChanged: {
-            if (row === null) {
+        readonly property var submenuItems: row?.modelData?.children ?? []
+        readonly property int submenuOwnerId: row?.modelData?.id ?? -1
+        property int loadedOwnerId: -1
+
+        function syncSubmenu() {
+            if (row === null || submenuItems.length === 0) {
                 menu.openSubmenu = null
+                loadedOwnerId = -1
                 source = ""
                 return
             }
+            if (item !== null && loadedOwnerId === submenuOwnerId) {
+                item.items = submenuItems
+                return
+            }
+            loadedOwnerId = submenuOwnerId
             setSource("MenuBox.qml", {
                 settings: menu.settings,
                 looks: menu.looks,
                 parentMenu: menu,
                 mostHeight: menu.mostHeight,
-                items: row.modelData.children
+                items: submenuItems
             })
         }
+
+        onRowChanged: syncSubmenu()
+        onSubmenuItemsChanged: syncSubmenu()
         // In window coordinates (`null`).
         readonly property bool fitsAfter: item === null
             || menu.mapToItem(null, menu.width, 0).x + item.width <= menu.Window.width

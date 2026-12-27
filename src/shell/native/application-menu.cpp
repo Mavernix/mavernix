@@ -63,7 +63,12 @@ QVariantMap readItem(const QDBusArgument& argument)
     {
         QDBusVariant wrappedChild;
         argument >> wrappedChild;
-        const QVariantMap child = readItem(wrappedChild.variant().value<QDBusArgument>());
+        const QVariant childVariant = wrappedChild.variant();
+        if (!childVariant.canConvert<QDBusArgument>())
+        {
+            continue;
+        }
+        const QVariantMap child = readItem(childVariant.value<QDBusArgument>());
         if (child.value("visible", true).toBool())
         {
             children.append(child);
@@ -73,6 +78,8 @@ QVariantMap readItem(const QDBusArgument& argument)
     argument.endStructure();
 
     const QString toggleType = properties.value("toggle-type").toString();
+    const bool hasSubmenu =
+        (properties.value("children-display").toString() == QLatin1String("submenu")) || !children.isEmpty();
     return {
         {"id", id},
         {"label", withoutMnemonic(properties.value("label").toString())},
@@ -82,6 +89,7 @@ QVariantMap readItem(const QDBusArgument& argument)
         {"checkable", !toggleType.isEmpty()},
         {"checked", properties.value("toggle-state", 0).toInt() == 1},
         {"shortcut", firstShortcut(properties.value("shortcut"))},
+        {"hasSubmenu", hasSubmenu},
         {"children", children},
     };
 }
@@ -182,17 +190,30 @@ void ApplicationMenu::fetch()
             // An application that has just quit is not worth a warning.
             const bool applicationGone =
                 answer.errorName() == QLatin1String("org.freedesktop.DBus.Error.ServiceUnknown");
-            if (!applicationGone)
+            if (applicationGone)
+            {
+                setItems({});
+            }
+            else
             {
                 qWarning().noquote() << "Shell.Native: could not fetch the menu at" << currentService << currentPath
                                      << "-" << answer.errorMessage();
+                if (answer.errorName() == QLatin1String("org.freedesktop.DBus.Error.UnknownObject"))
+                {
+                    setItems({});
+                }
             }
-            setItems({});
             return;
         }
 
         // The answer is a revision number and the root item.
-        const QVariantMap root = readItem(answer.arguments().at(1).value<QDBusArgument>());
+        const QVariant rootArg = answer.arguments().at(1);
+        if (!rootArg.canConvert<QDBusArgument>())
+        {
+            qWarning().noquote() << "Shell.Native: unexpected menu layout reply from" << currentService << currentPath;
+            return;
+        }
+        const QVariantMap root = readItem(rootArg.value<QDBusArgument>());
         setItems(root.value("children").toList());
     });
 }
@@ -209,15 +230,30 @@ void ApplicationMenu::setItems(const QVariantList& newItems)
 
 void ApplicationMenu::aboutToShow(int id)
 {
-    if (currentService.isEmpty())
+    if (currentService.isEmpty() || currentPath.isEmpty())
     {
         return;
     }
 
-    // Any change this causes arrives as LayoutUpdated, so the answer is ignored.
+    // Per com.canonical.dbusmenu, AboutToShow returns true if the host should
+    // re-fetch the layout (apps are not required to also emit LayoutUpdated).
     QDBusMessage call = QDBusMessage::createMethodCall(currentService, currentPath, MENU_INTERFACE, "AboutToShow");
     call << id;
-    QDBusConnection::sessionBus().asyncCall(call);
+    const int askedInGeneration = addressGeneration;
+    auto* watcher = new QDBusPendingCallWatcher(QDBusConnection::sessionBus().asyncCall(call), this);
+    connect(watcher, &QDBusPendingCallWatcher::finished, this,
+        [this, askedInGeneration](QDBusPendingCallWatcher* finished) {
+        finished->deleteLater();
+        if (askedInGeneration != addressGeneration)
+        {
+            return;
+        }
+        const QDBusPendingReply<bool> reply(*finished);
+        if (reply.isValid() && reply.value())
+        {
+            fetchSoon();
+        }
+    });
 }
 
 void ApplicationMenu::activate(int id)

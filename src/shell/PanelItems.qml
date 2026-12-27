@@ -463,7 +463,12 @@ Row {
                         itemRow: row
                         text: topMenu?.label ?? ""
                         menuItems: topMenu?.children ?? []
-                        onOpening: row.menuAboutToShow(topMenu.id)
+                        hasLazyMenu: Boolean(topMenu?.hasSubmenu ?? false)
+                        onOpening: {
+                            if (topMenu !== undefined) {
+                                row.menuAboutToShow(topMenu.id)
+                            }
+                        }
                         onChosen: id => row.chooseMenuEntry(id)
                     }
                 }
