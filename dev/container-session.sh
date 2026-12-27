@@ -4,6 +4,7 @@
 #
 #   /src  the source tree, read-only
 #   /out  dev/out/ on the host: logs, the session's state and the VNC socket
+#   /themes  with MAVERNIX_THEMES, the themes imported on the host, read-only
 set -euo pipefail
 
 desktop=${1:-}
@@ -25,6 +26,19 @@ if [[ $(id -u) == 0 ]]; then
     chown "$DESKTOP_UID:$DESKTOP_GID" /home/desktop
     exec setpriv --reuid="$DESKTOP_UID" --regid="$DESKTOP_GID" --clear-groups \
         env HOME=/home/desktop "$0" "$desktop"
+fi
+
+# The host's imported themes: as copies, since the session brings
+# them up to date.
+if [[ -d /themes/themes ]]; then
+    own=$HOME/.local/share/mavernix
+    mkdir -p "$own/themes" "$own/config"
+    for theme in /themes/themes/*/; do
+        [[ -e $own/themes/$(basename "$theme") ]] || cp -r --no-preserve=mode "$theme" "$own/themes/"
+    done
+    for config in /themes/config/*.toml /themes/config/.*.installed; do
+        [[ ! -f $config || -e $own/config/$(basename "$config") ]] || cp "$config" "$own/config/"
+    done
 fi
 
 # Wayland needs a private runtime folder.
@@ -76,7 +90,7 @@ session=$!
 
 # wayvnc is a Wayland client, so wait for the compositor's socket.
 for _ in $(seq 50); do
-    if compgen -G "$XDG_RUNTIME_DIR/wayland-*" > /dev/null; then
+    if compgen -G "$XDG_RUNTIME_DIR/wayland-[0-9]" > /dev/null; then
         break
     fi
     sleep 0.2

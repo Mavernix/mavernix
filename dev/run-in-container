@@ -11,6 +11,10 @@
 # MAVERNIX_SCREENS=2 starts it with two virtual screens. The VNC window
 # shows one at a time, the one with the menu bar first.
 #
+# MAVERNIX_THEMES=1 lends it the themes you imported (read-only, copied inside),
+# so it can start those desktops too. MAVERNIX_KEEP=1 keeps its home folder in
+# dev/out/home/ from one start to the next; delete that folder to start afresh.
+#
 # MAVERNIX_FEDORA=44 (or 45) uses Fedora instead of Arch Linux and runs the
 # desktop from its packages (packaging/fedora), kept in dev/out/fedora-44/.
 # MAVERNIX_UBUNTU=26.04 uses Ubuntu 26.04 instead and runs from .deb packages
@@ -74,6 +78,27 @@ options=(
     --env "MAVERNIX_FEDORA=${MAVERNIX_FEDORA:-}"
     --env "MAVERNIX_UBUNTU=${MAVERNIX_UBUNTU:-}"
 )
+themes=${XDG_DATA_HOME:-$HOME/.local/share}/mavernix
+if [[ -n ${MAVERNIX_THEMES:-} ]]; then
+    if [[ ! -d $themes/themes ]]; then
+        echo "run-in-container: MAVERNIX_THEMES is set, but there are no imported themes in $themes" >&2
+        exit 1
+    fi
+    options+=(--volume "$themes:/themes:ro")
+fi
+if [[ -n ${MAVERNIX_KEEP:-} ]]; then
+    mkdir -p "$out_dir/home"
+    options+=(--volume "$out_dir/home:/home/desktop")
+fi
+# Without a file watcher (inotify) left, the container's compositor misses every
+# change to its settings: window frames, keys and snapping stay as they started.
+if ! python3 -c 'import ctypes, sys
+libc = ctypes.CDLL(None)
+sys.exit(any(libc.inotify_init() < 0 for _ in range(4)))'; then
+    echo "run-in-container: your programs use up nearly all file watchers of the system, so window frames," \
+        "keys and snapping may not follow a change. More until the next restart:" \
+        "sudo sysctl fs.inotify.max_user_instances=512" >&2
+fi
 # The host's GPU for rendering, if any; otherwise software rendering.
 if [[ -e /dev/dri/renderD128 ]]; then
     options+=(--device /dev/dri/renderD128)
