@@ -677,13 +677,23 @@ def extract_traffic_lights(catalogs, palette, images_dir):
         else:
             pair_normal = make_circle_pair(size, fill_hex, rim_hex)
 
+        # The green button uses diagonal fullscreen arrows on hover/press
+        # rather than the '+' zoom glyph from WindowControlButtons dim1=2.
         pair_hover = (
-            primary.best_pair(patterns, state=1, presentation=0, dim1=dim1, max_size=24)
-            or make_circle_pair(size, fill_hex, rim_hex, btn_name, "#0000009e")
+            make_circle_pair(size, fill_hex, rim_hex, "maximize", "#0000009e")
+            if btn_name == "maximize"
+            else (
+                primary.best_pair(patterns, state=1, presentation=0, dim1=dim1, max_size=24)
+                or make_circle_pair(size, fill_hex, rim_hex, btn_name, "#0000009e")
+            )
         )
         pair_pressed = (
-            primary.best_pair(patterns, state=2, presentation=0, dim1=dim1, max_size=24)
-            or make_circle_pair(size, fill_hex, rim_hex, btn_name, "#000000d8")
+            make_circle_pair(size, fill_hex, rim_hex, "maximize", "#000000d8")
+            if btn_name == "maximize"
+            else (
+                primary.best_pair(patterns, state=2, presentation=0, dim1=dim1, max_size=24)
+                or make_circle_pair(size, fill_hex, rim_hex, btn_name, "#000000d8")
+            )
         )
         pair_inactive = (
             primary.best_pair(patterns, state=0, presentation=1, dim1=dim1, max_size=24)
@@ -1683,12 +1693,12 @@ background_blur = 20
 background_veil = "#00000028"
 columns = 7
 rows = 5
-column_pitch = 170
-row_pitch = 122
+column_pitch = 184
+row_pitch = 158
 first_row_top = 77
 columns_shift = -3
-icon_size = 64
-label_baseline = 82
+icon_size = 96
+label_baseline = 114
 label_color = "#ffffff"
 label_shadow_color = "#000000a0"
 
