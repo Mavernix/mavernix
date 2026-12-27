@@ -33,6 +33,8 @@ button_side = "right"
 button_order = ["minimize", "maximize", "close"]
 # Double click on a title bar: "maximize" (and back), "minimize" or "none".
 title_double_click = "maximize"
+# Zoom, fade, minimize, and resize animations for windows.
+animations = true
 # Programs whose windows take another of the theme's window styles, if it
 # has one of that name:
 # style_apps = { metal = ["org.gnome.Nautilus"] }
@@ -573,17 +575,31 @@ enabled = []
 # [extensions.NAME]
 # some_setting = false
 
+[window_overview]
+show_group_icons = true
+
 [settings]
 name = "{string:settings}"
-# The panes, grouped as on the first page.
+# The panes, grouped as on the first page (matching the 4-row layout).
 groups = [
-    ["theme", "desktop", "dock", "icons", "desktops", "windows", "defaults", "startup", "toolkits"],
-    ["display", "energy", "keyboard", "mouse", "trackpad", "sound"],
-    ["network", "bluetooth"],
-    ["extensions"],
+    ["theme", "desktop", "dock", "desktops", "locale", "security", "spotlight", "notifications"],
+    ["display", "energy", "keyboard", "mouse", "trackpad", "printers", "sound", "startup"],
+    ["update", "network", "bluetooth", "extensions", "sharing", "defaults"],
+    ["users", "datetime", "accessibility"],
 ]
 
 [settings.words]
+locale_title = "Language\n& Region"
+security_title = "Security\n& Privacy"
+spotlight_title = "Search"
+notifications_title = "Notifications"
+printers_title = "Printers &\nScanners"
+update_title = "Software\nUpdate"
+sharing_title = "Sharing"
+defaults_title = "Default\nApps"
+users_title = "Users &\nGroups"
+datetime_title = "Date &\nTime"
+accessibility_title = "Accessibility"
 icons_title = "App icons & names"
 icons_moved = "Each setup has its own icons and names for apps. You find them in Setups, under Icons."
 open_setups = "Open Setups…"
@@ -614,7 +630,7 @@ extensions_state_off = "Off"
 extensions_switch = "Turn on %1"
 extensions_version = "Version %1"
 extensions_open_folder = "Open extensions folder…"
-desktops_title = "Desktops"
+desktops_title = "Mission\nControl"
 desktops_count = "Desktops:"
 desktops_swipe = "Swipe between desktops:"
 desktops_swipe_off = "Off"
@@ -656,7 +672,7 @@ menu_search = "Search"
 menu_window = "Window"
 menu_minimize = "Minimize"
 menu_close = "Close"
-dock_title = "Dock & Menu Bar"
+dock_title = "Dock"
 menu_bar_show = "Show in the menu bar:"
 menu_bar_24_hours = "Show the time with 24 hours"
 menu_bar_seconds = "Show seconds"
@@ -695,7 +711,7 @@ windows_double_click = "A double click on a title bar:"
 windows_double_click_none = "does nothing"
 windows_double_click_minimize = "minimises the window"
 windows_double_click_maximize = "enlarges the window"
-theme_title = "Theme"
+theme_title = "General"
 theme_choice = "Theme:"
 theme_more = "Get more themes…"
 theme_setups = "Setups…"
@@ -706,7 +722,7 @@ theme_night_from = "from"
 theme_night_until = "until"
 theme_night_note = "A banner says so a few minutes before. A theme you pick in between stays until the next change."
 theme_more_note = "The Theme Installer can make more themes, such as Sea Lion, the look of OS X 10.9, from Apple's installer files."
-desktop_title = "Desktop"
+desktop_title = "Desktop &\nScreen Saver"
 desktop_picture = "Picture:"
 desktop_name = "Name in the menu bar:"
 desktop_name_note = "Shown at the top left while no window is active."
@@ -785,7 +801,7 @@ mouse_shake_to_find_note = "Shaking the mouse quickly makes the pointer grow for
 mouse_shake_needed = "Shake needed:"
 mouse_shake_little = "Little"
 mouse_shake_lots = "Lots"
-display_title = "Display"
+display_title = "Displays"
 display_brightness = "Brightness:"
 display_arrangement_note = "Click a screen to change its settings below. Drag the screens to stand as they do on your desk, and drag the bar along the top of one to move the menu bar and dock to another screen."
 display_main_here = "Show the menu bar and dock on this screen"
@@ -824,7 +840,7 @@ startup_remove = "Remove"
 startup_none = "No programs open at login."
 startup_add_heading = "Open at Login"
 startup_search = "Search"
-energy_title = "Energy"
+energy_title = "Energy\nSaver"
 energy_screen_off = "Switch the screen off after:"
 energy_sleep = "Put the computer to sleep after:"
 energy_lid = "When the lid is closed:"

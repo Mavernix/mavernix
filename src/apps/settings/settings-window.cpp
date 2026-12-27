@@ -49,6 +49,16 @@
 #include "network-pane.hpp"
 #include "trackpad-pane.hpp"
 #include "windows-pane.hpp"
+#include "accessibility-pane.hpp"
+#include "datetime-pane.hpp"
+#include "locale-pane.hpp"
+#include "notifications-pane.hpp"
+#include "printers-pane.hpp"
+#include "security-pane.hpp"
+#include "sharing-pane.hpp"
+#include "spotlight-pane.hpp"
+#include "update-pane.hpp"
+#include "users-pane.hpp"
 
 // A small magnifying glass in one colour, for the search field: icon themes'
 // own are often large and coloured.
@@ -109,6 +119,19 @@ static const KnownPane known_panes[] = {
     {"keyboard", "input-keyboard", "Keyboard", "shortcuts keys hotkeys layout language input sources typing repeat"},
     {"defaults", "applications-other", "Default Apps", "default programs browser mail open with"},
     {"startup", "preferences-system-startup", "Startup", "login autostart start programs items"},
+    {"locale", "preferences-desktop-locale", "Language & Region", "language region locale celsius fahrenheit week"},
+    {"security", "preferences-system-privacy", "Security & Privacy",
+        "security privacy password lock firewall ufw fingerprint biometric sddm sudo polkit"},
+    {"spotlight", "preferences-system-search", "Search", "search categories exclude privacy"},
+    {"notifications", "preferences-desktop-notification", "Notifications",
+        "notification center alerts banners"},
+    {"printers", "preferences-devices-printer", "Printers & Scanners",
+        "printer print scanner scan queue cups pdf default add remove"},
+    {"update", "system-software-update", "Software Update", "software update packages pacman system"},
+    {"sharing", "preferences-system-sharing", "Sharing", "sharing hostname ssh samba remote login"},
+    {"users", "preferences-system-users", "Users & Groups", "users groups account password picture avatar"},
+    {"datetime", "preferences-system-time", "Date & Time", "date time clock timezone ntp 24 hour"},
+    {"accessibility", "preferences-desktop-accessibility", "Accessibility", "accessibility transparency cursor shake"},
 };
 
 // The icon themes the user picked for programs and for the Dock and menu bar
@@ -514,6 +537,46 @@ QWidget* SettingsWindow::makePane(const QString& name)
     if (name == QLatin1String("startup"))
     {
         return new StartupPane(choices);
+    }
+    if (name == QLatin1String("locale"))
+    {
+        return new LocalePane(choices);
+    }
+    if (name == QLatin1String("security"))
+    {
+        return new SecurityPane(choices);
+    }
+    if (name == QLatin1String("spotlight"))
+    {
+        return new SearchPane(choices);
+    }
+    if (name == QLatin1String("notifications"))
+    {
+        return new NotificationsPane(choices);
+    }
+    if (name == QLatin1String("printers"))
+    {
+        return new PrintersPane(choices);
+    }
+    if (name == QLatin1String("update"))
+    {
+        return new UpdatePane(choices);
+    }
+    if (name == QLatin1String("sharing"))
+    {
+        return new SharingPane(choices);
+    }
+    if (name == QLatin1String("users"))
+    {
+        return new UsersPane(choices);
+    }
+    if (name == QLatin1String("datetime"))
+    {
+        return new DateTimePane(choices);
+    }
+    if (name == QLatin1String("accessibility"))
+    {
+        return new AccessibilityPane(choices);
     }
 
     return nullptr;

@@ -187,13 +187,15 @@ OUR_WINDOW_KINDS = ("pop",)
 WAYFIRE_RESIZE_KINDS = {"blend": "crossfade", "none": "none"}
 
 
-def animation_sections(theme):
+def animation_sections(theme, enabled=True):
     """Sections for window animations, and the plugins they need.
 
     Returns (sections, plugins). An animation the theme does not mention is
-    switched off: a theme never gets an effect it did not ask for.
+    switched off: a theme never gets an effect it did not ask for. When
+    ``enabled`` is false ([window] animations = false), all window animations
+    are switched off.
     """
-    animations = theme.get("animation", {})
+    animations = theme.get("animation", {}) if enabled else {}
     # Windows only. Wayfire's default also takes X11 menus ("x-or"), which
     # then pop in and out like windows while Wayland menus simply appear.
     animate = ["[animate]", 'enabled_for = type equals "toplevel"']
@@ -1306,7 +1308,8 @@ def main():
         sections.append(blur)
     plugins += blur_plugins
 
-    animations, animation_plugins = animation_sections(theme)
+    animations, animation_plugins = animation_sections(
+        theme, enabled=config.get("window", {}).get("animations", True))
     quick_open_close_ms = config.get("window", {}).get("quick_open_close_ms")
     if quick_open_close_ms is not None:
         shorten_open_and_close(animations, quick_open_close_ms)
