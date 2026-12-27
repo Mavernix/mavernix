@@ -386,6 +386,7 @@ degrade = 1 # whole number, 1..10
 offset = 1.5 # 0..25
 saturation = 1.0 # 0..3
 alpha_threshold = 0.5 # 0.01..1
+alpha_exponent = 1.0 # 0.1..10
 ```
 
 An opaque background needs reduced opacity for the blur to show through.
