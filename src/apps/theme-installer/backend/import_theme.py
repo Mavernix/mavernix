@@ -330,10 +330,12 @@ def keep_listing(image, members):
         old.unlink(missing_ok=True)
 
 
-def run_tool(tool, *arguments):
-    """Runs one of the decoders or generators beside this file."""
-    result = subprocess.run([sys.executable, str(BACKEND_DIR / tool), *map(str, arguments)],
-                            capture_output=True, text=True, cwd=BACKEND_DIR)
+def run_tool(tool, *arguments, look_dir):
+    """Runs a decoder or generator: the look's own, or one beside this file.
+    A look's own can import those beside this file."""
+    script = look_dir / tool if (look_dir / tool).is_file() else BACKEND_DIR / tool
+    result = subprocess.run([sys.executable, str(script), *map(str, arguments)], capture_output=True, text=True,
+                            cwd=BACKEND_DIR, env={**os.environ, "PYTHONPATH": str(BACKEND_DIR)})
     if result.returncode != 0:
         # The whole message goes to the log (the outer process keeps this
         # one's error output); the window shows its end.
@@ -431,90 +433,49 @@ def fingerprint(source, work):
                 print(f"{part}\t{installer_image.file_checksum(resolved)}\t{path}")
 
 
-def build_sea_lion(root, work, staging, report):
-    """Builds Sea Lion (light + dark) from OS X 10.9.5 artwork."""
-    report.stage("decode")
-    frameworks = root / "System/Library/PrivateFrameworks"
-    coreui = frameworks / "CoreUI.framework/Versions/A"
-    artwork = work / "artwork"
-    itunes = root / "Applications/iTunes.app/Contents/Resources"
-    decoders = [
-        ("the controls' artwork", "artfile.py", coreui / "Resources/ArtFile.bin", artwork / "artfile-1x"),
-        ("the controls' artwork at double density", "artfile.py", coreui / "Resources/ArtFile200.bin", artwork / "artfile-2x"),
-        ("the shared artwork", "sartfile.py", coreui / "Resources/SArtFile.bin", artwork / "sartfile"),
-        ("iTunes' pictures", "rsrcfile.py", itunes / "iTunes.rsrc", artwork / "itunes/iTunes"),
-        ("iTunes' pictures at double density", "rsrcfile.py", itunes / "Images.rsrc", artwork / "itunes/Images"),
-        ("more of iTunes' pictures at double density", "rsrcfile.py", itunes / "Images2.rsrc", artwork / "itunes/Images2"),
-        ("the dark look's artwork", "carfile.py", frameworks / "ProKit.framework/Versions/A/Resources/ProThemeBits.car", artwork / "prokit"),
-        ("the colour table", "coreui_colors.py", coreui / "CoreUI", work / "coreui-colors.json"),
-    ]
-    for number, (what, tool, source_file, output) in enumerate(decoders):
-        report.detail(f"Reading {what}")
-        run_tool(tool, source_file, output)
-        report.fraction((number + 1) / len(decoders))
-
-    light, dark = staging / "sea-lion", staging / "sea-lion-dark"
-    for stage_id, detail, tool, arguments in [
-        ("theme", "Window frames, the panel, the dock, menus and the programs", "make_theme.py", [work, light]),
-        ("icons", "Icons for files, folders and programs", "make_icons.py", [work, light]),
-        ("cursors", "The arrow, the text beam, the hands and the other pointers", "make_cursors.py", [work, light]),
-        ("sounds", "The alert and event sounds", "make_sounds.py", [work, light]),
-        ("dark", "The dark variant", "make_dark_theme.py", [work, light, dark]),
-    ]:
-        report.stage(stage_id)
-        report.detail(detail)
-        run_tool(tool, *arguments)
-        report.fraction(1)
-
-
-def build_mojave(root, work, staging, report):
-    """Builds Mojave (light + dark) from macOS 10.14 artwork."""
-    report.stage("decode")
-    # Its files are not checked against checksums (needed-files.txt), and
-    # 10.15's installer holds the same kind of files: the version decides.
+def check_source(look, root):
+    """Refuses an installer of another version than the look is made for, or
+    one without the files it cannot do without."""
+    title = f"{look['name']} look"
+    wanted = look.get("version")
     version_file = root / "System/Library/CoreServices/SystemVersion.plist"
-    if version_file.is_file():
+    if wanted and version_file.is_file():
         with open(version_file, "rb") as file:
             version = str(plistlib.load(file).get("ProductVersion", ""))
-        if version != "10.14" and not version.startswith("10.14."):
-            raise InstallerProblem(f"This is the installer of macOS {version}; the Mojave look is made from "
-                                   "macOS 10.14 Mojave's installer.")
-    appearance = root / "System/Library/CoreServices/SystemAppearance.bundle/Contents/Resources"
-    has_dark = (appearance / "DarkAquaAppearance.car").is_file() or (appearance / "DarkAppearance.car").is_file()
-    if not (appearance / "SystemAppearance.car").is_file() or not has_dark:
-        raise InstallerProblem("This image does not contain macOS 10.14 Mojave's SystemAppearance.car and DarkAquaAppearance.car.")
+        if version != wanted and not version.startswith(wanted + "."):
+            raise InstallerProblem(f"This is the installer of version {version}; the {title} is made from "
+                                   f"{look['source']}.")
+    for choices in look.get("must_have", []):
+        if not any((root / path).is_file() for path in choices):
+            names = " or ".join(Path(path).name for path in choices)
+            raise InstallerProblem(f"This image does not contain {names}, which the {title} is made from.")
 
-    artwork = work / "artwork"
-    car_targets = [
-        ("light appearance artwork", appearance / "SystemAppearance.car", artwork / "system-appearance"),
-        ("dark mode artwork", appearance / "DarkAquaAppearance.car", artwork / "dark-aqua-appearance"),
-        ("dark vibrancy artwork", appearance / "DarkAppearance.car", artwork / "dark-appearance"),
-        ("vibrant light artwork", appearance / "VibrantLightAppearance.car", artwork / "vibrant-light"),
-        ("system assets artwork", appearance / "Assets.car", artwork / "assets"),
-        ("Dock artwork", root / "System/Library/CoreServices/Dock.app/Contents/Resources/Assets.car", artwork / "dock"),
-    ]
-    available = [(label, src_file, out) for label, src_file, out in car_targets if src_file.is_file()]
-    for number, (label, src_file, out_dir) in enumerate(available):
-        report.detail(f"Reading {label}")
-        run_tool("carfile.py", src_file, out_dir)
-        report.fraction((number + 1) / len(available))
 
-    light, dark = staging / "mojave", staging / "mojave-dark"
-    for stage_id, detail, tool, arguments in [
-        ("theme", "Window frames, panel, flat dock, menus and slide-over notifications",
-         "make_mojave_theme.py", [work, light, "--variant", "light"]),
-        ("icons", "Icons for files, folders and programs",
-         "make_icons.py", [work, light, "--theme-name", "Mojave", "--allow-missing"]),
-        ("cursors", "The arrow, the text beam, the hands and the other pointers",
-         "make_cursors.py", [work, light, "--theme-name", "Mojave", "--allow-missing"]),
-        ("sounds", "The alert and event sounds",
-         "make_sounds.py", [work, light, "--theme-name", "Mojave", "--allow-missing"]),
-        ("dark", "The Mojave Dark variant",
-         "make_mojave_theme.py", [work, dark, "--variant", "dark", "--light-theme", light]),
-    ]:
-        report.stage(stage_id)
-        report.detail(detail)
-        run_tool(tool, *arguments)
+def filled_in(argument, work, staging):
+    """An argument of look.toml: "{work}/NAME" and "{themes}/NAME" are places
+    of this import, anything else is passed on as it is."""
+    for word, folder in (("{work}", work), ("{themes}", staging)):
+        if argument == word or argument.startswith(word + "/"):
+            return folder / argument[len(word) + 1:]
+    return argument
+
+
+def run_steps(look, root, work, staging, report):
+    """Carries out the look's own recipe (docs/looks.md): its [[decode]]
+    steps read Apple's artwork files, its [[make]] steps make the themes."""
+    report.stage("decode")
+    check_source(look, root)
+    decoders = [step for step in look["decode"]
+                if not step.get("optional", False) or (root / step["file"]).is_file()]
+    for number, step in enumerate(decoders):
+        report.detail(f"Reading {step['what']}")
+        run_tool(step["tool"], root / step["file"], filled_in(step["into"], work, staging), look_dir=look["folder"])
+        report.fraction((number + 1) / len(decoders))
+    for step in look["make"]:
+        report.stage(step["stage"])
+        report.detail(step["what"])
+        run_tool(step["tool"], *(filled_in(argument, work, staging) for argument in step["arguments"]),
+                 look_dir=look["folder"])
         report.fraction(1)
 
 
@@ -532,13 +493,7 @@ def build(source, work, staging, look_dir, report):
     report.stage("unpack")
     root = unpack(archive, parts, work, look_dir, report, check=True, look=look)
 
-    look_id = look_dir.name
-    if look_id == "sea-lion":
-        build_sea_lion(root, work, staging, report)
-    elif look_id == "mojave":
-        build_mojave(root, work, staging, report)
-    else:
-        raise InstallerProblem(f"Unknown look '{look_id}'.")
+    run_steps(look, root, work, staging, report)
 
 
 def check_themes(staging, look, report):

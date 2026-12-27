@@ -12,7 +12,89 @@ recognise_hints = ["mojave", "10.14"]
 wrapped_in = "InstallESD.dmg"
 inside_program = "Contents/SharedSupport/InstallESD.dmg"
 
+# Its files are not checked against checksums (needed-files.txt), and 10.15's
+# installer holds the same kind of files: the version decides.
+version = "10.14"
+must_have = [
+    ["System/Library/CoreServices/SystemAppearance.bundle/Contents/Resources/SystemAppearance.car"],
+    ["System/Library/CoreServices/SystemAppearance.bundle/Contents/Resources/DarkAquaAppearance.car", "System/Library/CoreServices/SystemAppearance.bundle/Contents/Resources/DarkAppearance.car"],
+]
+
 part_order = ["Core"]
 
 [parts]
 Core = "Packages/Core.pkg"
+
+# How it is made (docs/looks.md).
+
+[[decode]]
+what = "light appearance artwork"
+tool = "carfile.py"
+file = "System/Library/CoreServices/SystemAppearance.bundle/Contents/Resources/SystemAppearance.car"
+into = "{work}/artwork/system-appearance"
+optional = true
+
+[[decode]]
+what = "dark mode artwork"
+tool = "carfile.py"
+file = "System/Library/CoreServices/SystemAppearance.bundle/Contents/Resources/DarkAquaAppearance.car"
+into = "{work}/artwork/dark-aqua-appearance"
+optional = true
+
+[[decode]]
+what = "dark vibrancy artwork"
+tool = "carfile.py"
+file = "System/Library/CoreServices/SystemAppearance.bundle/Contents/Resources/DarkAppearance.car"
+into = "{work}/artwork/dark-appearance"
+optional = true
+
+[[decode]]
+what = "vibrant light artwork"
+tool = "carfile.py"
+file = "System/Library/CoreServices/SystemAppearance.bundle/Contents/Resources/VibrantLightAppearance.car"
+into = "{work}/artwork/vibrant-light"
+optional = true
+
+[[decode]]
+what = "system assets artwork"
+tool = "carfile.py"
+file = "System/Library/CoreServices/SystemAppearance.bundle/Contents/Resources/Assets.car"
+into = "{work}/artwork/assets"
+optional = true
+
+[[decode]]
+what = "Dock artwork"
+tool = "carfile.py"
+file = "System/Library/CoreServices/Dock.app/Contents/Resources/Assets.car"
+into = "{work}/artwork/dock"
+optional = true
+
+[[make]]
+stage = "theme"
+what = "Window frames, panel, flat dock, menus and slide-over notifications"
+tool = "make_mojave_theme.py"
+arguments = ["{work}", "{themes}/mojave", "--variant", "light"]
+
+[[make]]
+stage = "icons"
+what = "Icons for files, folders and programs"
+tool = "make_icons.py"
+arguments = ["{work}", "{themes}/mojave", "--theme-name", "Mojave", "--allow-missing"]
+
+[[make]]
+stage = "cursors"
+what = "The arrow, the text beam, the hands and the other pointers"
+tool = "make_cursors.py"
+arguments = ["{work}", "{themes}/mojave", "--theme-name", "Mojave", "--allow-missing"]
+
+[[make]]
+stage = "sounds"
+what = "The alert and event sounds"
+tool = "make_sounds.py"
+arguments = ["{work}", "{themes}/mojave", "--theme-name", "Mojave", "--allow-missing"]
+
+[[make]]
+stage = "dark"
+what = "The Mojave Dark variant"
+tool = "make_mojave_theme.py"
+arguments = ["{work}", "{themes}/mojave-dark", "--variant", "dark", "--light-theme", "{themes}/mojave"]

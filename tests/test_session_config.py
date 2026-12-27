@@ -8,6 +8,7 @@ Run by `meson test`, which says where the sources are (tests/meson.build).
 
 import configparser
 import contextlib
+import fnmatch
 import importlib.machinery
 import importlib.util
 import io
@@ -1585,6 +1586,44 @@ class TestMojaveTheme(SessionTestCase):
         self.assertEqual(import_theme.identify(dummy_dir / "Install-Mojave.iso", list_image=fake_list), "mojave")
         with self.assertRaises(installer_image.InstallerProblem):
             import_theme.identify(dummy_dir / "not-macos.iso", list_image=fake_list)
+
+    def test_every_looks_recipe_can_be_carried_out(self):
+        for look_file in sorted(LOOKS_DIR.glob("*/look.toml")):
+            look = tomllib.loads(look_file.read_text())
+            needed = [line.split("\t")[2] for line in (look_file.parent / "needed-files.txt").read_text().splitlines()
+                      if line.count("\t") == 2]
+            for step in look["decode"] + look["make"]:
+                self.assertTrue(any((folder / step["tool"]).is_file() for folder in (look_file.parent, LOOKS_DIR.parent)),
+                                step["tool"])
+            for step in look["decode"]:
+                self.assertTrue(any(fnmatch.fnmatch(step["file"], pattern) for pattern in needed), step["file"])
+            self.assertLessEqual({step["stage"] for step in look["make"]},
+                                 {"theme", "icons", "cursors", "sounds", "dark"})
+
+    def test_a_look_can_bring_its_own_tool(self):
+        sys.path.insert(0, str(LOOKS_DIR.parent))
+        self.addCleanup(sys.path.remove, str(LOOKS_DIR.parent))
+        import import_theme
+
+        class Silent:
+            def __getattr__(self, name):
+                return lambda *arguments, **named: None
+
+        base = Path(self.folder.name) / "own"
+        for name in ("look", "root", "work", "themes"):
+            (base / name).mkdir(parents=True)
+        (base / "root/art.bin").write_text("art")
+        # It finds the shared tools, and its own come first.
+        (base / "look/make_theme.py").write_text(
+            "import sys, installer_image, pathlib\npathlib.Path(sys.argv[2]).write_text(sys.argv[1] + sys.argv[3])\n")
+        step = {"what": "x", "tool": "make_theme.py"}
+        look = {"name": "Own", "source": "a disc", "folder": base / "look", "must_have": [["none", "art.bin"]],
+                "decode": [{**step, "file": "missing.bin", "into": "{work}/a", "optional": True}],
+                "make": [{**step, "stage": "theme", "arguments": ["--flag", "{themes}/own", "{work}"]}]}
+        import_theme.run_steps(look, base / "root", base / "work", base / "themes", Silent())
+        self.assertEqual((base / "themes/own").read_text(), "--flag" + str(base / "work"))
+        with self.assertRaises(import_theme.InstallerProblem):
+            import_theme.run_steps({**look, "must_have": [["none"]]}, base / "root", base / "work", base / "themes", Silent())
 
     def test_generated_mojave_themes_pass_check_theme(self):
         from PIL import Image

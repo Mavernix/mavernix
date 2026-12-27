@@ -21,3 +21,84 @@ desktops = ["sea-lion", "sea-lion-dark"]
 recognise = ["BaseSystem.dmg", "Packages/Essentials.pkg"]
 wrapped_in = "InstallESD.dmg"
 inside_program = "Contents/SharedSupport/InstallESD.dmg"
+
+# How it is made (docs/looks.md): first Apple's artwork files are read, then
+# the themes are made from what was in them.
+
+[[decode]]
+what = "the controls' artwork"
+tool = "artfile.py"
+file = "System/Library/PrivateFrameworks/CoreUI.framework/Versions/A/Resources/ArtFile.bin"
+into = "{work}/artwork/artfile-1x"
+
+[[decode]]
+what = "the controls' artwork at double density"
+tool = "artfile.py"
+file = "System/Library/PrivateFrameworks/CoreUI.framework/Versions/A/Resources/ArtFile200.bin"
+into = "{work}/artwork/artfile-2x"
+
+[[decode]]
+what = "the shared artwork"
+tool = "sartfile.py"
+file = "System/Library/PrivateFrameworks/CoreUI.framework/Versions/A/Resources/SArtFile.bin"
+into = "{work}/artwork/sartfile"
+
+[[decode]]
+what = "iTunes' pictures"
+tool = "rsrcfile.py"
+file = "Applications/iTunes.app/Contents/Resources/iTunes.rsrc"
+into = "{work}/artwork/itunes/iTunes"
+
+[[decode]]
+what = "iTunes' pictures at double density"
+tool = "rsrcfile.py"
+file = "Applications/iTunes.app/Contents/Resources/Images.rsrc"
+into = "{work}/artwork/itunes/Images"
+
+[[decode]]
+what = "more of iTunes' pictures at double density"
+tool = "rsrcfile.py"
+file = "Applications/iTunes.app/Contents/Resources/Images2.rsrc"
+into = "{work}/artwork/itunes/Images2"
+
+[[decode]]
+what = "the dark look's artwork"
+tool = "carfile.py"
+file = "System/Library/PrivateFrameworks/ProKit.framework/Versions/A/Resources/ProThemeBits.car"
+into = "{work}/artwork/prokit"
+
+[[decode]]
+what = "the colour table"
+tool = "coreui_colors.py"
+file = "System/Library/PrivateFrameworks/CoreUI.framework/Versions/A/CoreUI"
+into = "{work}/coreui-colors.json"
+
+[[make]]
+stage = "theme"
+what = "Window frames, the panel, the dock, menus and the programs"
+tool = "make_theme.py"
+arguments = ["{work}", "{themes}/sea-lion"]
+
+[[make]]
+stage = "icons"
+what = "Icons for files, folders and programs"
+tool = "make_icons.py"
+arguments = ["{work}", "{themes}/sea-lion"]
+
+[[make]]
+stage = "cursors"
+what = "The arrow, the text beam, the hands and the other pointers"
+tool = "make_cursors.py"
+arguments = ["{work}", "{themes}/sea-lion"]
+
+[[make]]
+stage = "sounds"
+what = "The alert and event sounds"
+tool = "make_sounds.py"
+arguments = ["{work}", "{themes}/sea-lion"]
+
+[[make]]
+stage = "dark"
+what = "The dark variant"
+tool = "make_dark_theme.py"
+arguments = ["{work}", "{themes}/sea-lion", "{themes}/sea-lion-dark"]
