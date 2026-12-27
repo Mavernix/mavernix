@@ -1,0 +1,6 @@
+[Unit]
+Description=Today's date on iCal's icon
+
+[Service]
+Type=oneshot
+ExecStart=@CMAKE_INSTALL_FULL_BINDIR@/mavernix-ical --update-icon

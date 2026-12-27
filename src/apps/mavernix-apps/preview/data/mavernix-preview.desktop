@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=Preview
+GenericName=Document and Image Viewer
+Comment=View and convert PDF documents and images
+Exec=mavernix-preview %F
+Icon=mavernix-preview
+Terminal=false
+Categories=Graphics;Viewer;Office;
+MimeType=application/pdf;image/png;image/jpeg;image/gif;image/bmp;image/tiff;image/webp;image/x-icon;image/x-tga;image/jp2;image/svg+xml;image/x-portable-pixmap;image/x-xbitmap;
+Keywords=pdf;image;picture;photo;convert;
+StartupWMClass=Preview

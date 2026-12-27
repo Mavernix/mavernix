@@ -1,0 +1,12 @@
+[Unit]
+Description=Redraw iCal's icon after midnight, at login and after waking
+
+[Timer]
+OnStartupSec=10
+OnCalendar=*-*-* 00:00:15
+OnCalendar=hourly
+Persistent=true
+AccuracySec=10
+
+[Install]
+WantedBy=timers.target
