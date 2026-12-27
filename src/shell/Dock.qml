@@ -1592,7 +1592,11 @@ PanelWindow {
             // frame (magnified, or resized by hand) and scaled from that:
             // read anew at each size, they kept the shell busy decoding
             // pictures through the whole of a resize.
-            drawnIconSize: dock.magnificationRamp > 0 || dock.draggedIconSize > 0 ? dock.largestIconSize : 0
+            drawnIconSize: (dock.magnifies && (dock.magnificationRamp > 0 || dock.magnificationTarget > 0))
+                           || dock.draggedIconSize > 0
+                ? dock.largestIconSize : 0
+            restingIconSize: dock.tileSize - 2 * dock.tileMargin
+            maxIconSize: dock.magnifies ? dock.largestIconSize : 0
             name: place.isTrash ? (dock.config.trash_label ?? "")
                 // Its own name now, not the one it had when it was put in the Dock.
                 : custom?.shell === "app_grid" ? (dock.settings.config.app_grid?.name ?? custom.name)
