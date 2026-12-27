@@ -21,6 +21,7 @@ class Desktops : public QObject
     Q_PROPERTY(bool authoritativeFullscreen READ authoritativeFullscreen NOTIFY fullscreenStateChanged)
     Q_PROPERTY(bool swipeActive READ swipeActive NOTIFY swipeChanged)
     Q_PROPERTY(qreal swipeDockSunk READ swipeDockSunk NOTIFY swipeChanged)
+    Q_PROPERTY(qreal swipeDockTarget READ swipeDockTarget NOTIFY swipeChanged)
     Q_PROPERTY(bool titlebarHovered READ titlebarHovered NOTIFY titlebarHoveredChanged)
 
   public:
@@ -36,6 +37,7 @@ class Desktops : public QObject
     bool authoritativeFullscreen() const;
     bool swipeActive() const;
     qreal swipeDockSunk() const;
+    qreal swipeDockTarget() const;
     bool titlebarHovered() const;
 
     Q_INVOKABLE void show(int index);
@@ -64,6 +66,7 @@ class Desktops : public QObject
     void gapClosed();
     void screenNameChanged();
     void swipeChanged();
+    void swipeSettled();
     void titlebarHoveredChanged();
 
   private slots:
@@ -86,6 +89,7 @@ class Desktops : public QObject
     bool hasAuthoritativeFullscreen = false;
     bool m_swipeActive = false;
     qreal m_swipeDockSunk = 0.0;
+    qreal m_swipeDockTarget = -1.0;
     bool fullscreenTitlebarHovered = false;
     bool clientTitlebarHovered = false;
 };

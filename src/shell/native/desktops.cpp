@@ -38,10 +38,11 @@ Desktops::Desktops(QObject* parent) : QObject(parent)
         fullscreenSpaceList.clear();
         hasFullscreenOnCurrent = false;
         hasAuthoritativeFullscreen = false;
-        if (m_swipeActive || !qFuzzyIsNull(m_swipeDockSunk))
+        if (m_swipeActive || !qFuzzyIsNull(m_swipeDockSunk) || !qFuzzyCompare(m_swipeDockTarget, -1.0))
         {
             m_swipeActive = false;
             m_swipeDockSunk = 0.0;
+            m_swipeDockTarget = -1.0;
             emit swipeChanged();
         }
         if (fullscreenTitlebarHovered)
@@ -90,6 +91,10 @@ Desktops::Desktops(QObject* parent) : QObject(parent)
             hasAuthoritativeFullscreen = true;
             emit fullscreenStateChanged();
             emit changed();
+            if (event.value("vswipe-settled").toBool(false))
+            {
+                emit swipeSettled();
+            }
         }
         else if (name == "fullscreen-desktops-swipe")
         {
@@ -100,10 +105,13 @@ Desktops::Desktops(QObject* parent) : QObject(parent)
             }
             const bool active = event.value("active").toBool(false);
             const qreal sunk = event.value("sunk").toDouble(0.0);
-            if ((active != m_swipeActive) || !qFuzzyCompare(sunk, m_swipeDockSunk))
+            const qreal target = event.value("target").toDouble(-1.0);
+            if ((active != m_swipeActive) || !qFuzzyCompare(sunk, m_swipeDockSunk) ||
+                !qFuzzyCompare(target, m_swipeDockTarget))
             {
                 m_swipeActive = active;
                 m_swipeDockSunk = sunk;
+                m_swipeDockTarget = target;
                 emit swipeChanged();
             }
         }
@@ -150,10 +158,11 @@ void Desktops::setScreenName(const QString& name)
         fullscreenSpaceList.clear();
         hasFullscreenOnCurrent = false;
         hasAuthoritativeFullscreen = false;
-        if (m_swipeActive || !qFuzzyIsNull(m_swipeDockSunk))
+        if (m_swipeActive || !qFuzzyIsNull(m_swipeDockSunk) || !qFuzzyCompare(m_swipeDockTarget, -1.0))
         {
             m_swipeActive = false;
             m_swipeDockSunk = 0.0;
+            m_swipeDockTarget = -1.0;
             emit swipeChanged();
         }
         emit screenNameChanged();
@@ -192,13 +201,22 @@ qreal Desktops::swipeDockSunk() const
     return m_swipeDockSunk;
 }
 
+qreal Desktops::swipeDockTarget() const
+{
+    return m_swipeDockTarget;
+}
+
 bool Desktops::titlebarHovered() const
 {
     return fullscreenTitlebarHovered || clientTitlebarHovered;
 }
 
-void Desktops::onClientTitlebarHover(const QString&, bool hovered)
+void Desktops::onClientTitlebarHover(const QString& output, bool hovered)
 {
+    if (!targetScreenName.isEmpty() && !output.isEmpty() && (output != targetScreenName))
+    {
+        return;
+    }
     const bool before = titlebarHovered();
     clientTitlebarHovered = hovered;
     if (titlebarHovered() != before)

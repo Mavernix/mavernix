@@ -1042,10 +1042,10 @@ PanelWindow {
             return
         }
         if (switchingScreen || wasFullscreen || fullscreenTransitioning) {
-            wasFullscreen = false
-            fullscreenTransitioning = false
             comingOrGoing.stop()
             dock.inView = dock.keptInView
+            wasFullscreen = false
+            fullscreenTransitioning = false
             return
         }
         comingOrGoing.interval = keptInView ? (hideMotion.show_delay_ms ?? 0) : (hideMotion.hide_delay_ms ?? 0)
@@ -1066,7 +1066,7 @@ PanelWindow {
     property double swipeStartMs: 0
     Timer {
         id: postSwipeHold
-        interval: 350
+        interval: 500
         onTriggered: {
             dock.holdingSwipeTarget = false
             comingOrGoing.stop()
@@ -1079,6 +1079,13 @@ PanelWindow {
         target: dock
         property: "sunk"
         easing.type: Easing.OutCubic
+        onStopped: {
+            if (!sunkAnim.running && !dockDesktops.swipeActive && dock.holdingSwipeTarget
+                    && Math.abs(dock.sunk - (dock.keptInView ? 0.0 : 1.0)) < 0.01) {
+                dock.holdingSwipeTarget = false
+                postSwipeHold.stop()
+            }
+        }
     }
     function animateSunkTo(target, fromSwipe) {
         if (Math.abs(dock.sunk - target) < 0.002) {
@@ -1128,15 +1135,9 @@ PanelWindow {
                 dock.sunk = dockDesktops.swipeDockSunk
                 dock.sunkTarget = dockDesktops.swipeDockSunk
             } else if (dockDesktops.swipeDockSunk >= 0.0) {
-                const elapsed = Date.now() - dock.swipeStartMs
-                const start = dock.swipeStartSunk >= 0 ? dock.swipeStartSunk : (dock.sunk >= 0.5 ? 1.0 : 0.0)
-                const delta = dockDesktops.swipeDockSunk - start
-                let target
-                if (elapsed < 260 && Math.abs(delta) > 0.025) {
-                    target = delta > 0 ? 1.0 : 0.0
-                } else {
-                    target = dockDesktops.swipeDockSunk >= 0.35 ? 1.0 : 0.0
-                }
+                const target = dockDesktops.swipeDockTarget >= 0.0
+                    ? dockDesktops.swipeDockTarget
+                    : (dockDesktops.swipeDockSunk >= 0.35 ? 1.0 : 0.0)
                 dock.swipeStartSunk = -1
                 dock.holdingSwipeTarget = true
                 dock.inView = (target < 0.5)
@@ -1149,12 +1150,29 @@ PanelWindow {
                     && dockDesktops.current !== dock.swipeOriginDesktop) {
                 const realTarget = dockDesktops.currentHasFullscreen ? 1.0 : 0.0
                 const currentTarget = dock.inView ? 0.0 : 1.0
-                postSwipeHold.stop()
-                dock.holdingSwipeTarget = false
                 if (Math.abs(currentTarget - realTarget) > 0.05) {
+                    postSwipeHold.stop()
+                    dock.holdingSwipeTarget = false
                     comingOrGoing.stop()
                     dock.inView = (realTarget < 0.5)
                     dock.animateSunkTo(realTarget, true)
+                }
+            }
+        }
+        function onSwipeSettled() {
+            if (!dockDesktops.swipeActive && dock.holdingSwipeTarget) {
+                const realTarget = dockDesktops.currentHasFullscreen ? 1.0 : 0.0
+                const currentTarget = dock.inView ? 0.0 : 1.0
+                if (Math.abs(currentTarget - realTarget) > 0.05) {
+                    postSwipeHold.stop()
+                    dock.holdingSwipeTarget = false
+                    comingOrGoing.stop()
+                    dock.inView = (realTarget < 0.5)
+                    dock.animateSunkTo(realTarget, true)
+                } else if (!sunkAnim.running) {
+                    postSwipeHold.stop()
+                    dock.holdingSwipeTarget = false
+                    dock.inView = dock.keptInView
                 }
             }
         }
@@ -1325,8 +1343,8 @@ PanelWindow {
         WlrLayershell.layer: WlrLayer.Overlay
         color: "transparent"
         mask: Region {}
-        // Hidden while a fullscreen window fills the screen and the dock is sunk.
-        visible: dock.visible && dock.windowReflections && dock.inOverlay && (!dock.fullscreenApplication || dock.sunk < 1) && glassKeepShown.canShow
+        // Keep mapped so still-surfaces holds the shelf alongside the icons during fullscreen swipes.
+        visible: dock.visible && dock.windowReflections && dock.inOverlay && glassKeepShown.canShow
         KeepShown { id: glassKeepShown; target: glassWindow }
         Binding {
             target: glassWindow.contentItem
@@ -1342,7 +1360,7 @@ PanelWindow {
                 readonly property var place: dock.placeOf(modelData)
                 readonly property var tile: dock.tileOf(modelData)
 
-                visible: !place.isSeparator && dock.looks.icon_shadow !== undefined
+                visible: !place.isSeparator && dock.looks.icon_shadow !== undefined && dock.sunk < 0.999
                 iconSource: tile?.iconSource ?? ""
                 stackEntries: tile?.shownStackEntries ?? []
                 icons: themeIcons
@@ -1358,6 +1376,7 @@ PanelWindow {
         }
 
         Loader {
+            visible: dock.sunk < 0.999
             x: dock.shelfEdges.left
             width: dock.shelfEdges.right - dock.shelfEdges.left
             height: dock.shelfHeight
