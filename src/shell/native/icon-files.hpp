@@ -20,6 +20,29 @@
 #include <QString>
 #include <QTimer>
 
+// Watches the icon folders for every IconFiles. One for all: each watcher
+// takes one of the few (often 128) the system gives a user, and with one per
+// IconFiles the shell took half of them, leaving other programs without.
+class IconFolders : public QObject
+{
+    Q_OBJECT
+
+  public:
+    static IconFolders* shared();
+
+  signals:
+    // Qt has read the folders anew.
+    void changed();
+
+  private:
+    explicit IconFolders(QObject* parent);
+    void watch();
+
+    QFileSystemWatcher folders;
+    // Waits for an installation's many changes to settle.
+    QTimer settle;
+};
+
 class IconFiles : public QObject
 {
     Q_OBJECT
@@ -42,15 +65,9 @@ class IconFiles : public QObject
     void revisionChanged();
 
   private:
-    void watchFolders();
-    void foldersChanged();
-
     // Cache for the icon theme named in `forTheme`.
     QHash<QString, QString> found;
     QString forTheme;
-    QFileSystemWatcher folders;
-    // Waits for an installation's many changes to settle.
-    QTimer settle;
     int currentRevision = 0;
 };
 

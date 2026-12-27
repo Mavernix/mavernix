@@ -180,22 +180,28 @@ QImage read_scaled(const QString& path, const QSize& wanted)
 
 static const int settle_ms = 1500;
 
-IconFiles::IconFiles(QObject* parent) : QObject(parent)
+IconFolders* IconFolders::shared()
+{
+    static auto* const folders = new IconFolders(qGuiApp);
+    return folders;
+}
+
+IconFolders::IconFolders(QObject* parent) : QObject(parent)
 {
     settle.setSingleShot(true);
     settle.setInterval(settle_ms);
-    connect(&settle, &QTimer::timeout, this, &IconFiles::foldersChanged);
+    connect(&settle, &QTimer::timeout, this, [this]() {
+        // Setting the search paths, even unchanged, makes Qt drop its cache.
+        QIcon::setThemeSearchPaths(QIcon::themeSearchPaths());
+        watch();
+        emit changed();
+    });
     connect(&folders, &QFileSystemWatcher::directoryChanged, &settle, qOverload<>(&QTimer::start));
     connect(&folders, &QFileSystemWatcher::fileChanged, &settle, qOverload<>(&QTimer::start));
-    watchFolders();
+    watch();
 }
 
-int IconFiles::revision() const
-{
-    return currentRevision;
-}
-
-void IconFiles::watchFolders()
+void IconFolders::watch()
 {
     // Installing an icon rewrites icon-theme.cache in the theme's folder.
     QStringList wanted;
@@ -216,14 +222,18 @@ void IconFiles::watchFolders()
     }
 }
 
-void IconFiles::foldersChanged()
+IconFiles::IconFiles(QObject* parent) : QObject(parent)
 {
-    // Setting the search paths, even unchanged, makes Qt drop its cache.
-    QIcon::setThemeSearchPaths(QIcon::themeSearchPaths());
-    found.clear();
-    watchFolders();
-    currentRevision += 1;
-    emit revisionChanged();
+    connect(IconFolders::shared(), &IconFolders::changed, this, [this]() {
+        found.clear();
+        currentRevision += 1;
+        emit revisionChanged();
+    });
+}
+
+int IconFiles::revision() const
+{
+    return currentRevision;
 }
 
 QString IconFiles::sourceFor(const QString& name, int revision)
