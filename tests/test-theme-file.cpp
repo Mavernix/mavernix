@@ -103,9 +103,10 @@ class TestThemeFile : public QObject
         QCOMPARE(qRound(plain.tool_bar_top->color_inactive.red * 255), 0xe4);
 
         QTemporaryDir folder;
-        const auto lined = themed::load_window_theme(changed_plain_theme(folder,
-            QStringLiteral("fill = [\"#e4e4e4\"]\n"),
-            QStringLiteral("fill = [\"#e4e4e4\"]\ntop_line = \"#102030\"\nfill_inactive = [\"#d0d0d0\"]\n")).toStdString());
+        const auto lined =
+            themed::load_window_theme(changed_plain_theme(folder, QStringLiteral("fill = [\"#e4e4e4\"]\n"),
+                QStringLiteral("fill = [\"#e4e4e4\"]\ntop_line = \"#102030\"\nfill_inactive = [\"#d0d0d0\"]\n"))
+                    .toStdString());
         QCOMPARE(qRound(lined.tool_bar_top->color.blue * 255), 0x30);
         QCOMPARE(qRound(lined.tool_bar_top->color_inactive.red * 255), 0xd0);
     }
@@ -113,8 +114,8 @@ class TestThemeFile : public QObject
     void a_tool_bar_in_the_windows_colour_is_not_looked_for()
     {
         QTemporaryDir folder;
-        const QString theme = changed_plain_theme(folder, QStringLiteral("fill = [\"#e4e4e4\"]\n"),
-            QStringLiteral("fill = [\"#efefef\"]\n"));
+        const QString theme = changed_plain_theme(
+            folder, QStringLiteral("fill = [\"#e4e4e4\"]\n"), QStringLiteral("fill = [\"#efefef\"]\n"));
         QVERIFY(!themed::load_window_theme(theme.toStdString()).tool_bar_top.has_value());
     }
 
