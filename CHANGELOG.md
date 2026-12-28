@@ -15,6 +15,7 @@
 - What a theme cannot do, such as reflections in a Dock without glass, is grey in the Setups window, with the reason.
 - Do Not Disturb in the plain Notification Center: scroll the list down to its switch. Banners stay away, notifications are kept, and the icon in the menu bar is faint meanwhile.
 - The Notification Center opens in front of a full-screen window.
+- Fixed: the first page of the Theme Installer ran over its buttons. It now only lists the looks and whether each is installed, and scrolls when there are more than fit.
 - Fixed: some mice could not scroll the shell's lists.
 - The title bar of any Qt program runs on into its tool bar, without a line between them. Before, only listed programs had that.
 - The green button zooms the window or takes it to full screen, as each setup picks; with Alt held it does the other. The menu bar over a full-screen window has a button that leads back.

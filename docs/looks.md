@@ -17,9 +17,9 @@ looks/sea-lion/
 ```toml
 name = "Sea Lion"
 description = "Window frames, panel and dock, … in a classic look, light and dark."
-source = "the OS X 10.9.5 installer"             # shown as "Made from …" on the first page
+source = "the OS X 10.9.5 installer"             # named when a disk image is the wrong one
 drop_hint = "Install OS X Mavericks, its InstallESD.dmg, or a disk image made from them"
-licence_note = "…"                                 # optional, shown under the look
+licence_note = "…"                                 # optional, about the artwork; the window does not show it
 
 themes = ["sea-lion", "sea-lion-dark"]                 # what the import makes
 desktops = ["sea-lion", "sea-lion-dark"]               # configs next to look.toml; "Use" switches to the first one
