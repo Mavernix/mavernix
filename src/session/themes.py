@@ -32,7 +32,10 @@ THEME_FILE = "theme.toml"
 
 # What a desktop can borrow from another theme ([parts]): the table of the
 # theme format that is taken whole.
-PARTS = {"window_buttons": "window.buttons"}
+PARTS = {"window_buttons": "window.buttons", "dock": "dock", "menu_bar": "panel", "menus": "menu"}
+# What stays the theme's own all the same: the Dock's pictures for icons go
+# with the icon theme, which is not borrowed.
+KEPT_OF_PARTS = {"dock": "icons"}
 FORMAT_KEYS_FILE = DATA_DIR / "theme-keys.json"
 
 # Icon themes tried, in order, when the one a theme names is not installed.
@@ -240,7 +243,13 @@ def with_borrowed_parts(name, folder, lenders):
         place = theme
         for key in above:
             place = place.setdefault(key, {})
-        place[last] = with_pictures_under(table, lender, f"parts/{part}")
+        taken = with_pictures_under(table, lender, f"parts/{part}")
+        kept = KEPT_OF_PARTS.get(part)
+        if kept is not None:
+            taken.pop(kept, None)
+            if kept in place.get(last, {}):
+                taken[kept] = place[last][kept]
+        place[last] = taken
         links[f"parts/{part}"] = lender.resolve()
 
     target = joined_themes_dir() / "--".join([name, *(f"{part}--{lender.name}" for part, lender in lenders.items())])

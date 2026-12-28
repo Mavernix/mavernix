@@ -855,6 +855,39 @@ hover = {{ color = "{color}" }}
         self.shell_settings("sea-lion")
         self.assertEqual(folder.stat().st_ino, before)
 
+    def test_dock_menu_bar_and_menus(self):
+        folder = self.user_theme("glass", '''based_on = "plain"
+[dock.shelf]
+background = { image = "images/shelf.png" }
+[dock.icons]
+"view-app-grid" = "images/lent.svg"
+[panel]
+text_color = "#010203"
+[menu]
+corner_radius = 7
+''')
+        (folder / "images").mkdir()
+        (folder / "images" / "shelf.png").write_text("glass")
+        configs = self.home / ".local" / "share" / "mavernix" / "config"
+        (configs / "glass.toml").write_text(
+            (CONFIG_DIR / "plain.toml").read_text().replace('theme = "plain"', 'theme = "glass"'))
+        own = self.shell_settings("lender")["theme"]
+        for part in ("dock", "menu_bar", "menus"):
+            answer = self.setups("part", "lender", part, "glass")
+        chosen = {part["name"]: part["chosen"] for part in self.named(answer, "lender")["parts"]}
+        self.assertEqual(chosen, {"window_buttons": "", "dock": "glass", "menu_bar": "glass", "menus": "glass"})
+        settings = self.shell_settings("lender")
+        mixed = settings["theme"]
+        shelf = Path(settings["theme_directory"]) / mixed["dock"]["shelf"]["background"]["image"]
+        self.assertEqual(shelf.read_text(), "glass")
+        self.assertEqual((mixed["panel"]["text_color"], mixed["menu"]["corner_radius"]), ("#010203", 7))
+        # The pictures for icons in the Dock stay the theme's own.
+        self.assertEqual(mixed["dock"]["icons"], own["dock"]["icons"])
+        self.assertEqual(mixed["window"]["buttons"], own["window"]["buttons"])
+        # A theme with no pictures of its own does not get the lender's.
+        self.setups("part", "sea-lion", "dock", "glass")
+        self.assertNotIn("lent.svg", json.dumps(self.shell_settings("sea-lion")["theme"]["dock"]))
+
     def test_a_file_that_changed_is_read_again(self):
         sys.path.insert(0, str(SESSION_SOURCE_DIR))
         self.addCleanup(sys.path.remove, str(SESSION_SOURCE_DIR))

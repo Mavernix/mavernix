@@ -35,6 +35,7 @@ What every setup shares (user_choices.py) is read from and written to the file
 of the setup in use, which the others follow.
 """
 
+import functools
 import hashlib
 import json
 import os
@@ -47,7 +48,7 @@ from pathlib import Path
 from features import changes_for, chosen_variant, load_features, unmet_need
 from settle_choices import joined, read_table, state_path, write_table
 from share_setups import (Problem, one_line, own_pictures, read_icons, read_shared, try_out, write_icons, write_shared)
-from themes import PARTS, find_theme, table_at
+from themes import PARTS, find_theme, read_theme, table_at
 from toml_text import toml_text
 from user_choices import (CONFIG_DIR, base_of, borrowed_parts, choices_path, desktop_names, find_desktop_config,
                           held_choices_path, is_shared, laid_over, load_desktop_config, read_config_file, settings_home,
@@ -55,7 +56,12 @@ from user_choices import (CONFIG_DIR, base_of, borrowed_parts, choices_path, des
 
 LONGEST_STRING = 60
 # The parts of [parts] as the window shows them.
-PART_TEXTS = {"window_buttons": ("Window Buttons", "The buttons that close, minimize and zoom a window.")}
+PART_TEXTS = {
+    "window_buttons": ("Window Buttons", "The buttons that close, minimize and zoom a window."),
+    "dock": ("Dock", "Its shelf, the lights under running apps and the trash. The apps’ icons stay."),
+    "menu_bar": ("Menu Bar", "The bar at the top of the screen and its status icons."),
+    "menus": ("Menus", "What opens from the menu bar, the Dock and the desktop."),
+}
 ICON_THEME_KEYS = ("programs", "dock_and_menu_bar")
 # What a new setup can start as, by the features' `usual_from`.
 VERSIONS = [f"10.{number}" for number in range(5, 15)]
@@ -127,8 +133,7 @@ def first_color(*fills):
 def preview(config):
     """What the little picture of a desktop is drawn from."""
     folder = find_theme(config["theme"], borrowed_parts(config))
-    with open(folder / "theme.toml", "rb") as file:
-        theme = tomllib.load(file)
+    theme = read_theme(folder)
     background = theme.get("desktop", {}).get("background", {})
     picture = config.get("desktop", {}).get("picture", "")
     if picture and (folder / picture).is_file():
@@ -144,7 +149,7 @@ def preview(config):
         "panel_text": panel.get("text_color", "#202020"),
         "window": theme.get("controls", {}).get("base_color", "#ffffff"),
         "title_bar": frame.get("titlebar", {}).get("background", {}),
-        "buttons": button_fills(theme, config),
+        "buttons": button_fills(theme, on_left),
         "buttons_left": on_left,
         "dock": first_color(shelf.get("surface"), shelf.get("background")),
         "icons": preview_icons(folder, theme.get("icons", {}).get("theme", "")),
@@ -166,8 +171,7 @@ def theme_note(config):
 
 
 def theme_tables(config):
-    with open(find_theme(config["theme"], borrowed_parts(config)) / "theme.toml", "rb") as file:
-        return tomllib.load(file)
+    return read_theme(find_theme(config["theme"], borrowed_parts(config)))
 
 
 def lending_themes():
@@ -182,12 +186,36 @@ def lending_themes():
     return themes
 
 
-def button_fills(theme, config):
+def button_fills(theme, on_left):
     """The three window buttons from left to right."""
     table = table_at(theme, PARTS["window_buttons"]) or {}
     fills = [table.get(name, {}).get("normal") for name in ("close", "minimize", "maximize")]
-    on_left = config.get("window", {}).get("button_side") == "left"
     return [fill for fill in (fills if on_left else fills[::-1]) if fill]
+
+
+@functools.cache
+def part_look(part, theme_name, on_left):
+    """What the picture of a theme's part is drawn from; None if it has none."""
+    folder = find_theme(theme_name)
+    theme = read_theme(folder)
+    table = table_at(theme, PARTS[part])
+    if table is None:
+        return None
+    look = {"theme_directory": str(folder)}
+    if part == "window_buttons":
+        look.update(fills=button_fills(theme, on_left), size=table.get("size", [16, 16]), spacing=table.get("spacing", 4))
+    elif part == "dock":
+        shelf = table.get("shelf", {})
+        background = shelf.get("background")
+        look.update(slab=shelf.get("shape") == "slab", color=first_color(shelf.get("surface"), background),
+                    radius=background.get("radius", 0) if isinstance(background, dict) else 0)
+    elif part == "menu_bar":
+        look.update(background=table.get("background", {}), text_color=table.get("text_color", "#202020"))
+    elif part == "menus":
+        look.update(color=first_color(table.get("background")), radius=table.get("corner_radius", 0),
+                    text_color=table.get("text_color", "#202020"), highlight=table.get("highlight", {}),
+                    highlight_text_color=table.get("highlight_text_color", "#ffffff"))
+    return look
 
 
 def described_parts(config, original, lenders):
@@ -197,20 +225,15 @@ def described_parts(config, original, lenders):
         lender = parts.get(part, "") if isinstance(parts, dict) else ""
         return lender if lender in lenders and lender != config["theme"] else ""
 
+    on_left = config.get("window", {}).get("button_side") == "left"
     shown = []
     for part, (title, summary) in PART_TEXTS.items():
         choices = []
         for lender in ["", *sorted((name for name in lenders if name != config["theme"]), key=lenders.get)]:
             wanted = borrowed_parts({**config, "parts": {part: lender}})
-            folder = find_theme(wanted.get(part) or config["theme"])
-            with open(folder / "theme.toml", "rb") as file:
-                theme = tomllib.load(file)
-            if table_at(theme, PARTS[part]) is None:
-                continue
-            table = table_at(theme, PARTS[part])
-            choices.append({"name": lender, "title": lenders.get(lender, ""), "theme_directory": str(folder),
-                            "fills": button_fills(theme, config), "size": table.get("size", [16, 16]),
-                            "spacing": table.get("spacing", 4)})
+            look = part_look(part, wanted.get(part) or config["theme"], on_left)
+            if look is not None:
+                choices.append({"name": lender, "title": lenders.get(lender, ""), **look})
         shown.append({"name": part, "title": title, "summary": summary, "chosen": lender_of(config, part),
                       "original": lender_of(original, part), "choices": choices})
     return shown

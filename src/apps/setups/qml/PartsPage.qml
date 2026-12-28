@@ -63,13 +63,12 @@ Flickable {
                             id: tile
                             required property int index
                             readonly property var choice: part.held.choices[index]
-                                ?? ({ name: "", title: "", fills: [], size: [16, 16], spacing: 4, theme_directory: "" })
+                                ?? ({ name: "", title: "", theme_directory: "" })
                             readonly property bool holds: part.held.chosen === choice.name
                             width: 150
                             height: 78
                             opacity: setups.busy && !holds ? 0.6 : 1
 
-                            // The setup's own title bar, with that theme's buttons.
                             Rectangle {
                                 width: parent.width
                                 height: 50
@@ -78,24 +77,11 @@ Flickable {
                                 border.width: tile.holds ? 2 : 1
                                 border.color: tile.holds ? page.window.accentColor : Qt.alpha(page.window.textColor, 0.2)
 
-                                Shell.Fill {
+                                PartPicture {
                                     anchors { fill: parent; margins: 8 }
-                                    fill: page.setup?.preview.title_bar ?? ({})
-                                    themeDirectory: page.setup?.preview.theme_directory ?? ""
-                                }
-                                Row {
-                                    anchors.centerIn: parent
-                                    spacing: tile.choice.spacing
-                                    Repeater {
-                                        model: tile.choice.fills
-                                        Shell.Fill {
-                                            required property var modelData
-                                            width: tile.choice.size[0]
-                                            height: tile.choice.size[1]
-                                            fill: modelData
-                                            themeDirectory: tile.choice.theme_directory
-                                        }
-                                    }
+                                    kind: part.held.name
+                                    look: tile.choice
+                                    preview: page.setup?.preview ?? ({})
                                 }
                             }
                             Words {

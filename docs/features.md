@@ -207,10 +207,13 @@ A setup can borrow a part of its look from another theme that is installed
 ```toml
 [parts]
 window_buttons = "snow-leopard"   # a theme's name; "" for its own theme's
+dock = "mojave"
+menu_bar = "mojave"
+menus = "mojave"
 ```
 
 The part comes with its pictures, sizes and spacing. Which side the buttons are
-on stays the setup's own. A dark look takes the part from that theme's dark
+on stays the setup's own, and so do the icons in the Dock. A dark look takes the part from that theme's dark
 look, if it has one. If the theme is missing, the setup's own part is used. The
 session puts the mix together in one folder (`find_theme()` in
 `src/session/themes.py`), so whatever reads a theme needs to know nothing of

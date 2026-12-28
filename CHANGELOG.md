@@ -9,7 +9,7 @@
 - Eight more features to pick per setup: badges, hiding, window reflections and the click on the front app's icon in the Dock, the translucent menu bar, the search field above the apps, what Quit closes, and shaking the mouse to find the pointer.
 - A window that goes full screen gets a desktop of its own, as on macOS from 10.7, to swipe to and from; it is named after its program in the window overview. Each setup can also keep it over the desktop it is on.
 - A new setup can start with the habits of a version from 10.5 to 10.14, whatever its theme looks like: no Notification Center in 10.6, for one. It keeps them when a later Mavernix brings more features.
-- A setup can borrow its window buttons from another theme you imported: Setups, Customize…, Parts. They come in their own size, on the side you picked.
+- A setup can borrow parts of its look from another theme you imported: the window buttons, the Dock, the menu bar and the menus. Pick them in Setups, Customize…, Parts.
 - Setups can be shared: Export… writes one to a file, with your own icon pictures if you like, and Import… adds one. A file never brings commands or shortcuts, and what is missing on your computer is listed before anything is added.
 - Every setup has its own icons: the icon themes, and the icons and names of single apps, now under Icons in Setups. Take over those of another setup with Use Icons From…, or save them to a file of their own with Export Icons…
 - A setup you changed can be had once more as its theme brought it, beside your own: New From Original… in Setups.
