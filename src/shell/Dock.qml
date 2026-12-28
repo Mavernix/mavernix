@@ -1098,7 +1098,7 @@ PanelWindow {
     property double swipeStartMs: 0
     Timer {
         id: postSwipeHold
-        interval: 500
+        interval: 600
         onTriggered: {
             dock.holdingSwipeTarget = false
             comingOrGoing.stop()
@@ -1106,40 +1106,11 @@ PanelWindow {
             dock.animateSunkTo(dock.inView ? 0.0 : 1.0, false)
         }
     }
-    FrameAnimation {
+    NumberAnimation {
         id: sunkAnim
-        property real from: 0
-        property real to: 0
-        property real durationMs: 220
-        property real elapsedMs: 0
-        property string curve: "out-cubic"
-        property bool active: false
-        running: active
-        function stop() {
-            active = false
-        }
-        function eased(t) {
-            if (curve === "out-cubic") return 1 - Math.pow(1 - t, 3)
-            if (curve === "ease-out") return 1 - Math.pow(1 - t, 2)
-            if (curve === "ease-in") return t * t
-            if (curve === "linear") return t
-            return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2
-        }
-        onTriggered: {
-            const dt = Math.min(20, Math.max(1, frameTime * 1000))
-            elapsedMs += dt
-            const t = durationMs > 0 ? Math.min(1, elapsedMs / durationMs) : 1
-            dock.sunk = from + (to - from) * eased(t)
-            if (t >= 1) {
-                dock.sunk = to
-                active = false
-                if (!dockDesktops.swipeActive && dock.holdingSwipeTarget
-                        && Math.abs(dock.sunk - (dock.keptInView ? 0.0 : 1.0)) < 0.01) {
-                    dock.holdingSwipeTarget = false
-                    postSwipeHold.stop()
-                }
-            }
-        }
+        target: dock
+        property: "sunk"
+        easing.type: Easing.OutCubic
     }
     function animateSunkTo(target, fromSwipe) {
         if (Math.abs(dock.sunk - target) < 0.002) {
@@ -1151,25 +1122,19 @@ PanelWindow {
         if (sunkAnim.running && Math.abs(dock.sunkTarget - target) < 0.002) {
             return
         }
-        const dist = Math.abs(target - dock.sunk)
         dock.sunkTarget = target
         sunkAnim.stop()
         sunkAnim.from = dock.sunk
         sunkAnim.to = target
-        if (fromSwipe) {
-            // Match vswipe's 170ms settle so the dock finishes with still-surfaces.
-            sunkAnim.durationMs = Math.max(85, Math.min(170, Math.round(170 * Math.max(0.55, dist))))
-        } else {
-            const baseDuration = (dock.fullscreenApplication || dock.wasFullscreen)
+        sunkAnim.duration = fromSwipe
+            ? Math.max(dock.hideMotion.duration_ms ?? 220, 260)
+            : ((dock.fullscreenApplication || dock.wasFullscreen)
                 ? Math.max(dock.hideMotion.duration_ms ?? 220, 380)
-                : (dock.hideMotion.duration_ms ?? 220)
-            sunkAnim.durationMs = Math.max(90, Math.round(baseDuration * dist))
-        }
-        sunkAnim.curve = (fromSwipe || dock.fullscreenApplication || dock.wasFullscreen)
-            ? "out-cubic"
-            : (dock.hideMotion.curve ?? "ease-in-out")
-        sunkAnim.elapsedMs = 0
-        sunkAnim.active = true
+                : (dock.hideMotion.duration_ms ?? 220))
+        sunkAnim.easing.type = (fromSwipe || dock.fullscreenApplication || dock.wasFullscreen)
+            ? Easing.OutCubic
+            : ThemeValues.easing(dock.hideMotion.curve ?? "ease-in-out")
+        sunkAnim.start()
     }
     onInViewChanged: {
         if (dockDesktops.swipeActive || dock.holdingSwipeTarget) {
@@ -1193,9 +1158,19 @@ PanelWindow {
                 dock.sunk = dockDesktops.swipeDockSunk
                 dock.sunkTarget = dockDesktops.swipeDockSunk
             } else if (dockDesktops.swipeDockSunk >= 0.0) {
-                const target = dockDesktops.swipeDockTarget >= 0.0
-                    ? dockDesktops.swipeDockTarget
-                    : (dockDesktops.swipeDockSunk >= 0.35 ? 1.0 : 0.0)
+                let target
+                if (dockDesktops.swipeDockTarget >= 0.0) {
+                    target = dockDesktops.swipeDockTarget
+                } else {
+                    const elapsed = Date.now() - dock.swipeStartMs
+                    const start = dock.swipeStartSunk >= 0 ? dock.swipeStartSunk : (dock.sunk >= 0.5 ? 1.0 : 0.0)
+                    const delta = dockDesktops.swipeDockSunk - start
+                    if (elapsed < 220 && Math.abs(delta) > 0.06) {
+                        target = delta > 0 ? 1.0 : 0.0
+                    } else {
+                        target = dockDesktops.swipeDockSunk >= 0.35 ? 1.0 : 0.0
+                    }
+                }
                 dock.swipeStartSunk = -1
                 dock.holdingSwipeTarget = true
                 dock.inView = (target < 0.5)
@@ -1290,8 +1265,7 @@ PanelWindow {
             intersection: Intersection.Combine
         }
     }
-    mask: ((!dock.inView && dock.sunk >= 0.99) || dockDesktops.swipeActive || dock.holdingSwipeTarget)
-        ? edgeMask : activeMask
+    mask: (!dock.inView && dock.sunk >= 0.99) ? edgeMask : activeMask
 
     // The pointer's x in window coordinates, not the watching item's: that item
     // moves with the shelf's end as icons grow.
