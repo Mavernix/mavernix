@@ -2463,6 +2463,16 @@ class TestFeatureModularity(SessionTestCase):
             self.assertEqual((app_assets / "itunes" / "moj-play@2x.png").read_bytes(), b"2x")
             self.assertEqual((app_assets / "itunes" / "moj-play.png").read_bytes(), b"2x")
 
+    def test_window_overview_strip_shrinking_and_close_button(self):
+        qml = (SHELL_SOURCE_DIR / "WindowOverview.qml").read_text()
+        self.assertIn("readonly property real stripPictureGap:", qml)
+        self.assertIn("readonly property real stripScale:", qml)
+        self.assertIn("readonly property real scaleDown: overview.stripScale", qml)
+        self.assertIn("overview.stripScale * startScale", qml)
+        self.assertIn("margin: desktopItem.closeSize / 2 + 4", qml)
+        self.assertIn("closeCircle.hovered || closeArea.containsMouse", qml)
+        self.assertIn("property bool removingDesktop: false", qml)
+
 
 if __name__ == "__main__":
     unittest.main()

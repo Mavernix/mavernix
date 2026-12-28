@@ -144,6 +144,7 @@ PanelWindow {
             pendingScrubEnded = false
             draggedSpace = -1
             draggedSpaceSlot = -1
+            removingDesktop = false
         }
         if (!scrubbing && !finishingGesture) {
             settleTo(open ? 1 : 0, false)
@@ -275,6 +276,7 @@ PanelWindow {
             overview.screenWidth = shown?.screenWidth ?? desktops.screenWidth
             overview.allWindows = taken
             overview.hoveredId = -1
+            overview.removingDesktop = false
             if (overview.pendingScrub) {
                 overview.pendingScrub = false
                 overview.scrubbing = true
@@ -321,7 +323,13 @@ PanelWindow {
         id: desktops
         screenName: overview.screen?.name ?? ""
         // Its windows have been moved away, so the last one is now empty.
-        onGapClosed: overview.setDesktopCount(overview.ordinaryDesktops - 1)
+        onGapClosed: {
+            overview.setDesktopCount(overview.ordinaryDesktops - 1)
+            desktops.refresh()
+            if (overview.open) {
+                pictures.takeOverview(overview.pictureSide)
+            }
+        }
     }
 
     // Those holding one full-screen window each come and go with it
@@ -393,8 +401,13 @@ PanelWindow {
         }
     }
 
+    property bool removingDesktop: false
     function removeDesktop(index) {
+        if (overview.removingDesktop) {
+            return
+        }
         if (!overview.isFullscreenSpace(index) && index >= overview.firstMovableSpace && overview.ordinaryDesktops > 1) {
+            overview.removingDesktop = true
             desktops.closeGap(index, overview.firstMovableSpace)
         }
     }
@@ -619,9 +632,39 @@ PanelWindow {
     // --- The strip of desktops --------------------------------------------------
 
     readonly property var stripLooks: looks.strip ?? ({})
-    readonly property real stripPictureWidth: stageWidth * (stripLooks.picture_scale ?? 0.1)
-    readonly property real stripPictureHeight: stageHeight * (stripLooks.picture_scale ?? 0.1)
-    readonly property real stripPitch: stripPictureWidth + (stripLooks.picture_gap ?? 40)
+    readonly property real stripBaseScale: stripLooks.picture_scale ?? 0.1
+    readonly property real stripBaseGap: stripLooks.picture_gap ?? 40
+    readonly property real stripSidePadding: Math.max(48, Math.min(80, stageWidth * 0.045))
+    readonly property real stripAvailableWidth: Math.max(1, stageWidth - 2 * stripSidePadding)
+    readonly property real stripMinGap: Math.min(stripBaseGap, 20)
+    readonly property real stripPictureGap: {
+        const n = Math.max(1, desktopCount)
+        if (n <= 1 || stageWidth <= 0) {
+            return stripBaseGap
+        }
+        const baseW = stageWidth * stripBaseScale
+        if (n * baseW + (n - 1) * stripBaseGap <= stripAvailableWidth) {
+            return stripBaseGap
+        }
+        if (n * baseW + (n - 1) * stripMinGap <= stripAvailableWidth) {
+            return (stripAvailableWidth - n * baseW) / (n - 1)
+        }
+        return Math.min(stripMinGap, (stripAvailableWidth * 0.18) / (n - 1))
+    }
+    readonly property real stripScale: {
+        const n = Math.max(1, desktopCount)
+        if (n <= 1 || stageWidth <= 0) {
+            return stripBaseScale
+        }
+        const needed = n * stageWidth * stripBaseScale + (n - 1) * stripPictureGap
+        if (needed <= stripAvailableWidth) {
+            return stripBaseScale
+        }
+        return Math.max(0.02, (stripAvailableWidth - (n - 1) * stripPictureGap) / (n * stageWidth))
+    }
+    readonly property real stripPictureWidth: stageWidth * stripScale
+    readonly property real stripPictureHeight: stageHeight * stripScale
+    readonly property real stripPitch: stripPictureWidth + stripPictureGap
     readonly property bool stripCollapses: stripLooks.collapse_on_idle ?? false
     readonly property real stripCollapsedHeight: stripLooks.collapsed_height ?? 34
     readonly property real stripExpandedHeight: (stripLooks.top ?? 22) + stripPictureHeight + (stripLooks.bottom_padding ?? 38)
@@ -667,7 +710,7 @@ PanelWindow {
         Connections {
             target: overview
             function onStripPictureWidthChanged() {
-                if (!smallDesktopSource.sizedOnce && overview.stripPictureWidth > 0) {
+                if (overview.stripPictureWidth > 0 && (!smallDesktopSource.sizedOnce || overview.open)) {
                     smallDesktopSource.refresh()
                 }
             }
@@ -711,7 +754,7 @@ PanelWindow {
 
             Row {
                 anchors.centerIn: parent
-                spacing: 20
+                spacing: Math.min(20, Math.max(4, Math.floor((parent.width - 120) / Math.max(1, overview.desktopCount) - 80)))
 
                 Repeater {
                     model: overview.desktopCount
@@ -732,6 +775,7 @@ PanelWindow {
                         OverviewLabel {
                             id: collapsedLabel
                             anchors.centerIn: parent
+                            maxWidth: Math.max(40, Math.floor((strip.width - 110) / Math.max(1, overview.desktopCount)) - 22)
                             text: overview.nameOfDesktop(index)
                         }
                         MouseArea {
@@ -817,7 +861,7 @@ PanelWindow {
 
                         Image {
                             required property var modelData
-                            readonly property real scaleDown: overview.stripLooks.picture_scale ?? 0.1
+                            readonly property real scaleDown: overview.stripScale
                             // Positions are relative to the shown desktop; here, to its own.
                             x: (modelData.x - (desktopItem.index - overview.currentDesktop) * overview.screenWidth) * scaleDown
                             y: modelData.y * scaleDown
@@ -842,6 +886,7 @@ PanelWindow {
                 OverviewLabel {
                     anchors.horizontalCenter: parent.horizontalCenter
                     y: parent.height + (overview.stripLooks.name_gap ?? 12)
+                    maxWidth: Math.max(desktopItem.width, desktopItem.width + overview.stripPictureGap - 8)
                     text: overview.nameOfDesktop(desktopItem.index)
                 }
 
@@ -904,38 +949,50 @@ PanelWindow {
                 // The remove button, on the picture's corner after the pointer rests a
                 // while. The only desktop cannot be removed.
                 readonly property var closeButton: overview.stripLooks.close_button ?? ({})
+                readonly property real closeSize: desktopItem.closeButton.size ?? 24
                 readonly property bool removable:
                     !overview.isFullscreenSpace(desktopItem.index)
                     && desktopItem.index >= overview.firstMovableSpace
                     && overview.ordinaryDesktops > 1
                 property bool rested: false
+                readonly property bool closeShown: desktopItem.removable && desktopItem.rested && overview.draggedSpace === -1
                 HoverHandler {
                     id: pointerOver
                     // The button overhangs the corner; the pointer there is still "on".
-                    margin: (desktopItem.closeButton.size ?? 0) / 2
-                    onHoveredChanged: {
+                    margin: desktopItem.closeSize / 2 + 4
+                }
+                readonly property bool desktopHovered: pointerOver.hovered || desktopArea.containsMouse
+                    || closeCircle.hovered || closeArea.containsMouse
+                onDesktopHoveredChanged: {
+                    if (desktopHovered) {
+                        restingOnPicture.restart()
+                    } else {
+                        restingOnPicture.stop()
                         desktopItem.rested = false
-                        if (hovered) {
-                            restingOnPicture.restart()
-                        } else {
-                            restingOnPicture.stop()
-                        }
                     }
                 }
                 Timer {
                     id: restingOnPicture
-                    interval: overview.stripLooks.close_delay_ms ?? 300
+                    interval: Math.min(overview.stripLooks.close_delay_ms ?? 150, 150)
                     onTriggered: desktopItem.rested = true
                 }
                 // Without the theme's picture, a plain round button.
                 CloseCircle {
-                    visible: overview.stripLooks.close_button === undefined && desktopItem.removable && desktopItem.rested && overview.draggedSpace === -1
+                    id: closeCircle
+                    z: 5
+                    opacity: (overview.stripLooks.close_button === undefined && desktopItem.closeShown) ? 1 : 0
+                    visible: opacity > 0
+                    Behavior on opacity { NumberAnimation { duration: 120 } }
                     x: -width / 2
                     y: -height / 2
                     onClicked: overview.removeDesktop(desktopItem.index)
                 }
                 Image {
-                    visible: overview.stripLooks.close_button !== undefined && desktopItem.removable && desktopItem.rested && overview.draggedSpace === -1
+                    id: closeImage
+                    z: 5
+                    opacity: (overview.stripLooks.close_button !== undefined && desktopItem.closeShown) ? 1 : 0
+                    visible: opacity > 0
+                    Behavior on opacity { NumberAnimation { duration: 120 } }
                     source: overview.stripLooks.close_button !== undefined
                         ? "file://" + overview.themeDirectory + "/"
                             + (closeArea.pressed ? (desktopItem.closeButton.pressed ?? desktopItem.closeButton.image)
@@ -949,6 +1006,7 @@ PanelWindow {
                     MouseArea {
                         id: closeArea
                         anchors.fill: parent
+                        hoverEnabled: true
                         onClicked: overview.removeDesktop(desktopItem.index)
                     }
                 }
@@ -1014,19 +1072,26 @@ PanelWindow {
     component OverviewLabel: Item {
         id: label
         property string text: ""
+        property real maxWidth: 0
         readonly property var face: overview.theme.fonts.window_overview_label ?? overview.theme.fonts.interface
-        width: front.implicitWidth
+        width: maxWidth > 0 ? Math.min(front.implicitWidth, maxWidth) : front.implicitWidth
         height: front.implicitHeight
 
         Text {
             visible: overview.looks.label_shadow_color !== undefined
             y: 1
+            width: label.width
+            elide: label.maxWidth > 0 ? Text.ElideRight : Text.ElideNone
+            horizontalAlignment: Text.AlignHCenter
             text: label.text
             color: ThemeValues.color(overview.looks.label_shadow_color ?? "#00000000")
             font: front.font
         }
         Text {
             id: front
+            width: label.width
+            elide: label.maxWidth > 0 ? Text.ElideRight : Text.ElideNone
+            horizontalAlignment: Text.AlignHCenter
             text: label.text
             color: ThemeValues.color(overview.looks.label_color ?? "#ffffff")
             font.family: label.face.family
@@ -1056,7 +1121,7 @@ PanelWindow {
                     ?? modelData.appId)
             readonly property real startScale: place.width > 0 ? modelData.width / place.width : 1
             readonly property real thumbScale: overview.stageWidth > 0 && place.width > 0
-                ? Math.min(1, Math.max(0.08, (overview.stripLooks.picture_scale ?? 0.1) * startScale))
+                ? Math.min(1, Math.max(0.08, overview.stripScale * startScale))
                 : 1
             readonly property real dragProgress: {
                 if (!dragged) {
@@ -1234,11 +1299,12 @@ PanelWindow {
     component CloseCircle: Rectangle {
         id: circle
         signal clicked()
+        readonly property bool hovered: circleArea.containsMouse
         width: 24
         height: 24
         radius: width / 2
-        color: circleArea.pressed ? "#303030" : "#505050"
-        border.color: "#e0e0e0"
+        color: circleArea.pressed ? "#303030" : (circleArea.containsMouse ? "#666666" : "#4a4a4a")
+        border.color: "#ffffffcc"
         border.width: 2
         Text {
             anchors.centerIn: parent
@@ -1252,6 +1318,7 @@ PanelWindow {
         MouseArea {
             id: circleArea
             anchors.fill: parent
+            hoverEnabled: true
             onClicked: circle.clicked()
         }
     }
