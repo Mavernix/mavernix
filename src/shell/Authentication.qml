@@ -11,11 +11,13 @@ Item {
     id: authentication
 
     required property var settings
+    property var choices: null
     required property var dialog
     property var fingerprintDialog: null
 
     readonly property var words: settings.config.authentication ?? ({})
-    readonly property bool fpEnabled: words.fingerprint_unlock ?? false
+    readonly property bool fpEnabled: choices?.value("authentication", "fingerprint_unlock")
+        ?? (words.fingerprint_unlock ?? false)
 
     PolkitAgent {
         id: agent

@@ -425,7 +425,10 @@ FingerprintPane::FingerprintPane(Choices& choices, QWidget* parent) : QWidget(pa
     });
     connect(fp_pam_polkit, &QCheckBox::toggled, this, [this](bool on) {
         if (!loading)
+        {
+            this->choices.set(QStringLiteral("authentication"), QStringLiteral("fingerprint_unlock"), on);
             setPamServiceEnabled(QStringLiteral("polkit-1"), on);
+        }
     });
     connect(fp_pam_sudo, &QCheckBox::toggled, this, [this](bool on) {
         if (!loading)
@@ -522,7 +525,7 @@ void FingerprintPane::refreshPamState()
 
     loading = true;
     const QVariant lockVal = choices.current(QStringLiteral("lock"), QStringLiteral("fingerprint_unlock"));
-    fp_lock_screen->setChecked(lockVal.isValid() ? lockVal.toBool() : true);
+    fp_lock_screen->setChecked(lockVal.isValid() ? lockVal.toBool() : false);
     fp_lock_screen->setEnabled(fp_tools_available);
     fp_pam_sddm->setChecked(sddmOn);
     fp_pam_sudo->setChecked(sudoOn || globalEnabled);

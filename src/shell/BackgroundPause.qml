@@ -11,10 +11,14 @@ Item {
     id: controller
 
     required property var settings
+    property var choices: null
 
-    readonly property bool enabled: settings.config.power?.background_pause ?? false
-    readonly property var excludeList: settings.config.power?.background_pause_exclude ?? []
-    readonly property int graceSeconds: settings.config.power?.background_pause_grace_seconds ?? 20
+    readonly property bool enabled: choices?.value("power", "background_pause")
+        ?? (settings.config.power?.background_pause ?? false)
+    readonly property var excludeList: choices?.value("power", "background_pause_exclude")
+        ?? (settings.config.power?.background_pause_exclude ?? [])
+    readonly property int graceSeconds: choices?.value("power", "background_pause_grace_seconds")
+        ?? (settings.config.power?.background_pause_grace_seconds ?? 20)
 
     function activeAppIds() {
         const seen = {}

@@ -326,7 +326,8 @@ PanelWindow {
 
     // Those holding one full-screen window each come and go with it
     // (the compositor's plugin "fullscreen-desktops").
-    readonly property int firstMovableSpace: 0
+    property bool dashboardEnabled: false
+    readonly property int firstMovableSpace: dashboardEnabled ? 1 : 0
     property var fullscreenSpaceIndices: []
     function isFullscreenSpace(index) {
         return overview.fullscreenSpaceIndices.includes(index)
@@ -342,6 +343,9 @@ PanelWindow {
     }
 
     function nameOfDesktop(index) {
+        if (overview.dashboardEnabled && index === 0) {
+            return words.dashboard_name ?? "Dashboard"
+        }
         if (overview.isFullscreenSpace(index)) {
             const wins = windowsOn(index)
             const window = wins.find(w => w.fullscreen) ?? wins[0]
@@ -437,7 +441,8 @@ PanelWindow {
     property real dragStartY: 0
     property int dragTarget: -1
     property bool dragInStrip: false
-    readonly property string dragShrinkMode: (settings.config?.desktops?.window_overview_drag) ?? "off"
+    readonly property string dragShrinkMode: userChoices.value("desktops", "window_overview_drag")
+        ?? (settings.config?.desktops?.window_overview_drag ?? "off")
     property int draggedSpace: -1
     property real draggedSpaceX: 0
     property int draggedSpaceSlot: -1

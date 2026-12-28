@@ -130,10 +130,26 @@ void Setups::applyLoginScreen(const QString& desktopName)
             QStandardPaths::GenericDataLocation, QStringLiteral("mavernix/themes/%1").arg(desktopName),
             QStandardPaths::LocateDirectory);
     }
-    const bool isSeaLion = desktopName.startsWith(QLatin1String("sea-lion")) ||
-        themeName.startsWith(QLatin1String("sea-lion")) ||
-        QFileInfo(themeDir).fileName().startsWith(QLatin1String("sea-lion"));
-    const QString sddmTheme = isSeaLion ? QStringLiteral("mavernix-sea-lion") : QStringLiteral("mavernix");
+    QString sddmTheme = QStringLiteral("mavernix");
+    QStringList candidates;
+    const auto addCandidate = [&](const QString& raw) {
+        if (raw.isEmpty())
+            return;
+        candidates << raw;
+        if (raw.endsWith(QLatin1String("-dark")))
+            candidates << raw.left(raw.size() - 5);
+    };
+    addCandidate(themeName);
+    if (!themeDir.isEmpty())
+        addCandidate(QFileInfo(themeDir).fileName());
+    for (const QString& cand : candidates)
+    {
+        if (QFileInfo::exists(QStringLiteral("/usr/share/sddm/themes/mavernix-%1/theme.conf").arg(cand)))
+        {
+            sddmTheme = QStringLiteral("mavernix-") + cand;
+            break;
+        }
+    }
     const QString sddmDir = QStringLiteral("/usr/share/sddm/themes/%1").arg(sddmTheme);
     const auto shellQuote = [](QString s) {
         s.replace(QLatin1Char('\''), QStringLiteral("'\\''"));
@@ -175,9 +191,8 @@ void Setups::applyLoginScreen(const QString& desktopName)
     }
     const QString confUpdate = bgFile.isEmpty()
         ? QString()
-        : QStringLiteral(" && sed -i 's|^background=.*|background=%1/%2|; s|^blur=.*|blur=%3|' %4")
-              .arg(sddmDir, bgFile, isSeaLion ? QStringLiteral("0.55") : QStringLiteral("0.0"),
-                  shellQuote(sddmDir + QStringLiteral("/theme.conf")));
+        : QStringLiteral(" && sed -i 's|^background=.*|background=%1/%2|' %3")
+              .arg(sddmDir, bgFile, shellQuote(sddmDir + QStringLiteral("/theme.conf")));
     const QString script = QStringLiteral(
         "mkdir -p /etc/sddm.conf.d && printf '[Theme]\\nCurrent=%1\\n' > /etc/sddm.conf.d/mavernix.conf%2%3")
         .arg(sddmTheme,

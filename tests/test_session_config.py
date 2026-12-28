@@ -2321,5 +2321,64 @@ class TestMojaveTheme(SessionTestCase):
         self.assertIn("binding_media_previous = KEY_PREVIOUSSONG", lines)
 
 
+class TestFeatureModularity(SessionTestCase):
+    def test_all_features_valid_with_strings_and_no_shared_collision(self):
+        sys.path[:0] = [self.folder.name, str(SESSION_SOURCE_DIR)]
+        try:
+            import features
+            import user_choices
+        finally:
+            del sys.path[:2]
+        plain = tomllib.loads((CONFIG_DIR / "plain.toml").read_text())
+        strings = plain.get("strings", {})
+        features_dir = SHELL_SOURCE_DIR / "features"
+        for folder in sorted(features_dir.iterdir()):
+            manifest_path = folder / "feature.toml"
+            if not manifest_path.is_file():
+                continue
+            text = manifest_path.read_text()
+            manifest = tomllib.loads(text)
+            with self.subTest(feature=folder.name):
+                self.assertEqual(features.problems_of(manifest, folder), [])
+                for ref in re.findall(r"\{string:([a-z_]+)\}", text):
+                    self.assertIn(ref, strings)
+                for variant in manifest.get("variants", {}).values():
+                    for table, keys in variant.get("set", {}).items():
+                        for key in keys:
+                            self.assertFalse(
+                                user_choices.is_shared(table, key),
+                                f"{folder.name} sets shared key {table}.{key}",
+                            )
+
+    def test_dashboard_feature_controls_vwidth(self):
+        sys.path[:0] = [self.folder.name, str(SESSION_SOURCE_DIR)]
+        try:
+            import make_wayfire_config
+        finally:
+            del sys.path[:2]
+        core_off, _, _ = make_wayfire_config.desktop_sections(
+            {"desktops": {"count": 3}, "features": {"dashboard": "off"}}, {}, []
+        )
+        core_default, _, _ = make_wayfire_config.desktop_sections(
+            {"desktops": {"count": 3}}, {}, []
+        )
+        core_on, _, _ = make_wayfire_config.desktop_sections(
+            {"desktops": {"count": 3}, "features": {"dashboard": "on"}}, {}, []
+        )
+        self.assertIn("vwidth = 3", core_off)
+        self.assertIn("vwidth = 3", core_default)
+        self.assertIn("vwidth = 4", core_on)
+
+    def test_computer_wide_settings_stay_shared(self):
+        sys.path[:0] = [self.folder.name, str(SESSION_SOURCE_DIR)]
+        try:
+            import user_choices
+        finally:
+            del sys.path[:2]
+        self.assertTrue(user_choices.is_shared("power", "background_pause"))
+        self.assertTrue(user_choices.is_shared("lock", "fingerprint_unlock"))
+        self.assertTrue(user_choices.is_shared("authentication", "fingerprint_unlock"))
+
+
 if __name__ == "__main__":
     unittest.main()

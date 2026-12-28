@@ -6,6 +6,7 @@ area = "Windows"
 [variants.on]
 title = "On"
 summary = "Windows animate when opening and closing."
+usual_from = "10.0"
 set = { window = { animations = true } }
 
 [variants.off]

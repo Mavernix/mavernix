@@ -1,4 +1,4 @@
-#include "spotlight-pane.hpp"
+#include "search-pane.hpp"
 
 #include <QCheckBox>
 #include <QDir>

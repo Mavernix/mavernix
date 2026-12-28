@@ -22,6 +22,7 @@ Item {
     }
 
     required property var settings
+    property var choices: null
     // What the desktop shows behind its windows.
     property var desktopFill: settings.theme.desktop.background
 
@@ -40,7 +41,8 @@ Item {
     property int wrongTries: 0
 
     // --- Fingerprint unlock state (shared across all monitor surfaces) --------
-    readonly property bool fpSettingEnabled: wishes.fingerprint_unlock ?? false
+    readonly property bool fpSettingEnabled: choices?.value("lock", "fingerprint_unlock")
+        ?? (wishes.fingerprint_unlock ?? false)
     readonly property string fingerprintWord: settings.config.strings?.fingerprint ?? "Fingerprint"
     readonly property string currentUser: user.name || Quickshell.env("USER") || Quickshell.env("LOGNAME") || ""
     property bool hasEnrolledFinger: false

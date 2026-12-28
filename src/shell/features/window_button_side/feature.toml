@@ -5,6 +5,7 @@ area = "Windows"
 
 [variants.left]
 title = "Left"
+usual_from = "10.0"
 set = { window = { button_side = "left", button_order = ["close", "minimize", "maximize"] }, gtk = { button_side = "left", button_order = ["close", "minimize", "maximize"] } }
 
 [variants.right]

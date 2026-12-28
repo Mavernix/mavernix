@@ -587,7 +587,7 @@ show_group_icons = true
 name = "{string:settings}"
 # The panes, grouped as on the first page (matching the 4-row layout).
 groups = [
-    ["theme", "desktop", "dock", "desktops", "locale", "security", "spotlight", "notifications"],
+    ["theme", "desktop", "dock", "desktops", "locale", "security", "search", "notifications"],
     ["display", "energy", "keyboard", "mouse", "trackpad", "printers", "sound", "startup"],
     ["update", "network", "bluetooth", "extensions", "sharing", "defaults"],
     ["fingerprint", "users", "datetime", "accessibility"],
@@ -596,7 +596,7 @@ groups = [
 [settings.words]
 locale_title = "Language\n& Region"
 security_title = "Security\n& Privacy"
-spotlight_title = "{string:search}"
+search_title = "{string:search}"
 notifications_title = "Notifications"
 printers_title = "Printers &\nScanners"
 update_title = "Software\nUpdate"
@@ -1009,3 +1009,6 @@ screenshot_part = { key = "<shift> KEY_SYSRQ", run = ["sh", "-c", "f=\"$HOME/Des
 
 [interface]
 scroll_bars = "when_scrolling"
+
+[dashboard]
+backdrop = "blur"

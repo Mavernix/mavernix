@@ -2,6 +2,7 @@ api = 1
 title = "Dashboard"
 summary = "A widget space beside the ordinary desktops."
 area = "Desktop"
+since = "10.4"
 default = "off"
 brings = { actions = ["dashboard"] }
 

@@ -29,16 +29,17 @@ SHARED_TABLES = {
 }
 SHARED_KEYS = {
     "app_grid": {"hidden", "order"},
+    "authentication": {"fingerprint_unlock"},
     "desktop_files": {"places", "order"},
     "desktops": {"swipe_fingers"},
     "dock": {"groups"},
+    "lock": {"fingerprint_unlock"},
     "panel": {"clock_format"},
     "sounds": {"enabled", "volume_feedback"},
 }
 # Of the shared tables, what is a setup's own all the same: a feature.
 OWN_KEYS = {
     "input": {"shake_to_find"},
-    "power": {"background_pause"},
 }
 
 # In a config's text, the word of [strings] called NAME.

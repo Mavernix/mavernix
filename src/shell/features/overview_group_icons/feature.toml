@@ -5,6 +5,8 @@ area = "{string:window_overview}"
 
 [variants.on]
 title = "On"
+since = "10.7"
+usual_from = "10.7"
 set = { window_overview = { show_group_icons = true } }
 
 [variants.off]

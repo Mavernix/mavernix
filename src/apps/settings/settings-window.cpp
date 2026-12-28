@@ -61,7 +61,7 @@
 #include "printers-pane.hpp"
 #include "security-pane.hpp"
 #include "sharing-pane.hpp"
-#include "spotlight-pane.hpp"
+#include "search-pane.hpp"
 #include "update-pane.hpp"
 #include "users-pane.hpp"
 
@@ -348,7 +348,7 @@ static const KnownPane known_panes[] = {
         "security privacy password lock firewall ufw"},
     {"fingerprint", "auth-fingerprint", "Fingerprint",
         "fingerprint biometric unlock lock sddm sudo polkit enroll"},
-    {"spotlight", "preferences-system-search", "Search", "search categories exclude privacy"},
+    {"search", "preferences-system-search", "Search", "search categories exclude privacy"},
     {"notifications", "preferences-desktop-notification", "Notifications", "notification center alerts banners"},
     {"printers", "preferences-devices-printer", "Printers & Scanners",
         "printer print scanner scan queue cups pdf default add remove"},
@@ -890,7 +890,7 @@ QWidget* SettingsWindow::makePane(const QString& name)
     {
         return new FingerprintPane(choices);
     }
-    if (name == QLatin1String("spotlight"))
+    if (name == QLatin1String("search"))
     {
         return new SearchPane(choices);
     }

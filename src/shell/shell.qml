@@ -55,6 +55,7 @@ ShellRoot {
             fill: shell.desktopFill
             onPictureFailed: shell.unreadablePicture = shell.chosenPicture
             showsFiles: modelData === shell.mainScreen
+            concealed: dashboardSlot.item?.active ?? false
             // (Not named `userChoices` there, which would shadow this id.)
             choices: userChoices
             sounds: sounds
@@ -129,6 +130,7 @@ ShellRoot {
         settings: shell.settings
         desktopFill: shell.desktopFill
         userChoices: userChoices
+        dashboardEnabled: !features.isOff("dashboard")
     }
 
     ProgramSwitcher {
@@ -281,6 +283,7 @@ ShellRoot {
     LockScreen {
         id: lockScreen
         settings: shell.settings
+        choices: userChoices
         desktopFill: shell.desktopFill
     }
 
@@ -291,6 +294,7 @@ ShellRoot {
 
     BackgroundPause {
         settings: shell.settings
+        choices: userChoices
     }
 
     ThemeSchedule {
@@ -306,6 +310,7 @@ ShellRoot {
 
     Authentication {
         settings: shell.settings
+        choices: userChoices
         dialog: confirmDialog
         fingerprintDialog: fingerprintDialog
     }

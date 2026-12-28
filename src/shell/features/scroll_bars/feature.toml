@@ -6,9 +6,12 @@ area = "Appearance"
 [variants.when_scrolling]
 title = "When scrolling"
 summary = "Overlay scroll bars appear while scrolling or hovering."
+since = "10.7"
+usual_from = "10.7"
 set = { interface = { scroll_bars = "when_scrolling" } }
 
 [variants.always]
 title = "Always"
 summary = "Scroll bars remain visible beside scrollable views."
+usual_from = "10.0"
 set = { interface = { scroll_bars = "always" } }
