@@ -17,26 +17,56 @@ Canvas {
     readonly property real clearAbove: looks.clear_above ?? 0
     readonly property real frontHeight: looks.face_height + looks.line_height
 
-    // Read at the size they are drawn at: a canvas shrinks a picture without
-    // smoothing it, which leaves steps in slanted edges.
-    component Picture: Image {
+    // A canvas loads a picture on its own, in the background, and draws
+    // nothing for one it does not have yet. So `ready` is the last one it has
+    // (empty: none, the colours are drawn), and a new one is drawn once it is
+    // there. The surface is read near the size it is drawn at: a canvas shrinks
+    // a picture without smoothing it, which leaves steps in slanted edges.
+    component Picture: QtObject {
+        id: picture
         required property string file
         property real shownHeight: 0
-        visible: false
-        source: file !== "" ? "file://" + shelf.themeDirectory + "/" + file : ""
-        sourceSize: Qt.size(Math.max(1, Math.ceil(shelf.width * Screen.devicePixelRatio)),
-                            Math.max(1, Math.ceil(shownHeight * Screen.devicePixelRatio)))
-        onStatusChanged: shelf.requestPaint()
+        // A front of a few rows would be blurred; it is read as it is.
+        property bool resized: false
+        property string ready: ""
+        // In steps, or every size of a growing dock would be read anew.
+        readonly property int readWidth: Math.ceil(shelf.width * Screen.devicePixelRatio / 128) * 128
+        readonly property int readHeight: Math.ceil(shownHeight * Screen.devicePixelRatio)
+        // The canvas keeps pictures by address only, so the size is part of it.
+        readonly property string wanted: file === "" || readWidth <= 0 || readHeight <= 0 ? ""
+            : "file://" + shelf.themeDirectory + "/" + file + (resized ? "#" + readWidth + "x" + readHeight : "")
+        onFileChanged: ready = ""
+        onWantedChanged: load()
+
+        function load() {
+            if (wanted !== "" && !shelf.isImageLoaded(wanted)) {
+                shelf.loadImage(wanted, resized ? Qt.size(readWidth, readHeight) : undefined)
+            }
+            take()
+        }
+
+        function take() {
+            if (wanted !== "" && shelf.isImageLoaded(wanted)) {
+                if (ready !== "" && ready !== wanted) {
+                    shelf.unloadImage(ready)
+                }
+                ready = wanted
+                shelf.requestPaint()
+            }
+        }
     }
-    Picture {
-        id: surfacePicture
+    readonly property Picture surfacePicture: Picture {
         file: shelf.looks.surface_image ?? ""
+        resized: true
         shownHeight: shelf.height - shelf.clearAbove - (shelf.inPerspective ? 0 : shelf.frontHeight)
     }
-    Picture {
-        id: frontPicture
+    readonly property Picture frontPicture: Picture {
         file: shelf.looks.front_image ?? ""
         shownHeight: shelf.frontHeight
+    }
+    onImageLoaded: {
+        surfacePicture.take()
+        frontPicture.take()
     }
 
     // On whole rows, down to `bottom`; the outline cuts a part of a row off.
@@ -46,7 +76,7 @@ Canvas {
         context.beginPath()
         addMirroredOutline(context, chain)
         context.clip()
-        context.drawImage(picture, 0, bottom - rows, width, rows)
+        context.drawImage(picture.ready, 0, bottom - rows, width, rows)
         context.restore()
     }
 
@@ -134,7 +164,7 @@ Canvas {
             context.globalCompositeOperation = "source-over"
         }
 
-        if (surfacePicture.status === Image.Ready) {
+        if (surfacePicture.ready !== "") {
             drawPicture(context, surfacePicture, end.surface, inPerspective ? height : height - frontHeight)
         } else {
             context.beginPath()
@@ -143,7 +173,7 @@ Canvas {
             context.fill()
         }
 
-        if (end.front !== undefined && frontPicture.status === Image.Ready) {
+        if (end.front !== undefined && frontPicture.ready !== "") {
             drawPicture(context, frontPicture, end.front, height)
             return
         }
