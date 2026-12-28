@@ -12,7 +12,10 @@ Item {
 
     // What was typed and not applied yet, by name.
     property var typed: ({})
-    onSetupChanged: typed = ({})
+    // Dropped once other words hold, or for another setup; not whenever the
+    // list is read anew, as it is each time the window comes to the front.
+    readonly property string held: JSON.stringify([setup?.name, setup?.strings])
+    onHeldChanged: typed = ({})
 
     Flickable {
         anchors { fill: parent; bottomMargin: 38 }
@@ -50,7 +53,7 @@ Item {
                         width: parent.width - 180
                         anchors.verticalCenter: parent.verticalCenter
                         window: page.window
-                        text: row.word.text ?? ""
+                        text: page.typed[row.modelData] ?? row.word.text ?? ""
                         placeholder: row.word.original ?? ""
                         input.onTextEdited: page.typed = Object.assign({}, page.typed, { [row.modelData]: text })
                         onAccepted: page.apply()
