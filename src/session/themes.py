@@ -26,7 +26,7 @@ import tomllib
 from pathlib import Path
 
 from paths import DATA_DIR, THEMES_DIR
-from toml_text import toml_text
+from toml_text import read_toml, toml_text
 
 THEME_FILE = "theme.toml"
 
@@ -72,8 +72,7 @@ def theme_directory(name):
 
 def read_theme(folder):
     try:
-        with open(folder / THEME_FILE, "rb") as file:
-            return tomllib.load(file)
+        return read_toml(folder / THEME_FILE)
     except tomllib.TOMLDecodeError as error:
         fail(f"{folder / THEME_FILE}: {error}")
 

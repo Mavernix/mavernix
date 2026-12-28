@@ -21,6 +21,7 @@ from pathlib import Path
 
 from paths import CONFIG_DIR
 from themes import theme_available, theme_values
+from toml_text import read_toml
 
 # What every setup has in common: whole tables, and single keys of others.
 # The computer, and the person's habits; what a desktop looks like, and what
@@ -69,8 +70,7 @@ def default_desktop_path():
 def read_config_file(config_path):
     """One desktop config file, as it is written (without its base)."""
     try:
-        with open(config_path, "rb") as file:
-            return tomllib.load(file)
+        return read_toml(config_path)
     except OSError as error:
         sys.exit(f"user_choices: cannot read the desktop config {config_path}: {error.strerror}")
     except tomllib.TOMLDecodeError as error:

@@ -855,6 +855,17 @@ hover = {{ color = "{color}" }}
         self.shell_settings("sea-lion")
         self.assertEqual(folder.stat().st_ino, before)
 
+    def test_a_file_that_changed_is_read_again(self):
+        sys.path.insert(0, str(SESSION_SOURCE_DIR))
+        self.addCleanup(sys.path.remove, str(SESSION_SOURCE_DIR))
+        from toml_text import read_toml
+        file = self.home / "one.toml"
+        file.write_text("[a]\nb = 1\n")
+        read_toml(file)["a"]["b"] = 5
+        self.assertEqual(read_toml(file), {"a": {"b": 1}})
+        file.write_text("[a]\nb = 22\n")
+        self.assertEqual(read_toml(file), {"a": {"b": 22}})
+
     def test_back_to_its_own(self):
         self.setups("part", "sea-lion", "window_buttons", "lender")
         answer = self.setups("part", "sea-lion", "window_buttons", "")
