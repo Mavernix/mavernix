@@ -1279,10 +1279,11 @@ PanelWindow {
 
     // The pointer's x in window coordinates, not the watching item's: that item
     // moves with the shelf's end as icons grow.
+    property real trackedPointerX: 0
     readonly property bool pointerInside: pointer.hovered || pointerFallback.containsMouse
     readonly property real pointerX: pointer.hovered
         ? pointer.point.scenePosition.x
-        : (pointerArea.x + pointerFallback.mouseX)
+        : trackedPointerX
 
     // What a tile opens is got ready only once the pointer rests on it, not
     // as the pointer passes over it: getting the application grid or a
@@ -1321,6 +1322,9 @@ PanelWindow {
         z: -1
         hoverEnabled: true
         acceptedButtons: Qt.NoButton
+        onPositionChanged: mouse => {
+            dock.trackedPointerX = pointerArea.x + mouse.x
+        }
     }
 
     Item {
@@ -1334,6 +1338,11 @@ PanelWindow {
 
         HoverHandler {
             id: pointer
+            onPointChanged: {
+                if (hovered) {
+                    dock.trackedPointerX = point.scenePosition.x
+                }
+            }
         }
 
         // Follows and ends a tile's drag. The tile cannot: a non-running program's

@@ -2439,6 +2439,8 @@ class TestFeatureModularity(SessionTestCase):
         self.assertIn("id: pointerFallback", dock_qml)
         self.assertIn("pointer.hovered || pointerFallback.containsMouse", dock_qml)
         self.assertIn("pointerInside || menuHoldsPointer", dock_qml)
+        self.assertIn("trackedPointerX", dock_qml)
+        self.assertNotIn("pointerArea.x + pointerFallback.mouseX", dock_qml)
 
 
 if __name__ == "__main__":
