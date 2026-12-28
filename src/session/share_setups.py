@@ -36,6 +36,7 @@ import sys
 import tempfile
 import tomllib
 import zipfile
+import zlib
 from pathlib import Path, PurePosixPath
 
 from features import VERSION, by_settings, load_features, unmet_need
@@ -322,7 +323,7 @@ def read_file(file, icons_only=False):
         raise Problem(f"Could not read {path.name}: {error.strerror or error}.") from error
     except (ValueError, RecursionError) as error:
         raise Problem(not_one) from error
-    except (zipfile.BadZipFile, RuntimeError, NotImplementedError, EOFError) as error:
+    except (zipfile.BadZipFile, zlib.error, RuntimeError, NotImplementedError, EOFError) as error:
         # A broken archive, one with a password, or packed in another way.
         raise Problem(f"{path.name} is damaged or cannot be unpacked.") from error
     number = held.get("format")
@@ -337,6 +338,9 @@ def read_file(file, icons_only=False):
 
 
 def read_entry(archive, entry, largest):
+    # Only as `export` and every common program pack; others fail in ways of their own.
+    if entry.compress_type not in (zipfile.ZIP_STORED, zipfile.ZIP_DEFLATED):
+        raise NotImplementedError(f"compression method {entry.compress_type}")
     # The size it claims may be wrong, so no more than that is ever unpacked.
     with archive.open(entry) as file:
         data = file.read(largest + 1)

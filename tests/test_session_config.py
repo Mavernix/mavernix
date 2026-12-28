@@ -1017,6 +1017,14 @@ class TestSharedSetups(SetupsTestCase):
         damaged[45:60] = b"\xff" * 15
         self.file.write_bytes(damaged)
         self.refused("damaged")
+        # No such kind of block, which every zlib refuses: the data starts after
+        # the entry's header (30 bytes) and name.
+        damaged[30 + len("setup.toml")] = 0x07
+        self.file.write_bytes(damaged)
+        self.refused("damaged")
+        with zipfile.ZipFile(self.file, "w", zipfile.ZIP_BZIP2) as archive:
+            archive.writestr("setup.toml", 'format = 1\nbase = "plain"\n')
+        self.refused("cannot be unpacked")
 
     def test_a_strangers_file_brings_no_commands_and_no_other_files(self):
         self.shared(textwrap.dedent("""
