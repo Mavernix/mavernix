@@ -80,6 +80,8 @@ Item {
                 folder: popup.folder
                 showsTitle: false
                 titleHeight: 0
+                // The name above and, below, the dock stay free.
+                mostHeight: popup.height - 2 * Math.max(64, popup.grid.dotsReserve) - 44
             }
         }
     }

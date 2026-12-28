@@ -111,6 +111,8 @@ Item {
             host: drawer.grid
             folder: drawer.folder
             titleHeight: Math.round(46 * drawer.grid.gridScale)
+            // The folder's own row stays in view above it.
+            mostHeight: drawer.lowestEdge - drawer.grid.scaledRowPitch - drawer.notch - 20
         }
     }
 }
