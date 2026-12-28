@@ -129,12 +129,54 @@ QImage itunesTemplate(const QString &name, const QColor &color)
     return img;
 }
 
+static QImage musicImage(const QString &name)
+{
+    static QString cachedDir;
+    static QHash<QString, QImage> cache;
+    const QString dir = Theme::themeDirectory();
+    if (dir != cachedDir) {
+        cachedDir = dir;
+        cache.clear();
+    }
+    auto it = cache.constFind(name);
+    if (it != cache.constEnd())
+        return *it;
+    QString ip = Theme::assetPath(QStringLiteral("music/%1@2x.png").arg(name));
+    qreal dpr = 2.0;
+    if (ip.isEmpty()) {
+        ip = Theme::assetPath(QStringLiteral("music/%1.png").arg(name));
+        dpr = 1.0;
+    }
+    QImage img = ip.isEmpty() ? QImage() : QImage(ip);
+    if (!img.isNull())
+        img.setDevicePixelRatio(dpr);
+    cache.insert(name, img);
+    return img;
+}
+
+static const QImage &cachedTransportSheet(const QString &key, const QString &relPath)
+{
+    static QString cachedDir;
+    static QHash<QString, QImage> cache;
+    const QString dir = Theme::themeDirectory();
+    if (dir != cachedDir) {
+        cachedDir = dir;
+        cache.clear();
+    }
+    auto it = cache.constFind(key);
+    if (it == cache.constEnd()) {
+        const QString p = Theme::assetPath(relPath);
+        it = cache.insert(key, p.isEmpty() ? QImage() : QImage(p));
+    }
+    return *it;
+}
+
 static const QImage &sheet(int i)
 {
-    static const QImage sheets[3] = {QImage(Theme::assetPath(QStringLiteral("itunes/transport-back.png"))),
-                                     QImage(Theme::assetPath(QStringLiteral("itunes/transport-play.png"))),
-                                     QImage(Theme::assetPath(QStringLiteral("itunes/transport-forward.png")))};
-    return sheets[i];
+    static const QString names[3] = {QStringLiteral("itunes/transport-back.png"),
+                                     QStringLiteral("itunes/transport-play.png"),
+                                     QStringLiteral("itunes/transport-forward.png")};
+    return cachedTransportSheet(names[i], names[i]);
 }
 
 void Transport::paintEvent(QPaintEvent *)
@@ -165,13 +207,14 @@ void Transport::paintEvent(QPaintEvent *)
         }
         return;
     }
-    static const QImage mavArt[3] = {QImage(Theme::assetPath(QStringLiteral("itunes/mav-back.png"))),
-                                     QImage(Theme::assetPath(QStringLiteral("itunes/mav-play.png"))),
-                                     QImage(Theme::assetPath(QStringLiteral("itunes/mav-forward.png")))};
-    if (mav && !Theme::mojave() && !Theme::dark() && !mavArt[0].isNull()) {
+    const QImage &mavBack = cachedTransportSheet(QStringLiteral("mav-0"), QStringLiteral("itunes/mav-back.png"));
+    const QImage &mavPlay = cachedTransportSheet(QStringLiteral("mav-1"), QStringLiteral("itunes/mav-play.png"));
+    const QImage &mavFwd = cachedTransportSheet(QStringLiteral("mav-2"), QStringLiteral("itunes/mav-forward.png"));
+    if (mav && !Theme::mojave() && !Theme::dark() && !mavBack.isNull()) {
+        const QImage *mavArt[3] = {&mavBack, &mavPlay, &mavFwd};
         p.setRenderHint(QPainter::SmoothPixmapTransform);
         for (int i = 0; i < 3; ++i) {
-            const QImage &art = mavArt[i];
+            const QImage &art = *mavArt[i];
             const bool off = i != 1 && !m_playing && Player::instance().current() <= 0;
             const int state = off ? 0 : m_pressed == i ? 2 : active ? 1 : 3;
             const int w = art.width() / 5;
@@ -181,6 +224,48 @@ void Transport::paintEvent(QPaintEvent *)
             p.drawImage(QRectF(c.x() - w / 4.0, c.y() - h / 4.0, w / 2.0, h / 2.0), art, QRect(state * w, row * h, w, h));
         }
         return;
+    }
+    if (mav && !Theme::mojave()) {
+        QImage imgs[3];
+        qreal ops[3] = {1.0, 1.0, 1.0};
+        bool allFound = true;
+        for (int i = 0; i < 3; ++i) {
+            const QString base = i == 0 ? QStringLiteral("previous")
+                : i == 2 ? QStringLiteral("next")
+                : (m_playing ? QStringLiteral("pause") : QStringLiteral("play"));
+            const bool off = i != 1 && !m_playing && Player::instance().current() <= 0;
+            if (off) {
+                imgs[i] = musicImage(base + QStringLiteral("-disabled"));
+                if (imgs[i].isNull())
+                    imgs[i] = musicImage(base);
+            } else if (m_pressed == i) {
+                imgs[i] = musicImage(base + QStringLiteral("-pressed"));
+                if (imgs[i].isNull())
+                    imgs[i] = musicImage(base);
+            } else if (!active) {
+                imgs[i] = musicImage(base + QStringLiteral("-inactive"));
+                if (imgs[i].isNull()) {
+                    imgs[i] = musicImage(base);
+                    ops[i] = 0.55;
+                }
+            } else {
+                imgs[i] = musicImage(base);
+            }
+            if (imgs[i].isNull())
+                allFound = false;
+        }
+        if (allFound) {
+            p.save();
+            p.setRenderHint(QPainter::SmoothPixmapTransform, true);
+            for (int i = 0; i < 3; ++i) {
+                const QSizeF sz = imgs[i].deviceIndependentSize();
+                const QPointF c = button(i).center();
+                p.setOpacity(ops[i]);
+                p.drawImage(QPointF(qRound(c.x() - sz.width() / 2.0), qRound(c.y() - sz.height() / 2.0)), imgs[i]);
+            }
+            p.restore();
+            return;
+        }
     }
     if (Theme::mojave()) {
         const bool dk = Theme::dark();
@@ -600,9 +685,16 @@ static bool drawAppleArt(QPainter &p, const QString &name, const QPointF &c, qre
     }
     auto it = rawCache.constFind(name);
     if (it == rawCache.constEnd()) {
-        QString ip = Theme::assetPath(QStringLiteral("itunes/%1@2x.png").arg(name));
-        if (ip.isEmpty())
-            ip = Theme::assetPath(QStringLiteral("itunes/%1.png").arg(name));
+        QString ip;
+        if (name == QLatin1String("panel-logo")) {
+            ip = Theme::assetPath(QStringLiteral("panel-logo@2x.png"));
+            if (ip.isEmpty())
+                ip = Theme::assetPath(QStringLiteral("panel-logo.png"));
+        } else {
+            ip = Theme::assetPath(QStringLiteral("itunes/%1@2x.png").arg(name));
+            if (ip.isEmpty())
+                ip = Theme::assetPath(QStringLiteral("itunes/%1.png").arg(name));
+        }
         it = rawCache.insert(name, ip.isEmpty() ? QImage() : QImage(ip));
     }
     if (it->isNull())
@@ -728,8 +820,12 @@ void Lcd::paintEvent(QPaintEvent *)
             const qreal h = qMin<qreal>(28, face.height() - 14);
             const QPointF c = face.center() + QPointF(0, 1);
             const qreal u = h / 28;
-            drawAppleArt(p, QStringLiteral("it10-apple"), c - QPointF(0, 1.75 * u - 0.5), 33.4 * u, false,
-                         face.top() + face.height() * 0.49);
+            if (!drawAppleArt(p, QStringLiteral("it10-apple"), c - QPointF(0, 1.75 * u - 0.5), 33.4 * u, false,
+                              face.top() + face.height() * 0.49)) {
+                drawAppleArt(p, QStringLiteral("panel-logo"), c - QPointF(0, 1.75 * u - 0.5), 31.0 * u, false,
+                             face.top() + face.height() * 0.49,
+                             dark ? QColor(150, 154, 146) : QColor(68, 72, 60));
+            }
         }
         return;
     }
@@ -784,38 +880,60 @@ void Lcd::paintMavericks(QPainter &p, const QRectF &r)
         p.fillRect(full, dark ? QColor(40, 40, 43) : QColor(238, 238, 238));
         p.fillRect(QRectF(full.left(), full.top(), 1, full.height()), edge);
         p.fillRect(QRectF(full.right(), full.top(), 1, full.height()), edge);
-    } else if (!dark && Library::instance().track(m_track)) {
-        QLinearGradient rim(r.topLeft(), r.bottomLeft());
-        rim.setColorAt(0, QColor(104, 107, 113));
-        rim.setColorAt(0.15, QColor(139, 141, 145));
-        rim.setColorAt(1, QColor(170, 172, 176));
-        p.setPen(Qt::NoPen);
-        p.setBrush(QColor(255, 255, 255, 170));
-        p.drawRoundedRect(r.translated(0, 1), 3, 3);
-        p.setBrush(rim);
-        p.drawRoundedRect(r, 3, 3);
-        QLinearGradient g(r.topLeft(), r.bottomLeft());
-        g.setColorAt(0, QColor(160, 163, 172));
-        g.setColorAt(0.5, QColor(193, 196, 199));
-        g.setColorAt(1, QColor(235, 238, 239));
-        p.setBrush(g);
-        p.drawRoundedRect(r.adjusted(1, 1, -1, -1), 2.5, 2.5);
-        QRadialGradient glow(QPointF(r.center().x(), r.top()), r.width() * 0.42);
-        glow.setColorAt(0, QColor(255, 255, 255, 64));
-        glow.setColorAt(0.6, QColor(255, 255, 255, 30));
-        glow.setColorAt(1, QColor(255, 255, 255, 0));
-        p.save();
-        p.scale(1, 1);
-        QTransform tr;
-        tr.translate(r.center().x(), r.top());
-        tr.scale(1, 2.2 * r.height() / r.width());
-        tr.translate(-r.center().x(), -r.top());
-        glow.setCenter(r.center().x(), r.top());
-        p.setBrush(glow);
-        p.setClipRect(r.adjusted(1, 1, -1, -1));
-        p.setTransform(tr, true);
-        p.drawEllipse(QPointF(r.center().x(), r.top()), r.width() * 0.42, r.width() * 0.42);
-        p.restore();
+    } else if (!Theme::mojave() && !dark) {
+        const QImage lcd = musicImage(QStringLiteral("lcd"));
+        if (!lcd.isNull() && lcd.width() >= 100) {
+            const qreal cap = 16.0;
+            const int srcCap = qRound(cap * lcd.devicePixelRatio());
+            p.save();
+            p.setRenderHint(QPainter::SmoothPixmapTransform, true);
+            p.drawImage(QRectF(r.left(), r.top(), cap, r.height()), lcd,
+                        QRect(0, 0, srcCap, lcd.height()));
+            p.drawImage(QRectF(r.left() + cap, r.top(), r.width() - 2 * cap, r.height()), lcd,
+                        QRect(srcCap, 0, lcd.width() - 2 * srcCap, lcd.height()));
+            p.drawImage(QRectF(r.right() - cap, r.top(), cap, r.height()), lcd,
+                        QRect(lcd.width() - srcCap, 0, srcCap, lcd.height()));
+            p.restore();
+        } else if (Library::instance().track(m_track)) {
+            QLinearGradient rim(r.topLeft(), r.bottomLeft());
+            rim.setColorAt(0, QColor(104, 107, 113));
+            rim.setColorAt(0.15, QColor(139, 141, 145));
+            rim.setColorAt(1, QColor(170, 172, 176));
+            p.setPen(Qt::NoPen);
+            p.setBrush(QColor(255, 255, 255, 170));
+            p.drawRoundedRect(r.translated(0, 1), 3, 3);
+            p.setBrush(rim);
+            p.drawRoundedRect(r, 3, 3);
+            QLinearGradient g(r.topLeft(), r.bottomLeft());
+            g.setColorAt(0, QColor(160, 163, 172));
+            g.setColorAt(0.5, QColor(193, 196, 199));
+            g.setColorAt(1, QColor(235, 238, 239));
+            p.setBrush(g);
+            p.drawRoundedRect(r.adjusted(1, 1, -1, -1), 2.5, 2.5);
+            QRadialGradient glow(QPointF(r.center().x(), r.top()), r.width() * 0.42);
+            glow.setColorAt(0, QColor(255, 255, 255, 64));
+            glow.setColorAt(0.6, QColor(255, 255, 255, 30));
+            glow.setColorAt(1, QColor(255, 255, 255, 0));
+            p.save();
+            p.scale(1, 1);
+            QTransform tr;
+            tr.translate(r.center().x(), r.top());
+            tr.scale(1, 2.2 * r.height() / r.width());
+            tr.translate(-r.center().x(), -r.top());
+            glow.setCenter(r.center().x(), r.top());
+            p.setBrush(glow);
+            p.setClipRect(r.adjusted(1, 1, -1, -1));
+            p.setTransform(tr, true);
+            p.drawEllipse(QPointF(r.center().x(), r.top()), r.width() * 0.42, r.width() * 0.42);
+            p.restore();
+        } else {
+            p.setPen(QPen(QColor(168, 168, 168), 1));
+            QLinearGradient g(r.topLeft(), r.bottomLeft());
+            g.setColorAt(0, QColor(250, 250, 250));
+            g.setColorAt(1, QColor(232, 232, 232));
+            p.setBrush(g);
+            p.drawRoundedRect(r, 3, 3);
+        }
     } else {
     p.setPen(QPen(dark ? QColor(20, 20, 20) : QColor(168, 168, 168), 1));
     QLinearGradient g(r.topLeft(), r.bottomLeft());
@@ -845,9 +963,20 @@ void Lcd::paintMavericks(QPainter &p, const QRectF &r)
                 const QString legacy = dark ? QStringLiteral("moj-lcd-apple-dark") : QStringLiteral("moj-lcd-apple");
                 if (!drawAppleArt(p, primary, ac, 31.5 * u, true))
                     drawAppleArt(p, legacy, ac, 31.5 * u, true);
-            } else
-                drawAppleArt(p, QStringLiteral("it11-apple"), ac, 31.5 * u, false, -1,
-                             dark ? QColor(150, 150, 152) : QColor());
+            } else if (!drawAppleArt(p, QStringLiteral("it11-apple"), ac, 31.5 * u, false, -1,
+                                         dark ? QColor(150, 150, 152) : QColor())) {
+                if (dark) {
+                    drawAppleArt(p, QStringLiteral("panel-logo"), ac + QPointF(0, -0.8), 26.5 * u, false, -1,
+                                 QColor(0, 0, 0, 110));
+                    drawAppleArt(p, QStringLiteral("panel-logo"), ac, 26.5 * u, false, -1,
+                                 QColor(152, 152, 155));
+                } else {
+                    drawAppleArt(p, QStringLiteral("panel-logo"), ac + QPointF(0, 0.8), 26.5 * u, false, -1,
+                                 QColor(255, 255, 255, 175));
+                    drawAppleArt(p, QStringLiteral("panel-logo"), ac, 26.5 * u, false, -1,
+                                 QColor(72, 74, 78));
+                }
+            }
         }
         return;
     }
@@ -994,7 +1123,18 @@ void Lcd::paintIt11Track(QPainter &p, const QRectF &r, const Track &t)
                m_remaining ? QStringLiteral("-") + time(qMax<qint64>(0, dur - m_pos)) : time(dur));
     repeatGlyph(p, QPointF(b.left() - 37, b.center().y()), glyph);
     shuffleGlyph(p, QPointF(b.right() + 43, b.center().y()), glyph);
-    upNextGlyph(p, QPointF(r.right() - 30, r.center().y()), glyph);
+    const QImage upNextImg = musicImage(QStringLiteral("up-next"));
+    if (!upNextImg.isNull()) {
+        const QSizeF sz = upNextImg.deviceIndependentSize();
+        p.save();
+        p.setRenderHint(QPainter::SmoothPixmapTransform, true);
+        p.drawImage(QPointF(qRound(r.right() - 30 - sz.width() / 2.0),
+                            qRound(r.center().y() - sz.height() / 2.0)),
+                    upNextImg);
+        p.restore();
+    } else {
+        upNextGlyph(p, QPointF(r.right() - 30, r.center().y()), glyph);
+    }
     m_upNextHit = QRectF(r.right() - 44, r.top(), 30, r.height());
     p.setPen(Qt::NoPen);
     p.setBrush(QColor(255, 255, 255, 230));
@@ -1079,11 +1219,17 @@ void AirPlayButton::paintEvent(QPaintEvent *)
     gap.addPolygon(wide);
     frame = frame.subtracted(inner).subtracted(gap);
     const bool active = window()->isActiveWindow();
+    const bool dark = Theme::dark();
     p.setPen(Qt::NoPen);
-    p.setBrush(QColor(255, 255, 255, 200));
+    p.setBrush(dark ? QColor(0, 0, 0, 140) : QColor(255, 255, 255, 200));
     p.drawPath(frame.translated(0, 0.5));
     p.drawPath(t.translated(0, 0.5));
-    const int top = m_down ? 20 : active ? 38 : 130, bottom = m_down ? 50 : active ? 85 : 160;
+    const int top = dark
+        ? (m_down ? 255 : active ? 215 : 135)
+        : (m_down ? 20 : active ? 38 : 130);
+    const int bottom = dark
+        ? (m_down ? 225 : active ? 175 : 110)
+        : (m_down ? 50 : active ? 85 : 160);
     QLinearGradient g(o, o + QPointF(0, 13));
     g.setColorAt(0, QColor(top, top, top));
     g.setColorAt(1, QColor(bottom, bottom, bottom));

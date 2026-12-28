@@ -1225,6 +1225,9 @@ QString Theme::assetPath(const QString &relative)
             const QString rest = relative.mid(9);
             for (const char *sub : {"notes", "preview", "font-book", "activity-monitor", "textedit"})
                 candidates << (appsBase + QLatin1String(sub) + QLatin1Char('/') + rest);
+        } else if (relative.startsWith(QLatin1String("music/"))
+                   || relative.startsWith(QLatin1String("panel-logo"))) {
+            candidates << (dir + QStringLiteral("/images/") + relative);
         }
         for (const QString &cand : candidates) {
             if (QFile::exists(cand)) {
