@@ -79,6 +79,7 @@ PanelWindow {
         property real elapsedMs: 0
         property string curve: "ease-in-out"
         property bool active: false
+        property bool warmupFrame: false
         running: active
         function eased(t) {
             if (curve === "out-cubic") return 1 - Math.pow(1 - t, 3)
@@ -88,6 +89,10 @@ PanelWindow {
             return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2
         }
         onTriggered: {
+            if (warmupFrame) {
+                warmupFrame = false
+                return
+            }
             const dt = Math.min(20, Math.max(1, frameTime * 1000))
             elapsedMs += dt
             const t = durationMs > 0 ? Math.min(1, elapsedMs / durationMs) : 1
@@ -107,8 +112,14 @@ PanelWindow {
             return
         }
         const baseDuration = fromGesture ? 190 : (overview.motion.duration_ms ?? 250)
-        if (shown === 0 && targetValue > 0) {
+        if (!fromGesture && shown === 0 && targetValue > 0) {
             shown = 0.001
+            settleAnim.warmupFrame = true
+        } else {
+            if (shown === 0 && targetValue > 0) {
+                shown = 0.001
+            }
+            settleAnim.warmupFrame = false
         }
         settleAnim.from = shown
         settleAnim.to = targetValue

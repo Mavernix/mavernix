@@ -39,6 +39,7 @@ Item {
     }
 
     property bool pendingSync: false
+    property string lastActiveApps: ""
 
     function sync(wakeOnly) {
         if (runner.running) {
@@ -70,8 +71,19 @@ Item {
     }
 
     Timer {
+        id: focusDebounce
+        interval: 1200
+        repeat: false
+        onTriggered: {
+            if (controller.enabled) {
+                controller.sync(false)
+            }
+        }
+    }
+
+    Timer {
         id: pollTimer
-        interval: 10000
+        interval: 20000
         running: controller.enabled
         repeat: true
         onTriggered: controller.sync(false)
@@ -80,13 +92,25 @@ Item {
     Connections {
         target: ToplevelManager
         function onActiveToplevelChanged() {
-            if (controller.enabled) {
-                controller.sync(false)
+            if (!controller.enabled) {
+                return
+            }
+            const ids = controller.activeAppIds()
+            // Ignore transient focus loss from exclusive overlays (overview, menus, search).
+            if (ids === "") {
+                return
+            }
+            if (ids !== controller.lastActiveApps) {
+                controller.lastActiveApps = ids
+                focusDebounce.restart()
             }
         }
     }
 
-    onEnabledChanged: sync(!enabled)
+    onEnabledChanged: {
+        focusDebounce.stop()
+        sync(!enabled)
+    }
     Component.onDestruction: {
         if (enabled) {
             Quickshell.execDetached(["mavernix-background-pause", "--wake-all"])

@@ -77,11 +77,17 @@ PanelWindow {
     }
     Region {
         id: edgeOnly
-        item: screenEdge
+        x: 0
+        y: panel.atBottom ? panel.height - screenEdge.rows : 0
+        width: panel.width
+        height: screenEdge.rows
     }
     Region {
         id: panelOnly
-        item: panelArea
+        x: 0
+        y: 0
+        width: panel.width
+        height: panel.height
     }
     mask: concealed ? nothing : (sunk > 0 ? edgeOnly : panelOnly)
 
@@ -181,15 +187,19 @@ PanelWindow {
     onAtBottomChanged: syncFullscreenTitlebar()
     onMenuShowingChanged: updateFullscreenLatch()
 
+    property string lastFullscreenBarState: ""
     function syncFullscreenTitlebar() {
+        const screenName = panel.screen?.name ?? ""
         const wanted = panel.hidesInFullscreen && panel.inView && !panel.concealed
-        desktops.setFullscreenBar(
-            panel.screen?.name ?? "",
-            wanted,
-            panel.atBottom ? 0 : panel.height,
-            panel.hideMotion.duration_ms ?? 220,
-            panel.hideMotion.curve ?? "ease-in-out"
-        )
+        const barHeight = panel.atBottom ? 0 : panel.height
+        const dur = panel.hideMotion.duration_ms ?? 220
+        const curve = panel.hideMotion.curve ?? "ease-in-out"
+        const key = `${screenName}|${wanted}|${barHeight}|${dur}|${curve}`
+        if (key === lastFullscreenBarState) {
+            return
+        }
+        lastFullscreenBarState = key
+        desktops.setFullscreenBar(screenName, wanted, barHeight, dur, curve)
     }
 
     // 0 in view, 1 beyond the edge.

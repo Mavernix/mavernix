@@ -80,19 +80,60 @@ def unit_app_name(unit: str) -> str:
     return re.sub(r"\\x([0-9a-fA-F]{2})", lambda g: chr(int(g.group(1), 16)), raw)
 
 
-def unit_pids(unit: str) -> set[str]:
+def running_app_units_and_pids() -> dict[str, set[str]]:
+    uid = os.getuid()
+    app_slice = Path(f"/sys/fs/cgroup/user.slice/user-{uid}.slice/user@{uid}.service/app.slice")
+    if app_slice.is_dir():
+        found: dict[str, set[str]] = {}
+        try:
+            for root, dirs, _files in os.walk(app_slice):
+                for d in list(dirs):
+                    if d.startswith("app-mavernix-") and d.endswith(".service"):
+                        dirs.remove(d)
+                        procs = Path(root) / d / "cgroup.procs"
+                        try:
+                            pids = {p.strip() for p in procs.read_text().splitlines() if p.strip()}
+                        except OSError:
+                            continue
+                        if pids:
+                            found[d] = pids
+        except OSError:
+            pass
+        return found
+
+    units = running_app_units()
+    if not units:
+        return {}
     res = subprocess.run(
-        ["systemctl", "--user", "show", unit, "-p", "ControlGroup", "--value"],
+        ["systemctl", "--user", "show", "--property=Id,ControlGroup", *units],
         capture_output=True, text=True, check=False,
     )
-    cg = res.stdout.strip().lstrip("/")
-    if not cg:
-        return set()
-    procs = Path("/sys/fs/cgroup") / cg / "cgroup.procs"
-    try:
-        return {p.strip() for p in procs.read_text().splitlines() if p.strip()}
-    except Exception:
-        return set()
+    found = {}
+    cur_id = ""
+    cur_cg = ""
+
+    def flush() -> None:
+        if not cur_id or not cur_cg:
+            return
+        procs = Path("/sys/fs/cgroup") / cur_cg.lstrip("/") / "cgroup.procs"
+        try:
+            pids = {p.strip() for p in procs.read_text().splitlines() if p.strip()}
+        except OSError:
+            return
+        if pids:
+            found[cur_id] = pids
+
+    for line in res.stdout.splitlines():
+        if not line:
+            flush()
+            cur_id = ""
+            cur_cg = ""
+        elif line.startswith("Id="):
+            cur_id = line.split("=", 1)[1].strip()
+        elif line.startswith("ControlGroup="):
+            cur_cg = line.split("=", 1)[1].strip()
+    flush()
+    return found
 
 
 def pactl_stream_pids_and_names(kind: str, header_prefix: str) -> tuple[set[str], set[str]]:
@@ -215,8 +256,8 @@ def main() -> None:
     paused = set(state.get("paused", []))
     protected = set(state.get("protected", []))
     idle_since: dict[str, float] = state.get("idle_since", {})
-    units = running_app_units()
-    unit_set = set(units)
+    units_and_pids = running_app_units_and_pids()
+    unit_set = set(units_and_pids)
 
     if args.wake_all:
         for u in list(paused | protected):
@@ -228,14 +269,21 @@ def main() -> None:
     active_norms = {norm(x) for x in args.active.split(",") if x.strip()}
     exclude_norms = {norm(x) for x in args.exclude.split(",") if x.strip()}
     exclude_norms |= {norm(x) for x in BUILTIN_EXEMPT}
-    media_pids, media_names = active_media_pids_and_names()
+    media_info: tuple[set[str], set[str]] | None = None
+
+    def get_media() -> tuple[set[str], set[str]]:
+        nonlocal media_info
+        if media_info is None:
+            media_info = active_media_pids_and_names()
+        return media_info
+
     now = time.time()
 
     new_idle: dict[str, float] = {}
     new_paused: set[str] = set()
     new_protected: set[str] = set()
 
-    for unit in units:
+    for unit, pids in units_and_pids.items():
         app_norm = norm(unit_app_name(unit))
         if app_norm in exclude_norms:
             if unit in paused or unit not in protected:
@@ -244,20 +292,29 @@ def main() -> None:
             continue
 
         is_active = any(a and (a in app_norm or app_norm in a) for a in active_norms)
-        pids = unit_pids(unit)
-        has_media = (
-            (app_norm in media_names)
-            or bool(pids & media_pids)
-            or using_v4l2_camera(pids)
-        )
-
-        if is_active or has_media:
+        if is_active:
             if unit in paused or unit not in protected:
                 set_paused(unit, False)
             new_protected.add(unit)
             continue
 
         since = idle_since.get(unit, now)
+        need_media = (unit not in paused and now - since >= args.grace) or (unit in protected)
+        has_media = False
+        if need_media:
+            media_pids, media_names = get_media()
+            has_media = (
+                (app_norm in media_names)
+                or bool(pids & media_pids)
+                or using_v4l2_camera(pids)
+            )
+
+        if has_media:
+            if unit in paused or unit not in protected:
+                set_paused(unit, False)
+            new_protected.add(unit)
+            continue
+
         new_idle[unit] = since
         if now - since >= args.grace:
             if unit not in paused:
