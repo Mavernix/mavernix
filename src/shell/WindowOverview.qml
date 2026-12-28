@@ -54,7 +54,7 @@ PanelWindow {
     property bool pendingScrub: false
     property bool pendingScrubEnded: false
     property bool pendingCommit: false
-    property bool waitingWarmup: false
+    property bool finishingGesture: false
     property real shown: 0
     FrameAnimation {
         id: catchupAnim
@@ -71,60 +71,59 @@ PanelWindow {
             overview.shown += diff * alpha
         }
     }
-    NumberAnimation {
+    FrameAnimation {
         id: settleAnim
-        target: overview
-        property: "shown"
-        duration: overview.motion.duration_ms ?? 250
-        easing.type: ThemeValues.easing(overview.motion.curve ?? "ease-in-out")
-    }
-    function startPreparedSettle() {
-        if (!waitingWarmup) {
-            return
+        property real from: 0
+        property real to: 0
+        property real durationMs: 240
+        property real elapsedMs: 0
+        property string curve: "ease-in-out"
+        property bool active: false
+        running: active
+        function eased(t) {
+            if (curve === "out-cubic") return 1 - Math.pow(1 - t, 3)
+            if (curve === "ease-out") return 1 - Math.pow(1 - t, 2)
+            if (curve === "ease-in") return t * t
+            if (curve === "linear") return t
+            return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2
         }
-        waitingWarmup = false
-        warmupTimer.stop()
-        settleAnim.start()
-    }
-    Timer {
-        id: warmupTimer
-        interval: 16
-        repeat: false
-        onTriggered: overview.startPreparedSettle()
+        onTriggered: {
+            const dt = Math.min(20, Math.max(1, frameTime * 1000))
+            elapsedMs += dt
+            const t = durationMs > 0 ? Math.min(1, elapsedMs / durationMs) : 1
+            overview.shown = from + (to - from) * eased(t)
+            if (t >= 1) {
+                overview.shown = to
+                active = false
+            }
+        }
     }
     function settleTo(targetValue, fromGesture) {
         catchingUp = false
-        waitingWarmup = false
-        warmupTimer.stop()
-        settleAnim.stop()
+        settleAnim.active = false
         const distance = Math.abs(shown - targetValue)
         if (distance < 0.001) {
             shown = targetValue
             return
         }
-        settleAnim.easing.type = fromGesture
-            ? Easing.OutCubic
-            : ThemeValues.easing(overview.motion.curve ?? "ease-in-out")
         const baseDuration = fromGesture ? 190 : (overview.motion.duration_ms ?? 250)
         if (shown === 0 && targetValue > 0) {
             shown = 0.001
-            settleAnim.from = 0.001
-            settleAnim.to = targetValue
-            settleAnim.duration = Math.max(120, Math.round(baseDuration * (targetValue - 0.001)))
-            waitingWarmup = true
-            warmupTimer.restart()
-            return
         }
         settleAnim.from = shown
         settleAnim.to = targetValue
-        settleAnim.duration = Math.max(120, Math.round(baseDuration * distance))
-        settleAnim.start()
+        settleAnim.curve = fromGesture ? "out-cubic" : (overview.motion.curve ?? "ease-in-out")
+        settleAnim.durationMs = Math.max(120, Math.round(baseDuration * Math.abs(targetValue - shown)))
+        settleAnim.elapsedMs = 0
+        settleAnim.active = true
     }
     function finishGesture(commit) {
+        finishingGesture = true
+        scrubbing = false
         if (open !== commit) {
             open = commit
         }
-        scrubbing = false
+        finishingGesture = false
         settleTo(commit ? 1 : 0, true)
     }
     onOpenChanged: {
@@ -135,7 +134,7 @@ PanelWindow {
             draggedSpace = -1
             draggedSpaceSlot = -1
         }
-        if (!scrubbing) {
+        if (!scrubbing && !finishingGesture) {
             settleTo(open ? 1 : 0, false)
         }
     }
@@ -150,7 +149,7 @@ PanelWindow {
     OverviewGesture {
         id: overviewGesture
         onGestureStarted: {
-            settleAnim.stop()
+            settleAnim.active = false
             if (overview.pendingScrub) {
                 overview.pendingScrubEnded = false
                 return

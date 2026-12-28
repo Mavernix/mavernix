@@ -1409,6 +1409,7 @@ class plugin_t : public wf::per_output_plugin_t<screen_t>
     double swipe_progress = 0.0;
     double last_swipe_sunk = -1.0;
     bool swipe_sent = false;
+    bool swipe_start_fs = false;
 
     template<class T>
     T vswipe_option(const char* name, T fallback) const
@@ -1434,6 +1435,7 @@ class plugin_t : public wf::per_output_plugin_t<screen_t>
         swipe_progress = 0.0;
         last_swipe_sunk = -1.0;
         swipe_sent = false;
+        swipe_start_fs = false;
     }
 
     void broadcast(screen_t* inst, bool vswipe_settled = false)
@@ -1553,6 +1555,10 @@ class plugin_t : public wf::per_output_plugin_t<screen_t>
         }
         swipe_output = wf::get_core().seat->get_active_output();
         swipe_fingers = ev->event->fingers;
+        if (swipe_output && output_instance.count(swipe_output))
+        {
+            swipe_start_fs = output_instance[swipe_output]->current_is_fullscreen();
+        }
     };
 
     wf::signal::connection_t<wf::input_event_signal<wlr_pointer_swipe_update_event>> on_swipe_update =
@@ -1607,21 +1613,30 @@ class plugin_t : public wf::per_output_plugin_t<screen_t>
 
     wf::signal::connection_t<wf::input_event_signal<wlr_pointer_swipe_end_event>> on_swipe_end =
         [=](wf::input_event_signal<wlr_pointer_swipe_end_event>*) {
-        if (swipe_output && swipe_sent && (last_swipe_sunk >= 0.0))
+        if (swipe_output && output_instance.count(swipe_output))
         {
             wf::output_t* out = swipe_output;
+            const bool sent = swipe_sent;
             const double saved_sunk = last_swipe_sunk;
+            const bool start_fs = swipe_start_fs;
             reset_swipe_state();
             // vswipe::on_swipe_end commits the real destination workspace synchronously
             // later in this same input dispatch turn; read it once idle runs.
-            swipe_end_idle.run_once([this, out, saved_sunk]() {
+            swipe_end_idle.run_once([this, out, sent, saved_sunk, start_fs]() {
                 if (!out || !output_instance.count(out))
                 {
                     return;
                 }
                 auto* inst = output_instance[out].get();
-                const double target = inst->current_is_fullscreen() ? 1.0 : 0.0;
-                broadcast_swipe(inst->output_name(), false, saved_sunk, target);
+                const bool end_fs = inst->current_is_fullscreen();
+                if (sent && (saved_sunk >= 0.0))
+                {
+                    broadcast_swipe(inst->output_name(), false, saved_sunk, end_fs ? 1.0 : 0.0);
+                }
+                else if (!sent && (end_fs != start_fs))
+                {
+                    broadcast_swipe(inst->output_name(), false, start_fs ? 1.0 : 0.0, end_fs ? 1.0 : 0.0);
+                }
             });
             return;
         }
