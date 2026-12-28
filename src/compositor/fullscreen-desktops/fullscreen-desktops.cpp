@@ -16,15 +16,18 @@
 
 #include <algorithm>
 #include <memory>
+#include <string>
 #include <vector>
 
 #include <wayfire/output.hpp>
 #include <wayfire/per-output-plugin.hpp>
 #include <wayfire/plugin.hpp>
+#include <wayfire/scene.hpp>
 #include <wayfire/scene-operations.hpp>
 #include <wayfire/signal-definitions.hpp>
 #include <wayfire/toplevel-view.hpp>
 #include <wayfire/util.hpp>
+#include <wayfire/view.hpp>
 #include <wayfire/view-helpers.hpp>
 #include <wayfire/workspace-set.hpp>
 
@@ -54,6 +57,7 @@ class screen_t : public wf::per_output_plugin_instance_t
     bool took_over = false;
 
     wf::wl_idle_call soon;
+    wf::wl_idle_call order_soon;
     wf::wl_timer<false> slide_given_up;
 
     int column_shown() const { return output->wset()->get_current_workspace().x; }
@@ -243,14 +247,30 @@ class screen_t : public wf::per_output_plugin_instance_t
 
     // Over a full-screen window the shell's overlays share the overlay layer
     // with the dock, which has to stay in front of them.
-    void put_below_dock(const wayfire_view& surface) const
+    // Surfaces come there by being mapped or, mapped already, by changing
+    // their layer, which only the scene tells.
+    void put_below_dock() const
     {
-        const std::string name = surface->get_app_id();
-        const bool known =
-            (name == "mavernix-app-grid") || (name == "mavernix-window-overview") || (name == "desktop-notifications");
-        if (known && (wf::get_view_layer(surface) == wf::scene::layer::OVERLAY))
+        const auto layer = output->node_for_layer(wf::scene::layer::OVERLAY);
+        // The front one first, up to the dock.
+        std::vector<wf::scene::node_ptr> above;
+        for (const auto& node : layer->get_children())
         {
-            wf::scene::readd_back(output->node_for_layer(wf::scene::layer::OVERLAY), surface->get_root_node());
+            const auto surface = wf::node_to_view(node);
+            const std::string name = surface ? surface->get_app_id() : "";
+            if (name == "mavernix-dock")
+            {
+                for (const auto& one : above)
+                {
+                    wf::scene::readd_back(layer, one);
+                }
+                return;
+            }
+            if ((name == "mavernix-app-grid") || (name == "mavernix-window-overview") ||
+                (name == "desktop-notifications"))
+            {
+                above.push_back(node);
+            }
         }
     }
 
@@ -267,7 +287,14 @@ class screen_t : public wf::per_output_plugin_instance_t
     };
     wf::signal::connection_t<wf::view_mapped_signal> on_mapped = [this](wf::view_mapped_signal* event) {
         look_at(wf::toplevel_cast(event->view));
-        put_below_dock(event->view);
+    };
+    // Not at once: the scene is still being changed.
+    wf::signal::connection_t<wf::scene::root_node_update_signal> on_scene_changed =
+        [this](wf::scene::root_node_update_signal* event) {
+        if (event->flags & wf::scene::update_flag::CHILDREN_LIST)
+        {
+            order_soon.run_once([this]() { put_below_dock(); });
+        }
     };
     wf::signal::connection_t<wf::view_minimized_signal> on_minimized = [this](wf::view_minimized_signal* event) {
         look_at(event->view);
@@ -300,6 +327,7 @@ class screen_t : public wf::per_output_plugin_instance_t
         output->connect(&on_minimized);
         output->connect(&on_disappeared);
         output->connect(&on_desktop_changed);
+        wf::get_core().scene()->connect(&on_scene_changed);
         wf::get_core().connect(&on_moved_to_screen);
         wanted_count.set_callback([this]() { arrange(); });
         enabled.set_callback([this]() { look_at_all(); });
@@ -314,7 +342,9 @@ class screen_t : public wf::per_output_plugin_instance_t
         on_disappeared.disconnect();
         on_desktop_changed.disconnect();
         on_moved_to_screen.disconnect();
+        on_scene_changed.disconnect();
         soon.disconnect();
+        order_soon.disconnect();
         slide_given_up.disconnect();
     }
 };
