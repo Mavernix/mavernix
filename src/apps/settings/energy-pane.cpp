@@ -155,7 +155,7 @@ EnergyPane::EnergyPane(Choices& choices, QWidget* parent) : QWidget(parent), cho
     exempt_note->setEnabled(false);
     exempt_note->setText(
         in_lines_of(word("energy_background_pause_exempt_note",
-                        "File managers, terminals, games, and apps using audio, mic, or camera are always exempt."),
+                        "Games, shell components, and apps using audio, mic, or camera are always exempt."),
             exempt_note->fontMetrics(), lock_note_width_px));
     exempt_layout->addWidget(exempt_note);
 

@@ -43,7 +43,21 @@ Item {
     }
 
     property bool pendingSync: false
+    property string pendingWakeIds: ""
     property string lastActiveApps: ""
+
+    function wakeActive(ids) {
+        if (!enabled || ids === "") {
+            return
+        }
+        if (waker.running) {
+            pendingWakeIds = ids
+            return
+        }
+        pendingWakeIds = ""
+        waker.command = ["mavernix-background-pause", "--wake", ids]
+        waker.running = true
+    }
 
     function sync(wakeOnly) {
         if (runner.running) {
@@ -63,6 +77,17 @@ Item {
             ]
         }
         runner.running = true
+    }
+
+    Process {
+        id: waker
+        onExited: {
+            if (controller.pendingWakeIds !== "") {
+                const next = controller.pendingWakeIds
+                controller.pendingWakeIds = ""
+                controller.wakeActive(next)
+            }
+        }
     }
 
     Process {
@@ -106,12 +131,14 @@ Item {
             }
             if (ids !== controller.lastActiveApps) {
                 controller.lastActiveApps = ids
+                controller.wakeActive(ids)
                 focusDebounce.restart()
             }
         }
     }
 
     onEnabledChanged: {
+        pendingWakeIds = ""
         focusDebounce.stop()
         sync(!enabled)
     }

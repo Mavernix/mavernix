@@ -2391,27 +2391,39 @@ class TestFeatureModularity(SessionTestCase):
         loader.exec_module(mod)
 
         for app in ("mavernix-finder", "mavernix-terminal", "foot"):
+            self.assertNotIn(app, mod.BUILTIN_EXEMPT)
+        for app in ("mavernix-shell", "qs", "wayfire", "steam"):
             self.assertIn(app, mod.BUILTIN_EXEMPT)
 
         exempt_norms = {mod.norm(x) for x in mod.BUILTIN_EXEMPT}
         with (
-            mock.patch.object(Path, "read_text", return_value="mavernix-finder\n"),
+            mock.patch.object(Path, "read_text", return_value="qs\n"),
             mock.patch("os.readlink", side_effect=OSError),
         ):
-            self.assertTrue(mod.unit_has_exempt_process({"12345"}, exempt_norms))
+            self.assertTrue(mod.unit_has_matching_process({"12345"}, exempt_norms))
 
         # Truncated Linux comm falls back to exe basename.
         with (
             mock.patch.object(Path, "read_text", return_value="mavernix-termin\n"),
             mock.patch("os.readlink", return_value="/usr/bin/mavernix-terminal"),
         ):
-            self.assertTrue(mod.unit_has_exempt_process({"12345"}, exempt_norms))
+            self.assertTrue(
+                mod.unit_has_matching_process({"12345"}, {mod.norm("mavernix-terminal")}, substring=True)
+            )
+            self.assertFalse(mod.unit_has_matching_process({"12345"}, exempt_norms))
 
         with (
-            mock.patch.object(Path, "read_text", return_value="some-random-app\n"),
-            mock.patch("os.readlink", return_value="/usr/bin/some-random-app"),
+            mock.patch.object(Path, "read_text", return_value="mavernix-finder\n"),
+            mock.patch("os.readlink", return_value="/usr/bin/mavernix-finder"),
         ):
-            self.assertFalse(mod.unit_has_exempt_process({"12345"}, exempt_norms))
+            self.assertTrue(
+                mod.unit_has_matching_process({"12345"}, {mod.norm("mavernix-finder")}, substring=True)
+            )
+            self.assertFalse(mod.unit_has_matching_process({"12345"}, exempt_norms))
+
+        bg_qml = (SHELL_SOURCE_DIR / "BackgroundPause.qml").read_text()
+        self.assertIn('"--wake"', bg_qml)
+        self.assertIn("controller.wakeActive(ids)", bg_qml)
 
     def test_restart_shell_isolates_processes(self):
         restart_script = (SESSION_SOURCE_DIR / "bin" / "mavernix-restart-shell").read_text()

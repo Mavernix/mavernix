@@ -5,6 +5,7 @@ sockets, and media playback responsive.
 """
 
 import argparse
+import fcntl
 import json
 import os
 import re
@@ -24,36 +25,6 @@ BUILTIN_EXEMPT = {
     "qs",
     "quickshell",
     "wayfire",
-    # File managers and terminals are always exempt.
-    "mavernix-finder",
-    "org.kde.dolphin",
-    "org.gnome.Nautilus",
-    "thunar",
-    "pcmanfm",
-    "pcmanfm-qt",
-    "nemo",
-    "caja",
-    "spacefm",
-    "doublecmd",
-    "krusader",
-    "mavernix-terminal",
-    "foot",
-    "footclient",
-    "org.kde.konsole",
-    "kitty",
-    "alacritty",
-    "wezterm",
-    "org.wezfurlong.wezterm",
-    "com.mitchellh.ghostty",
-    "ghostty",
-    "org.gnome.Terminal",
-    "org.gnome.Console",
-    "xterm",
-    "urxvt",
-    "tilix",
-    "terminator",
-    "xfce4-terminal",
-    "mate-terminal",
     # Game launchers run child game processes with different window appIds
     # inside the launcher's cgroup; throttling the launcher starves the game.
     "steam",
@@ -108,12 +79,15 @@ def running_app_units() -> list[str]:
     return units
 
 
-def unit_has_exempt_process(pids: set[str], exempt_norms: set[str]) -> bool:
+def unit_has_matching_process(pids: set[str], target_norms: set[str], substring: bool = False) -> bool:
+    if not target_norms:
+        return False
     for pid in pids:
+        candidates: list[str] = []
         try:
             comm = Path(f"/proc/{pid}/comm").read_text().strip()
-            if comm and norm(comm) in exempt_norms:
-                return True
+            if comm:
+                candidates.append(norm(comm))
         except OSError:
             pass
         try:
@@ -121,11 +95,26 @@ def unit_has_exempt_process(pids: set[str], exempt_norms: set[str]) -> bool:
             base = os.path.basename(exe)
             if base.endswith(" (deleted)"):
                 base = base[: -len(" (deleted)")]
-            if base and norm(base) in exempt_norms:
-                return True
+            if base:
+                candidates.append(norm(base))
         except OSError:
             pass
+        for cand in candidates:
+            if not cand:
+                continue
+            if substring:
+                if any(t and (t in cand or cand in t) for t in target_norms):
+                    return True
+            elif cand in target_norms:
+                return True
     return False
+
+
+def is_unit_active(unit: str, pids: set[str], active_norms: set[str]) -> bool:
+    app_norm = norm(unit_app_name(unit))
+    if any(a and (a in app_norm or app_norm in a) for a in active_norms):
+        return True
+    return unit_has_matching_process(pids, active_norms, substring=True)
 
 
 def unit_app_name(unit: str) -> str:
@@ -301,15 +290,50 @@ def reset_unit(unit: str) -> None:
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--active", default="", help="comma-separated visible/active appIds")
+    parser.add_argument("--wake", default="", help="comma-separated active appIds to unpause immediately")
     parser.add_argument("--exclude", default="", help="comma-separated excluded appIds")
     parser.add_argument("--grace", type=float, default=20.0, help="seconds idle before throttling")
     parser.add_argument("--wake-all", action="store_true", help="restore all throttled units immediately")
     args = parser.parse_args()
 
+    lock_path = state_path().with_suffix(".lock")
+    with lock_path.open("a+") as lock_file:
+        fcntl.flock(lock_file.fileno(), fcntl.LOCK_EX)
+        _run(args)
+
+
+def _run(args: argparse.Namespace) -> None:
     state = load_state()
     paused = set(state.get("paused", []))
     protected = set(state.get("protected", []))
     idle_since: dict[str, float] = state.get("idle_since", {})
+
+    if args.wake:
+        if not paused:
+            return
+        wake_norms = {norm(x) for x in args.wake.split(",") if x.strip()}
+        if not wake_norms:
+            return
+        units_and_pids = running_app_units_and_pids()
+        changed = False
+        for unit in list(paused):
+            pids = units_and_pids.get(unit)
+            if not pids:
+                continue
+            if is_unit_active(unit, pids, wake_norms):
+                set_paused(unit, False)
+                paused.discard(unit)
+                idle_since.pop(unit, None)
+                protected.add(unit)
+                changed = True
+        if changed:
+            save_state({
+                "idle_since": idle_since,
+                "paused": sorted(paused),
+                "protected": sorted(protected),
+            })
+        return
+
     units_and_pids = running_app_units_and_pids()
     unit_set = set(units_and_pids)
 
@@ -339,14 +363,13 @@ def main() -> None:
 
     for unit, pids in units_and_pids.items():
         app_norm = norm(unit_app_name(unit))
-        if app_norm in exclude_norms or unit_has_exempt_process(pids, exclude_norms):
+        if app_norm in exclude_norms or unit_has_matching_process(pids, exclude_norms, substring=False):
             if unit in paused or unit not in protected:
                 set_paused(unit, False)
             new_protected.add(unit)
             continue
 
-        is_active = any(a and (a in app_norm or app_norm in a) for a in active_norms)
-        if is_active:
+        if is_unit_active(unit, pids, active_norms):
             if unit in paused or unit not in protected:
                 set_paused(unit, False)
             new_protected.add(unit)
