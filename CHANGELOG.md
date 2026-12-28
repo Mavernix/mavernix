@@ -36,6 +36,8 @@
 
 ### Fixed
 
+- A message with markup in it could have the Notification Center fetch a picture from the network. Messages are now shown as plain text.
+- Do Not Disturb stays on when you switch to another setup, until you log out.
 - The Dock's glass could be missing after login until the pointer was over it.
 - Window snapping, shortcuts and other window settings take hold at once even when your programs use up all of Linux's file watchers. Before, such a session kept them as they were at login.
 - Minimizing a window no longer ends the session on a machine without OpenGL, such as some virtual machines.
