@@ -76,7 +76,7 @@ Item {
 
     Timer {
         id: focusDebounce
-        interval: 1200
+        interval: 400
         repeat: false
         onTriggered: {
             if (controller.enabled) {

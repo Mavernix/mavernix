@@ -2379,6 +2379,55 @@ class TestFeatureModularity(SessionTestCase):
         self.assertTrue(user_choices.is_shared("lock", "fingerprint_unlock"))
         self.assertTrue(user_choices.is_shared("authentication", "fingerprint_unlock"))
 
+    def test_background_pause_exemptions(self):
+        import importlib.machinery
+        import importlib.util
+        from unittest import mock
+
+        script = SESSION_SOURCE_DIR / "bin" / "mavernix-background-pause"
+        loader = importlib.machinery.SourceFileLoader("mavernix_background_pause", str(script))
+        spec = importlib.util.spec_from_loader(loader.name, loader)
+        mod = importlib.util.module_from_spec(spec)
+        loader.exec_module(mod)
+
+        for app in ("mavernix-finder", "mavernix-terminal", "foot"):
+            self.assertIn(app, mod.BUILTIN_EXEMPT)
+
+        exempt_norms = {mod.norm(x) for x in mod.BUILTIN_EXEMPT}
+        with (
+            mock.patch.object(Path, "read_text", return_value="mavernix-finder\n"),
+            mock.patch("os.readlink", side_effect=OSError),
+        ):
+            self.assertTrue(mod.unit_has_exempt_process({"12345"}, exempt_norms))
+
+        # Truncated Linux comm falls back to exe basename.
+        with (
+            mock.patch.object(Path, "read_text", return_value="mavernix-termin\n"),
+            mock.patch("os.readlink", return_value="/usr/bin/mavernix-terminal"),
+        ):
+            self.assertTrue(mod.unit_has_exempt_process({"12345"}, exempt_norms))
+
+        with (
+            mock.patch.object(Path, "read_text", return_value="some-random-app\n"),
+            mock.patch("os.readlink", return_value="/usr/bin/some-random-app"),
+        ):
+            self.assertFalse(mod.unit_has_exempt_process({"12345"}, exempt_norms))
+
+    def test_restart_shell_isolates_processes(self):
+        restart_script = (SESSION_SOURCE_DIR / "bin" / "mavernix-restart-shell").read_text()
+        self.assertIn("systemd-run", restart_script)
+        self.assertIn("--slice=session.slice", restart_script)
+        self.assertIn("start_detached mavernix-finder --dbus", restart_script)
+        self.assertIn('start_detached qs -p "$SHELL_DIR"', restart_script)
+
+    def test_dock_mask_and_hover_fallback(self):
+        dock_qml = (SHELL_SOURCE_DIR / "Dock.qml").read_text()
+        self.assertNotIn("item: pointerArea", dock_qml)
+        self.assertIn("y: Math.floor(dock.height - pointerArea.height)", dock_qml)
+        self.assertIn("id: pointerFallback", dock_qml)
+        self.assertIn("pointer.hovered || pointerFallback.containsMouse", dock_qml)
+        self.assertIn("pointerInside || menuHoldsPointer", dock_qml)
+
 
 if __name__ == "__main__":
     unittest.main()

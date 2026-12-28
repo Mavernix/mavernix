@@ -897,7 +897,7 @@ PanelWindow {
     // magnification_ramp_ms and change the pointed tile's size change in px.
     property real magnificationRamp: 0
     readonly property real magnificationTarget:
-        (magnifies && draggedIconSize === 0 && (pointer.hovered || menuHoldsPointer)) ? 1 : 0
+        (magnifies && draggedIconSize === 0 && (pointerInside || menuHoldsPointer)) ? 1 : 0
     onMagnificationTargetChanged: {
         const sizeNow = tileSize + (largestTileSize - tileSize) * magnificationRamp
         const sizeThen = tileSize + (largestTileSize - tileSize) * magnificationTarget
@@ -1029,6 +1029,12 @@ PanelWindow {
     // screen's edge until the pointer reaches it; waits and motion are the
     // theme's [animation.dock_hide].
     property bool switchingScreen: false
+    property bool screenJustSwitched: false
+    onSwitchingScreenChanged: {
+        if (!switchingScreen) {
+            screenJustSwitched = true
+        }
+    }
     onScreenChanged: {
         if (switchingScreen) {
             sunkAnim.stop()
@@ -1073,9 +1079,10 @@ PanelWindow {
         if (dockDesktops.swipeActive || dock.holdingSwipeTarget) {
             return
         }
-        if (switchingScreen || wasFullscreen || fullscreenTransitioning) {
+        if (switchingScreen || screenJustSwitched || wasFullscreen || fullscreenTransitioning) {
             comingOrGoing.stop()
             dock.inView = dock.keptInView
+            screenJustSwitched = false
             wasFullscreen = false
             fullscreenTransitioning = false
             return
@@ -1256,7 +1263,10 @@ PanelWindow {
     }
     Region {
         id: activeMask
-        item: pointerArea
+        x: Math.floor(pointerArea.x)
+        y: Math.floor(dock.height - pointerArea.height)
+        width: Math.ceil(pointerArea.width)
+        height: Math.ceil(pointerArea.height)
         Region {
             x: 0
             y: dock.height - screenEdge.rows
@@ -1269,8 +1279,10 @@ PanelWindow {
 
     // The pointer's x in window coordinates, not the watching item's: that item
     // moves with the shelf's end as icons grow.
-    readonly property bool pointerInside: pointer.hovered
-    readonly property real pointerX: pointer.point.scenePosition.x
+    readonly property bool pointerInside: pointer.hovered || pointerFallback.containsMouse
+    readonly property real pointerX: pointer.hovered
+        ? pointer.point.scenePosition.x
+        : (pointerArea.x + pointerFallback.mouseX)
 
     // What a tile opens is got ready only once the pointer rests on it, not
     // as the pointer passes over it: getting the application grid or a
@@ -1295,6 +1307,20 @@ PanelWindow {
 
     function fromBottom(bottom, itemHeight) {
         return height - bottom - itemHeight
+    }
+
+    // Passive hover fallback behind tiles and separators so Qt 6 Wayland still
+    // reports hover entry after mask/surface changes without stealing clicks or
+    // overriding separator cursors.
+    MouseArea {
+        id: pointerFallback
+        x: pointerArea.x
+        y: pointerArea.y
+        width: pointerArea.width
+        height: pointerArea.height
+        z: -1
+        hoverEnabled: true
+        acceptedButtons: Qt.NoButton
     }
 
     Item {

@@ -20,6 +20,40 @@ BUILTIN_EXEMPT = {
     "mavernix-setups",
     "mavernix-about",
     "com.github.wwmm.easyeffects",
+    # Shell / compositor daemons (guard against inheriting an app cgroup).
+    "qs",
+    "quickshell",
+    "wayfire",
+    # File managers and terminals are always exempt.
+    "mavernix-finder",
+    "org.kde.dolphin",
+    "org.gnome.Nautilus",
+    "thunar",
+    "pcmanfm",
+    "pcmanfm-qt",
+    "nemo",
+    "caja",
+    "spacefm",
+    "doublecmd",
+    "krusader",
+    "mavernix-terminal",
+    "foot",
+    "footclient",
+    "org.kde.konsole",
+    "kitty",
+    "alacritty",
+    "wezterm",
+    "org.wezfurlong.wezterm",
+    "com.mitchellh.ghostty",
+    "ghostty",
+    "org.gnome.Terminal",
+    "org.gnome.Console",
+    "xterm",
+    "urxvt",
+    "tilix",
+    "terminator",
+    "xfce4-terminal",
+    "mate-terminal",
     # Game launchers run child game processes with different window appIds
     # inside the launcher's cgroup; throttling the launcher starves the game.
     "steam",
@@ -72,6 +106,26 @@ def running_app_units() -> list[str]:
         if parts and parts[0].endswith(".service"):
             units.append(parts[0])
     return units
+
+
+def unit_has_exempt_process(pids: set[str], exempt_norms: set[str]) -> bool:
+    for pid in pids:
+        try:
+            comm = Path(f"/proc/{pid}/comm").read_text().strip()
+            if comm and norm(comm) in exempt_norms:
+                return True
+        except OSError:
+            pass
+        try:
+            exe = os.readlink(f"/proc/{pid}/exe")
+            base = os.path.basename(exe)
+            if base.endswith(" (deleted)"):
+                base = base[: -len(" (deleted)")]
+            if base and norm(base) in exempt_norms:
+                return True
+        except OSError:
+            pass
+    return False
 
 
 def unit_app_name(unit: str) -> str:
@@ -285,7 +339,7 @@ def main() -> None:
 
     for unit, pids in units_and_pids.items():
         app_norm = norm(unit_app_name(unit))
-        if app_norm in exclude_norms:
+        if app_norm in exclude_norms or unit_has_exempt_process(pids, exclude_norms):
             if unit in paused or unit not in protected:
                 set_paused(unit, False)
             new_protected.add(unit)
