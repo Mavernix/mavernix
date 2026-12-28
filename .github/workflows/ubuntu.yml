@@ -1,0 +1,61 @@
+# On pushes to main and on pull requests: builds the Ubuntu packages
+# (packaging/ubuntu), with their tests, and installs them on a clean system.
+# wlroots, wf-config, Wayfire and Quickshell are built again only when their
+# build script or sources change, or Ubuntu's Qt, whose private parts
+# Quickshell uses.
+
+name: ubuntu
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  debs:
+    runs-on: ubuntu-latest
+    container: docker.io/library/ubuntu:26.04
+    steps:
+      - name: Install what the cache needs
+        id: qt
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends ca-certificates zstd
+          version=$(apt-cache policy qt6-base-private-dev | sed -n 's/^ *Candidate: //p')
+          test -n "$version"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/checkout@v4
+
+      - uses: actions/cache@v4
+        with:
+          path: debs
+          key: ubuntu-26.04-qt-${{ steps.qt.outputs.version }}-${{ hashFiles('packaging/ubuntu/build-debs', 'packaging/ubuntu/sources.sha256', 'packaging/fedora/wf-config-lock-test.patch') }}
+
+      - name: Build
+        run: packaging/ubuntu/build-debs debs
+
+      - name: Upload the packages
+        uses: actions/upload-artifact@v4
+        with:
+          name: ubuntu-26.04-debs
+          path: debs/*.deb
+          retention-days: 14
+
+  install:
+    needs: debs
+    runs-on: ubuntu-latest
+    container: docker.io/library/ubuntu:26.04
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: ubuntu-26.04-debs
+          path: debs
+
+      - name: Install as a user does
+        run: |
+          apt-get update
+          DEBIAN_FRONTEND=noninteractive apt-get install -y ./debs/*.deb
+          wayfire --version
+          qs --version
+          test -f /usr/share/wayland-sessions/mavernix.desktop
