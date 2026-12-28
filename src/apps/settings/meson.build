@@ -41,6 +41,7 @@ executable(
         'defaults-pane.cpp',
         'installed-programs.cpp',
         'shortcut-editor.cpp',
+        'command-text.cpp',
         'shortcut-keys.cpp',
         'shortcut-recorder.cpp',
         'compositor-link.cpp',

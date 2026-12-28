@@ -11,6 +11,7 @@
 #include <QVBoxLayout>
 
 #include "choices.hpp"
+#include "command-text.hpp"
 #include "program-shortcut-dialog.hpp"
 #include "shortcut-editor.hpp"
 
@@ -408,7 +409,7 @@ void KeyboardPane::showCategory()
         table->setItem(index, 0, new QTableWidgetItem(titleOf(entry)));
         if (is_programs)
         {
-            const QString command = ProgramShortcutDialog::formatCommand(runOf(entry));
+            const QString command = command_text(runOf(entry));
             auto* command_item = new QTableWidgetItem(command);
             command_item->setToolTip(command);
             table->setItem(index, 1, command_item);
