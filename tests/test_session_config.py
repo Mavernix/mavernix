@@ -557,7 +557,7 @@ class TestSetups(SessionTestCase):
         (folder / "odd.toml").write_text('based_on = "plain"\n[setup]\ntitle = "Odd"\nbehaves_as = "old"\n')
         self.assertEqual(self.chosen(self.named(self.setups("list"), "odd"), "notification_center"), "list")
 
-    def test_no_feature_is_shared_between_setups(self):
+    def test_only_habits_are_shared_between_setups(self):
         script = textwrap.dedent("""
             import json, sys
             sys.path.insert(0, sys.argv[1])
@@ -570,19 +570,69 @@ class TestSetups(SessionTestCase):
         result = subprocess.run([sys.executable, "-c", script, str(SESSION_SOURCE_DIR)],
                                 env=self.environment, capture_output=True, text=True, check=True)
         shared, count = result.stdout.splitlines()
-        self.assertEqual(json.loads(shared), [])
+        self.assertEqual(sorted(set(json.loads(shared))), [
+            "app_grid_order", "dock_badges", "dock_click", "dock_hiding", "dock_magnification", "minimize_target",
+            "quit", "title_double_click"])
         self.assertGreater(int(count), 0)
+        for shared_feature in set(json.loads(shared)):
+            # All of it, or a pick would be torn in two.
+            manifest = Path(os.environ["SHELL_SOURCE_DIR"]) / "features" / shared_feature / "feature.toml"
+            variants = tomllib.loads(manifest.read_text())["variants"]
+            for variant in variants.values():
+                self.assertEqual(sum(map(len, variant["set"].values())), 1)
+
+    def test_every_menu_bar_has_a_place_for_what_features_bring(self):
+        for config in [CONFIG_DIR / "plain.toml", *LOOKS_DIR.glob("*/*.toml")]:
+            listed = tomllib.loads(config.read_text()).get("panel", {}).get("right")
+            if listed is not None:
+                self.assertIn("notifications", listed, config.name)
+
+    def running(self, name):
+        file = self.home / "running.json"
+        file.write_text(json.dumps({"desktop": name}))
+        self.environment["DESKTOP_SHELL_SETTINGS"] = str(file)
+
+    def test_a_habit_picked_for_one_setup_holds_in_all(self):
+        self.settle("plain")
+        self.running("plain")
+        answer = self.setups("pick", "plain-remix", "dock_magnification", "off")
+        for name in ("plain", "plain-remix"):
+            self.assertEqual(self.chosen(self.named(answer, name), "dock_magnification"), "off")
+        self.assertEqual(self.held("plain"), {"dock": {"magnification": False}})
+        self.assertFalse((self.choices / "plain-remix.json").exists())
+        # What System Preferences writes shows in every setup too, over an older value there.
+        (self.choices / "plain-remix.json").write_text(json.dumps({"dock": {"magnification": False}}))
+        (self.choices / "plain.json").write_text(json.dumps({"dock": {"magnification": True}}))
+        self.assertEqual(self.chosen(self.named(self.setups("list"), "plain-remix"), "dock_magnification"), "on")
+        self.settle("plain-remix")
+        self.assertEqual(self.held("plain-remix"), {"dock": {"magnification": True}})
+
+    def test_habits_from_when_each_setup_had_its_own_are_gathered_once(self):
+        self.settle("plain")
+        self.settle("plain-remix")
+        (self.choices / "plain.json").write_text(json.dumps(
+            {"dock": {"magnification": True, "icon_size": 40, "window_reflections": True}, "input": {"mouse_speed": 1}}))
+        (self.choices / "plain-remix.json").write_text(json.dumps({"dock": {"icon_size": 60}}))
+        state = json.loads((self.choices / ".setups.json").read_text())
+        del state["shared_habits"]
+        (self.choices / ".setups.json").write_text(json.dumps(state))
+        self.settle("plain-remix")
+        self.assertEqual(self.held("plain-remix"), {"dock": {"icon_size": 60, "magnification": True}})
+        # Only once: taken back, it stays so.
+        (self.choices / "plain-remix.json").write_text("{}")
+        self.settle("plain")
+        self.assertEqual(self.held("plain"), {"dock": {"window_reflections": True}})
 
     def test_reset_keeps_what_every_setup_shares(self):
         (self.choices / "plain.json").write_text(json.dumps(
-            {"input": {"keyboard_layout": "de"}, "dock": {"groups": [["foot"]], "magnification": True}}))
+            {"input": {"keyboard_layout": "de"}, "dock": {"groups": [["foot"]], "window_reflections": True}}))
         answer = self.setups("reset", "plain")
         self.assertFalse(self.named(answer, "plain")["changed"])
         self.assertEqual(self.held("plain"), {"input": {"keyboard_layout": "de"}, "dock": {"groups": [["foot"]]}})
 
     def test_shared_settings_go_along_and_others_stay(self):
         (self.choices / "plain.json").write_text(json.dumps(
-            {"input": {"keyboard_layout": "de"}, "dock": {"groups": [["foot"]], "magnification": True}}))
+            {"input": {"keyboard_layout": "de"}, "dock": {"groups": [["foot"]], "window_reflections": True}}))
         self.settle("plain")
         self.settle("plain-remix")
         self.assertEqual(self.held("plain-remix"),
@@ -590,7 +640,7 @@ class TestSetups(SessionTestCase):
         # Changed there, it comes back; what was taken back there is gone here.
         (self.choices / "plain-remix.json").write_text(json.dumps({"input": {"keyboard_layout": "us"}}))
         self.settle("plain")
-        self.assertEqual(self.held("plain"), {"input": {"keyboard_layout": "us"}, "dock": {"magnification": True}})
+        self.assertEqual(self.held("plain"), {"input": {"keyboard_layout": "us"}, "dock": {"window_reflections": True}})
 
     def test_an_imported_desktop_goes_on_with_what_was_chosen_before_setups(self):
         before = {"input": {"keyboard_layout": "de"}, "dock": {"magnification": True}, "desktop": {"picture": "a.jpg"}}
@@ -603,11 +653,11 @@ class TestSetups(SessionTestCase):
     def test_a_file_from_before_is_added_to_and_kept(self):
         self.settle("plain")
         (self.choices / "plain.json").write_text(json.dumps({"input": {"keyboard_layout": "de"}}))
-        old = {"input": {"tap_to_click": False}, "window": {"snap_distance": 5}}
+        old = {"input": {"tap_to_click": False}, "window": {"snap_to_edges": False}}
         (self.choices / "plain-remix.json").write_text(json.dumps(old))
         self.settle("plain-remix")
         self.assertEqual(self.held("plain-remix"),
-                         {"input": {"tap_to_click": False, "keyboard_layout": "de"}, "window": {"snap_distance": 5}})
+                         {"input": {"tap_to_click": False, "keyboard_layout": "de"}, "window": {"snap_to_edges": False}})
         self.assertEqual(json.loads((self.choices / "plain-remix.json.before-setups").read_text()), old)
 
     def test_a_damaged_file_is_never_written_over(self):
@@ -707,11 +757,11 @@ class TestSetupIcons(SetupsTestCase):
         icons = {"app_icons": {"firefox": "new"}, "app_names": {"firefox": "Web"}}
         (self.choices / "sea-lion.json").write_text(json.dumps(icons))
         (self.choices / "sea-lion-remix.json").write_text(json.dumps(
-            {"app_icons": {"firefox": "old", "gimp": "taken-back"}, "window": {"snap_distance": 5}}))
+            {"app_icons": {"firefox": "old", "gimp": "taken-back"}, "window": {"snap_to_edges": False}}))
         (self.choices / ".setups.json").write_text(json.dumps(
             {"last": "sea-lion", "known": ["sea-lion", "sea-lion-remix"]}))
         self.settle("sea-lion-remix")
-        self.assertEqual(self.held("sea-lion-remix"), {**icons, "window": {"snap_distance": 5}})
+        self.assertEqual(self.held("sea-lion-remix"), {**icons, "window": {"snap_to_edges": False}})
         self.assertEqual(self.held("sea-lion-classic"), icons)
         # Only once: what is changed after that stays.
         self.setups("app-icon", "sea-lion-remix", "firefox", "")
@@ -806,6 +856,29 @@ class TestSharedSetups(SetupsTestCase):
         self.assertEqual(len(list(picture.parent.parent.iterdir())), 2)
         self.setups("remove", again)
         self.assertEqual(list(picture.parent.parent.iterdir()), [picture.parent])
+
+    def test_icons_go_alone_into_any_setup(self):
+        name = self.make_mix()
+        notes = self.setups("export-icons", name, self.file, "pictures")["exported"]["notes"]
+        self.assertEqual(len(notes), 1, notes)
+        with zipfile.ZipFile(self.file) as archive:
+            held = tomllib.loads(archive.read("setup.toml").decode())
+        self.assertEqual(set(held), {"format", "holds", "title", "app_icons", "app_names"})
+        self.setups("app-icon", "sea-lion", "vlc", "video")
+        answer = self.setups("import-icons", "sea-lion", self.file)
+        self.assertEqual((answer["icons_added"]["icons"], answer["icons_added"]["names"]), (2, 1))
+        made = self.named(answer, "sea-lion")
+        self.assertEqual((made["app_icons"]["gimp"], made["app_icons"]["vlc"]), ("web-browser", "video"))
+        self.assertEqual(Path(made["app_icons"]["firefox"]).read_bytes(), PNG)
+        self.assertEqual(made["app_names"], {"firefox": "Web"})
+        # It is no setup; but a setup's file gives its icons.
+        self.assertIn("only app icons", self.setups("inspect", self.file)["problem"])
+        self.setups("export", name, self.file, "pictures")
+        self.assertEqual(self.setups("import-icons", "sea-lion-remix", self.file)["icons_added"]["icons"], 2)
+        # Nothing chosen, nothing to save.
+        self.assertIn("problem", self.setups("export-icons", "sea-lion-classic", self.file))
+        self.file.write_text("format = 1\nholds = \"icons\"\n")
+        self.assertIn("problem", self.setups("import-icons", "sea-lion", self.file))
 
     def test_without_the_pictures_it_is_a_text(self):
         name = self.make_mix()

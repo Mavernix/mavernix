@@ -352,6 +352,7 @@ Item {
                 text: [
                     about.held?.blocked || about.feature?.variants.find(one => one.blocked)?.blocked || "",
                     about.held?.summary || about.feature?.summary || "",
+                    about.feature?.shared ? page.window.word("in_every_setup", "The same in every setup.") : "",
                     about.held?.since ? page.window.word("since", "As in %1.").arg(about.held.since) : "",
                     about.original !== undefined && page.isChanged(about.feature)
                         ? page.window.word("originally", "Originally: %1.").arg(about.original.title) : ""

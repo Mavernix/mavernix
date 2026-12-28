@@ -52,8 +52,14 @@ Icons are a setup's own: the icon themes, and the icon and name given to single
 apps (Setups, Icons). "Use Icons From…" copies those of another setup. In
 System Preferences, App Icons & Names and App Style only lead to Setups.
 
-The Dock's size, magnification and hiding are in both, because the Dock pane
-is where anybody looks for them. Both places change the same value.
+Some habits are in both, because people look for them in either: the Dock's
+size, magnification, hiding and badges, what a click on an icon or a double
+click on a title bar does, what Quit closes. Both places change the same value,
+and it holds in every setup. A setup may still bring a value of its own; it
+holds until the user picks one.
+
+A new setting is shared if it is about the computer or a habit, and a setup's
+own if it is a look or belongs to a time (a feature with `usual_from`).
 
 ## A feature
 
@@ -197,7 +203,7 @@ the first import and is not shown after it.
 
 What the user changes is kept per setup, in `~/.config/mavernix/NAME.json`;
 "Restore" takes those changes back, one feature's or all. What is about the computer and not the look
-(keyboard, pointer, screens, power, the programs in the Dock and so on:
+(keyboard, pointer, screens, power, the Dock's programs, size and habits:
 `SHARED_TABLES` and `SHARED_KEYS` in `src/session/user_choices.py`) goes along
 from one setup to the next.
 
@@ -211,7 +217,7 @@ pictures, which the export asks about, a zip archive of it and a folder
 - In it: the features, the look settings in `PORTABLE`, words, `behaves_as`,
   icons and names of apps. Every `set` key of a feature goes along by itself; a
   new setting that is no feature's needs a line in `PORTABLE`.
-- Not in it: `SHARED_TABLES` and `SHARED_KEYS`, anything that names a program,
+- Not in it: what is about the computer, anything that names a program,
   the user's own desktop picture, icon themes and variants of one's own (only
   their names). A picture from an imported theme is named, not copied.
 - An import takes nothing else either, whatever the file says, since it comes
@@ -222,6 +228,10 @@ pictures, which the export asks about, a zip archive of it and a folder
   folder of its own; only one that would start is added.
 - It is always a new setup, with its dark look if the theme has one. Its
   pictures are in `~/.local/share/mavernix/setup-icons/NAME/`.
+
+**Export Icons…** and **Import Icons…** under Icons do the same for the icons and
+names of apps alone (`holds = "icons"`). They go into any setup, on top of what
+it has; a whole setup's file gives its icons there too.
 
 ## Words
 

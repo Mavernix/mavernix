@@ -163,6 +163,10 @@ void Setups::finished(int exit_code, QProcess::ExitStatus status)
         {
             emit exported(answer.value(QStringLiteral("exported")).toMap());
         }
+        if (answer.contains(QStringLiteral("icons_added")))
+        {
+            emit iconsAdded(answer.value(QStringLiteral("icons_added")).toMap());
+        }
         // The shell reads some things only as it starts; windows stay open.
         if (answer.value(QStringLiteral("restart")).toBool())
         {

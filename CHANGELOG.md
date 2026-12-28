@@ -10,7 +10,8 @@
 - A window that goes full screen gets a desktop of its own, as on macOS from 10.7, to swipe to and from; it is named after its program in the window overview. Each setup can also keep it over the desktop it is on.
 - A new setup can start with the habits of a version from 10.5 to 10.14, whatever its theme looks like: no Notification Center in 10.6, for one. It keeps them when a later Mavernix brings more features.
 - Setups can be shared: Export… writes one to a file, with your own icon pictures if you like, and Import… adds one. A file never brings commands or shortcuts, and what is missing on your computer is listed before anything is added.
-- Every setup has its own icons: the icon themes, and the icons and names of single apps, now under Icons in Setups. Take over those of another setup with Use Icons From…
+- Every setup has its own icons: the icon themes, and the icons and names of single apps, now under Icons in Setups. Take over those of another setup with Use Icons From…, or save them to a file of their own with Export Icons…
+- A setup you changed can be had once more as its theme brought it, beside your own: New From Original… in Setups.
 - What a theme cannot do, such as reflections in a Dock without glass, is grey in the Setups window, with the reason.
 - Do Not Disturb in the plain Notification Center: scroll the list down to its switch. Banners stay away, notifications are kept, and the icon in the menu bar is faint meanwhile.
 - The Notification Center opens in front of a full-screen window.
@@ -29,10 +30,11 @@
 ### Changed
 
 - App Icons & Names and App Style moved from System Preferences to Setups. Your icons and names go to every setup you have, and from then on each keeps its own.
-- Every setup keeps its settings in a file of its own. The keyboard, the pointer, screens, the Dock's programs and the like go along from one to the next.
+- Every setup keeps its settings in a file of its own. The keyboard, the pointer, screens, the Dock's programs, size, magnification and hiding, the items in the menu bar and the like are the same in all of them, whether you change them in System Preferences or in Setups.
 
 ### Fixed
 
+- The Dock's glass could be missing after login until the pointer was over it.
 - Window snapping, shortcuts and other window settings take hold at once even when your programs use up all of Linux's file watchers. Before, such a session kept them as they were at login.
 - Minimizing a window no longer ends the session on a machine without OpenGL, such as some virtual machines.
 - Of two settings changed right after each other, the first could be left standing.

@@ -32,7 +32,8 @@ button_order = ["close", "minimize", "maximize"]
 
 [panel]
 left = ["logo", "app_name", "menus"]
-right = ["tray", "bluetooth", "volume", "network", "battery", "clock", "search"]
+# The last one shows only once the notification list is switched on in Setups.
+right = ["tray", "bluetooth", "volume", "network", "battery", "clock", "search", "notifications"]
 quit_label = "Quit %1"
 logo_menu = [
     { label = "{string:about_computer}", command = ["mavernix-about"] },

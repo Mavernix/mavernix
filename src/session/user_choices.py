@@ -23,17 +23,28 @@ from paths import CONFIG_DIR
 from themes import theme_available, theme_values
 
 # What every setup has in common: whole tables, and single keys of others.
+# The computer, and the person's habits; what a desktop looks like, and what
+# belongs to a time (a feature with `usual_from`), is each setup's own.
 SHARED_TABLES = {
     "commands", "default_programs", "display", "extensions", "game_keys", "gestures", "idle", "input", "power",
     "session", "shortcuts", "theme_schedule",
 }
 SHARED_KEYS = {
-    "app_grid": {"hidden", "order"},
-    "desktop_files": {"places", "order"},
-    "desktops": {"swipe_fingers"},
-    "dock": {"groups"},
-    "panel": {"clock_format"},
+    "app_grid": {"hidden", "order", "own_order"},
+    "desktop_files": {"places", "order", "show"},
+    "desktops": {"count", "drag_to_edge_ms", "swipe_fingers"},
+    "dock": {
+        "autohide", "badges", "click_minimizes", "groups", "icon_size", "largest_icon_size", "magnification",
+        "minimize_into_app_icon",
+    },
+    "notifications": {"banner_seconds"},
+    "panel": {"clock_format", "hidden"},
     "sounds": {"enabled", "volume_feedback"},
+    "window": {
+        "borderless_full_screen", "drag_key", "quit_closes_app", "resize_reach", "snap_distance", "switcher_windows",
+        "title_double_click",
+    },
+    "window_overview": {"show_group_icons"},
 }
 # Of the shared tables, what is a setup's own all the same: a feature.
 OWN_KEYS = {

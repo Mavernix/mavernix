@@ -59,6 +59,9 @@ class Choices
     QString extensionsFile() const;
     // Where the user's changes are kept, which the shell writes too.
     QString userChoicesFile() const;
+    // Another setup may run by now, with a choices file of its own: the
+    // session's file is read again if it was written since.
+    void followSwitch();
     QString themeDirectory() const;
     // The theme's own icon theme, before the user's pick; empty if it names none.
     QString themeIconTheme() const;
@@ -73,9 +76,6 @@ class Choices
   private:
     // The config with the user's file as it is now laid over the desktop's.
     void reload();
-    // Another setup may run by now, with a choices file of its own: the
-    // session's file is read again if it was written since.
-    void followSwitch();
     QString write(const QJsonObject& held);
 
     QVariantMap settings;

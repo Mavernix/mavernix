@@ -19,6 +19,9 @@ pictures it is a zip archive of that setup.toml and a folder icons/.
     [app_names]
     "firefox" = "Internet"
 
+The icons and names alone are such a file too, with `holds = "icons"` in
+place of a base and settings; it goes with any theme.
+
 A file comes from somebody else. So only settings listed here or belonging to
 a feature are taken, each checked; many others of a desktop config name
 programs to run. Everything is checked, and tried with the session's own
@@ -201,7 +204,31 @@ def write_shared(file, about, settings, icons, names, strings, with_pictures):
                 kept.setdefault(table, {})[key] = value
     if strings:
         kept["strings"] = strings
+    chosen, pictures, lost = gathered_icons(icons, with_pictures)
+    write_file(file, "# A setup for Mavernix. Setups, Import… adds it.\n\n" + toml_text({
+        "format": FORMAT, **about, "settings": kept, "app_icons": chosen, "app_names": usable_names(names)}), pictures)
+    return notes + lost
 
+
+def write_icons(file, title, icons, names, with_pictures):
+    """Writes only the apps' icons and names; returns what did not go in."""
+    chosen, pictures, notes = gathered_icons(icons, with_pictures)
+    names = usable_names(names)
+    if not chosen and not names:
+        raise Problem("There is nothing to save without your own pictures.")
+    write_file(file, "# App icons for Mavernix. Setups, Icons, Import… adds them.\n\n" + toml_text({
+        "format": FORMAT, "holds": "icons", "title": title, "app_icons": chosen, "app_names": names}), pictures)
+    return notes
+
+
+def usable_names(names):
+    return {app: name for app, name in names.items() if name and APP_ID.fullmatch(app)}
+
+
+def gathered_icons(icons, with_pictures):
+    """The icon choices as a file has them, the pictures by their contents
+    ({data: name}), and what did not go in, as sentences."""
+    notes = []
     chosen, pictures = {}, {}
     missing = left = 0
     mine = own_pictures(icons)
@@ -232,11 +259,11 @@ def write_shared(file, about, settings, icons, names, strings, with_pictures):
     if left:
         notes.append(counted(left, "One app icon of your own was left out.", "{} app icons of your own were left out."))
     if len(pictures) > MOST_PICTURES or sum(map(len, pictures)) > LARGEST_ARCHIVE:
-        raise Problem("The app icons are too large for one file. Export the setup without them.")
+        raise Problem("The app icons are too large for one file. Export without your own pictures.")
+    return chosen, pictures, notes
 
-    text = "# A setup for Mavernix. Setups, Import… adds it.\n\n" + toml_text({
-        "format": FORMAT, **about, "settings": kept, "app_icons": chosen,
-        "app_names": {app: name for app, name in names.items() if name and APP_ID.fullmatch(app)}})
+
+def write_file(file, text, pictures):
     path = Path(file)
     fresh = path.with_name(f".{path.name}.{os.getpid()}.new")
     try:
@@ -252,16 +279,15 @@ def write_shared(file, about, settings, icons, names, strings, with_pictures):
         raise Problem(f"Could not write {path}: {error.strerror}.") from error
     finally:
         fresh.unlink(missing_ok=True)
-    return notes
 
 
 # --- In --------------------------------------------------------------------------
 
 
-def read_file(file):
+def read_file(file, icons_only=False):
     """The setup.toml's tables, and the pictures by their names in the archive."""
     path = Path(file)
-    not_one = f"{path.name} is not a setup for Mavernix."
+    not_one = f"{path.name} holds no app icons for Mavernix." if icons_only else f"{path.name} is not a setup for Mavernix."
     try:
         if not path.is_file():
             raise Problem(f"There is no file {path.name}.")
@@ -297,10 +323,13 @@ def read_file(file):
         # A broken archive, one with a password, or packed in another way.
         raise Problem(f"{path.name} is damaged or cannot be unpacked.") from error
     number = held.get("format")
-    if not isinstance(number, int) or isinstance(number, bool) or not isinstance(held.get("base"), str):
+    only_icons = held.get("holds") == "icons"
+    if not isinstance(number, int) or isinstance(number, bool) or not (only_icons or isinstance(held.get("base"), str)):
         raise Problem(not_one)
     if number > FORMAT:
-        raise Problem("This setup was made with a newer Mavernix. Update Mavernix, then try again.")
+        raise Problem("This file was made with a newer Mavernix. Update Mavernix, then try again.")
+    if only_icons and not icons_only:
+        raise Problem(f"{path.name} holds only app icons. Add it to a setup: Customize…, Icons, Import…")
     return held, pictures
 
 
@@ -367,6 +396,29 @@ def read_shared(file, known_strings):
                              "{} settings are not known here and are left out."))
     notes += missing_parts(settings, theme, below)
 
+    icons, names, pictures, lost = icons_and_names(held, archived)
+    notes += lost
+
+    return {
+        "title": one_line(held.get("title")) or "Imported Setup",
+        "description": one_line(held.get("description"), LONGEST_DESCRIPTION),
+        "base": base, "base_title": base_title, "behaves_as": behaves_as, "settings": settings,
+        "app_icons": icons, "app_names": names, "pictures": pictures, "notes": notes,
+    }
+
+
+def read_icons(file):
+    """The icons and names in a file, a setup's or one of icons alone:
+    { app_icons, app_names, pictures, notes }"""
+    icons, names, pictures, notes = icons_and_names(*read_file(file, icons_only=True))
+    if not icons and not names:
+        raise Problem(f"{Path(file).name} holds no app icons that can be used here.")
+    return {"app_icons": icons, "app_names": names, "pictures": pictures, "notes": notes}
+
+
+def icons_and_names(held, archived):
+    """The usable icons and names, the pictures, and what is missing."""
+    notes = []
     icons, pictures, lost = known_icons(table_of(held, "app_icons"), archived)
     names = {app: one_line(name) for app, name in table_of(held, "app_names").items()
              if APP_ID.fullmatch(app) and one_line(name)}
@@ -378,13 +430,7 @@ def read_shared(file, known_strings):
     if absent:
         some = ", ".join(absent[:4]) + (" and more" if len(absent) > 4 else "")
         notes.append(f"Not installed: {some}. Their icons and names show once they are.")
-
-    return {
-        "title": one_line(held.get("title")) or "Imported Setup",
-        "description": one_line(held.get("description"), LONGEST_DESCRIPTION),
-        "base": base, "base_title": base_title, "behaves_as": behaves_as, "settings": settings,
-        "app_icons": icons, "app_names": names, "pictures": pictures, "notes": notes,
-    }
+    return icons, names, pictures, notes
 
 
 def known_settings(tables, features, known_strings):
