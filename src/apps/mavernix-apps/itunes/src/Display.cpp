@@ -109,8 +109,13 @@ QImage itunesTemplate(const QString &name, const QColor &color)
     }
     auto it = rawCache.constFind(name);
     if (it == rawCache.constEnd()) {
-        const QString ip = Theme::assetPath(QStringLiteral("itunes/moj-%1.png").arg(name));
+        QString ip = Theme::assetPath(QStringLiteral("itunes/moj-%1@2x.png").arg(name));
+        if (ip.isEmpty())
+            ip = Theme::assetPath(QStringLiteral("itunes/moj-%1.png").arg(name));
         QImage raw = ip.isEmpty() ? QImage() : QImage(ip);
+        if (!raw.isNull())
+            raw.setDevicePixelRatio(
+                (ip.endsWith(QLatin1String("@2x.png")) || ip.contains(QLatin1String("/app-assets/"))) ? 2.0 : 1.0);
         it = rawCache.insert(name, raw);
     }
     if (it->isNull())
@@ -120,7 +125,7 @@ QImage itunesTemplate(const QString &name, const QColor &color)
     p.setCompositionMode(QPainter::CompositionMode_SourceIn);
     p.fillRect(img.rect(), color);
     p.end();
-    img.setDevicePixelRatio(2);
+    img.setDevicePixelRatio(it->devicePixelRatio());
     return img;
 }
 
@@ -583,7 +588,7 @@ void Lcd::setMessage(const QString &text)
     update();
 }
 
-static void drawAppleArt(QPainter &p, const QString &name, const QPointF &c, qreal height, bool firstHalf = false,
+static bool drawAppleArt(QPainter &p, const QString &name, const QPointF &c, qreal height, bool firstHalf = false,
                          qreal glassEdge = -1, const QColor &tint = QColor())
 {
     static QString cachedDir;
@@ -595,11 +600,13 @@ static void drawAppleArt(QPainter &p, const QString &name, const QPointF &c, qre
     }
     auto it = rawCache.constFind(name);
     if (it == rawCache.constEnd()) {
-        const QString ip = Theme::assetPath(QStringLiteral("itunes/%1.png").arg(name));
+        QString ip = Theme::assetPath(QStringLiteral("itunes/%1@2x.png").arg(name));
+        if (ip.isEmpty())
+            ip = Theme::assetPath(QStringLiteral("itunes/%1.png").arg(name));
         it = rawCache.insert(name, ip.isEmpty() ? QImage() : QImage(ip));
     }
     if (it->isNull())
-        return;
+        return false;
     QImage img = *it;
     if (tint.isValid()) {
         img = img.convertToFormat(QImage::Format_ARGB32_Premultiplied);
@@ -618,7 +625,7 @@ static void drawAppleArt(QPainter &p, const QString &name, const QPointF &c, qre
                 x0 = qMin(x0, x), x1 = qMax(x1, x), y0 = qMin(y0, y), y1 = qMax(y1, y);
     }
     if (x1 < 0)
-        return;
+        return false;
     const QRect src(x0, y0, x1 - x0 + 1, y1 - y0 + 1);
     const qreal k = height / src.height();
     const QRectF dst(c.x() - src.width() * k / 2, c.y() - height / 2, src.width() * k, height);
@@ -627,7 +634,7 @@ static void drawAppleArt(QPainter &p, const QString &name, const QPointF &c, qre
     if (glassEdge < 0) {
         p.drawImage(dst, a, src);
         p.restore();
-        return;
+        return true;
     }
     p.setCompositionMode(QPainter::CompositionMode_Multiply);
     p.drawImage(dst, a, src);
@@ -643,6 +650,7 @@ static void drawAppleArt(QPainter &p, const QString &name, const QPointF &c, qre
     p.setClipRect(QRectF(dst.left() - 1, dst.top() - 1, dst.width() + 2, glassEdge - dst.top() + 1));
     p.drawImage(dst, lift);
     p.restore();
+    return true;
 }
 
 void Lcd::paintEvent(QPaintEvent *)
@@ -832,9 +840,12 @@ void Lcd::paintMavericks(QPainter &p, const QRectF &r)
             const bool v12 = Theme::mojave();
             const qreal u = v12 ? 0.95 : 0.85;
             const QPointF ac = r.center() + QPointF(0, (v12 ? 1.5 : 2) - 1.75 * u);
-            if (v12)
-                drawAppleArt(p, dark ? QStringLiteral("moj-lcd-apple-dark") : QStringLiteral("moj-lcd-apple"), ac, 31.5 * u, true);
-            else
+            if (v12) {
+                const QString primary = dark ? QStringLiteral("moj-lcd-logo-dark") : QStringLiteral("moj-lcd-logo");
+                const QString legacy = dark ? QStringLiteral("moj-lcd-apple-dark") : QStringLiteral("moj-lcd-apple");
+                if (!drawAppleArt(p, primary, ac, 31.5 * u, true))
+                    drawAppleArt(p, legacy, ac, 31.5 * u, true);
+            } else
                 drawAppleArt(p, QStringLiteral("it11-apple"), ac, 31.5 * u, false, -1,
                              dark ? QColor(150, 150, 152) : QColor());
         }

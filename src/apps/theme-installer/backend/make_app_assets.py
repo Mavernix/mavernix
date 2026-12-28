@@ -323,17 +323,18 @@ def _mirror_generated_app_art(images_dir: Path, app_assets: Path) -> int:
         count += 1
 
     # Subdirectories map to each app's expected Theme::assetPath() folder.
-    direct_subdirs = {"mail", "ical", "itunes"}
+    direct_subdirs = {"mail": "mail", "ical": "ical", "itunes": "itunes", "music": "itunes"}
     for subdir in sorted(p for p in apps_dir.iterdir() if p.is_dir()):
         if subdir.name in direct_subdirs:
-            dest = app_assets / subdir.name
+            target_name = direct_subdirs[subdir.name]
+            dest = app_assets / target_name
             dest.mkdir(parents=True, exist_ok=True)
             for src in sorted(subdir.glob("*.png")):
                 shutil.copy2(src, dest / src.name)
                 count += 1
             # iTunes Display.cpp loads "itunes/moj-<name>.png" and sets DPR=2,
             # so promote "@2x.png" files to the unsuffixed filename.
-            if subdir.name == "itunes":
+            if target_name == "itunes":
                 for src in sorted(subdir.glob("moj-*@2x.png")):
                     base = src.name.replace("@2x.png", ".png")
                     shutil.copy2(src, dest / base)

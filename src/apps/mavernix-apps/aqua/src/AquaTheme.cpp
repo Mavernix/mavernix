@@ -1207,7 +1207,32 @@ QString Theme::assetPath(const QString &relative)
     if (it != cache.constEnd())
         return *it;
     const QString p = dir + QStringLiteral("/app-assets/") + relative;
-    const QString found = QFile::exists(p) ? p : QString();
+    QString found = QFile::exists(p) ? p : QString();
+    if (found.isEmpty()) {
+        // Fallback for themes whose generated app art lives under images/apps/
+        // (e.g. imported before app-assets mirroring ran).
+        const QString appsBase = dir + QStringLiteral("/images/apps/");
+        QStringList candidates;
+        if (relative.startsWith(QLatin1String("itunes/"))) {
+            const QString rest = relative.mid(7);
+            candidates << (appsBase + QStringLiteral("music/") + rest)
+                       << (appsBase + QStringLiteral("itunes/") + rest);
+        } else if (relative.startsWith(QLatin1String("mail/"))
+                   || relative.startsWith(QLatin1String("ical/"))
+                   || relative.startsWith(QLatin1String("notes/"))) {
+            candidates << (appsBase + relative);
+        } else if (relative.startsWith(QLatin1String("aqua/art/"))) {
+            const QString rest = relative.mid(9);
+            for (const char *sub : {"notes", "preview", "font-book", "activity-monitor", "textedit"})
+                candidates << (appsBase + QLatin1String(sub) + QLatin1Char('/') + rest);
+        }
+        for (const QString &cand : candidates) {
+            if (QFile::exists(cand)) {
+                found = cand;
+                break;
+            }
+        }
+    }
     cache.insert(relative, found);
     return found;
 }

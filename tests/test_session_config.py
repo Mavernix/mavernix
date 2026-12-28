@@ -2442,6 +2442,27 @@ class TestFeatureModularity(SessionTestCase):
         self.assertIn("trackedPointerX", dock_qml)
         self.assertNotIn("pointerArea.x + pointerFallback.mouseX", dock_qml)
 
+    def test_mirror_music_app_art_to_itunes(self):
+        import tempfile
+
+        backend_dir = str(Path(__file__).resolve().parent.parent / "src" / "apps" / "theme-installer" / "backend")
+        sys.path.insert(0, backend_dir)
+        try:
+            import make_app_assets
+        finally:
+            sys.path.pop(0)
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            music_dir = root / "images" / "apps" / "music"
+            music_dir.mkdir(parents=True)
+            (music_dir / "moj-play.png").write_bytes(b"1x")
+            (music_dir / "moj-play@2x.png").write_bytes(b"2x")
+            app_assets = root / "app-assets"
+            make_app_assets._mirror_generated_app_art(root / "images", app_assets)
+            self.assertEqual((app_assets / "itunes" / "moj-play@2x.png").read_bytes(), b"2x")
+            self.assertEqual((app_assets / "itunes" / "moj-play.png").read_bytes(), b"2x")
+
 
 if __name__ == "__main__":
     unittest.main()
