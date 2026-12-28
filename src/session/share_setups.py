@@ -39,7 +39,7 @@ import zipfile
 from pathlib import Path, PurePosixPath
 
 from features import VERSION, by_settings, load_features, unmet_need
-from themes import icon_theme_folders, theme_directory, theme_values, user_themes_dir
+from themes import PARTS, icon_theme_folders, theme_available, theme_directory, theme_values, user_themes_dir
 from toml_text import toml_text
 from user_choices import can_start, find_desktop_config, laid_over, load_desktop_config
 
@@ -53,7 +53,7 @@ LARGEST_ARCHIVE = 200_000_000
 MOST_PICTURES = 2000
 
 # The settings a setup's file may hold besides the features' own, by table:
-# "switch", "text", "texts" (a list), "picture" (one of a theme's), or the
+# "switch", "text", "texts" (a list), "picture" (one of a theme's), "theme" (its name), or the
 # least and the greatest number.
 # None that names a program, a file or something of this computer.
 PORTABLE = {
@@ -76,6 +76,7 @@ PORTABLE = {
     "gtk": {"button_side": "text", "button_order": "texts", "use_theme": "switch"},
     "icons": {"programs": "text", "dock_and_menu_bar": "text"},
     "notifications": {"banner_seconds": (0, 3600)},
+    "parts": {part: "theme" for part in PARTS},
     "panel": {"translucent_menu_bar": "switch", "hidden": "texts"},
     "qt": {"use_theme": "switch"},
     "screenshot": {"flash": "switch"},
@@ -124,6 +125,8 @@ def fits(kind, value):
         return isinstance(value, str) and PLAIN_TEXT.fullmatch(value) is not None
     if kind == "texts":
         return isinstance(value, list) and len(value) <= 100 and all(fits("text", one) for one in value)
+    if kind == "theme":
+        return isinstance(value, str) and re.fullmatch(r"[A-Za-z0-9_-]{0,80}", value) is not None
     if kind == "picture":
         return isinstance(value, str) and not value.startswith("/") and ".." not in PurePosixPath(value).parts
     return is_plain_number(value) and kind[0] <= value <= kind[1]
@@ -493,6 +496,11 @@ def missing_parts(settings, theme, below):
             del settings["icons"][key]
     for name in sorted(gone):
         notes.append(f"The icon theme “{name}” is not installed; the theme’s own icons are used.")
+    for part, name in list(settings.get("parts", {}).items()):
+        if name and not theme_available(name):
+            del settings["parts"][part]
+            notes.append(f"{part.replace('_', ' ').capitalize()} are borrowed from the theme “{name}”, which is not installed; "
+                         "the theme’s own are used.")
     pack = settings.get("sounds", {}).get("pack")
     if pack and not any((folder.parent / "sounds" / pack).is_dir() for folder in folders):
         settings["sounds"].pop("alert", None)

@@ -148,6 +148,8 @@ def load_desktop_config(config_path):
     config = read_config_file(config_path)
     base = base_of(config_path, config)
     own_keys = {key: value for key, value in config.items() if key != "based_on"}
+    if base is not None and "setup" not in config:
+        own_keys.setdefault("appearance", "Dark")
     below = load_desktop_config(base) if base is not None else {}
     table = own_keys.get("setup")
     if isinstance(table, dict) and "behaves_as" in table:
@@ -205,6 +207,23 @@ def held_choices_path(config_path):
     if origin and not path.exists():
         return settings_home() / f"{Path(origin).name}.json"
     return path
+
+
+def borrowed_parts(config):
+    """{part: theme} a desktop config borrows ([parts]). A dark desktop takes
+    a part from the dark look of that theme, if it has one."""
+    parts = config.get("parts")
+    if not isinstance(parts, dict):
+        return {}
+    looks = {}
+    appearance = config.get("appearance")
+    if appearance is not None and any(parts.values()):
+        for desktop in desktop_names():
+            path = find_desktop_config(desktop)
+            own, setup = read_config_file(path), setup_config_path(path)
+            if path != setup and own.get("appearance", "Dark") == appearance and "theme" in own:
+                looks.setdefault(read_config_file(setup).get("theme"), own["theme"])
+    return {part: looks.get(theme, theme) for part, theme in parts.items()}
 
 
 def is_shared(table, key):

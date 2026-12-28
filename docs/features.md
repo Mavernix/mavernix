@@ -201,6 +201,21 @@ imported, with its dark look beside it (`my-NAME.toml`, `my-NAME-dark.toml` in
 `~/.local/share/mavernix/config/`). The setup `plain` is for the time before
 the first import and is not shown after it.
 
+A setup can borrow a part of its look from another theme that is installed
+(Setups, Parts):
+
+```toml
+[parts]
+window_buttons = "snow-leopard"   # a theme's name; "" for its own theme's
+```
+
+The part comes with its pictures, sizes and spacing. Which side the buttons are
+on stays the setup's own. A dark look takes the part from that theme's dark
+look, if it has one. If the theme is missing, the setup's own part is used. The
+session puts the mix together in one folder (`find_theme()` in
+`src/session/themes.py`), so whatever reads a theme needs to know nothing of
+it. `PARTS` there lists what can be borrowed.
+
 What the user changes is kept per setup, in `~/.config/mavernix/NAME.json`;
 "Restore" takes those changes back, one feature's or all. What is about the computer and not the look
 (keyboard, pointer, screens, power, the Dock's programs, size and habits:
@@ -214,7 +229,7 @@ from one setup to the next.
 pictures, which the export asks about, a zip archive of it and a folder
 `icons/`.
 
-- In it: the features, the look settings in `PORTABLE`, words, `behaves_as`,
+- In it: the features, the look settings in `PORTABLE`, the names of the themes parts are borrowed from, words, `behaves_as`,
   icons and names of apps. Every `set` key of a feature goes along by itself; a
   new setting that is no feature's needs a line in `PORTABLE`.
 - Not in it: what is about the computer, anything that names a program,

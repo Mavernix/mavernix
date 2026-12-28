@@ -12,6 +12,10 @@ Tables are joined key by key; a value written inline (a fill, a font) is
 taken whole from the upper theme, or `{ image = … }` over `{ color = … }`
 would keep both. Which is which, TOML does not keep once read: the theme
 format's list of tables (theme-keys.json, made from docs/themes/) says.
+
+A desktop config may also borrow parts from other themes ([parts], docs/features.md):
+the borrowed table takes the place of the theme's own, and its pictures are
+found under parts/PART/, since themes name theirs alike.
 """
 
 import json
@@ -25,6 +29,10 @@ from paths import DATA_DIR, THEMES_DIR
 from toml_text import toml_text
 
 THEME_FILE = "theme.toml"
+
+# What a desktop can borrow from another theme ([parts]): the table of the
+# theme format that is taken whole.
+PARTS = {"window_buttons": "window.buttons"}
 FORMAT_KEYS_FILE = DATA_DIR / "theme-keys.json"
 
 # Icon themes tried, in order, when the one a theme names is not installed.
@@ -184,9 +192,81 @@ def theme_values(name):
     return theme
 
 
-def find_theme(name):
-    """The folder to read the theme called `name` from; ends the program if
-    the theme, or one it is based on, is missing."""
+def table_at(theme, dotted):
+    """The table of a theme at a path such as "window.buttons", or None."""
+    for key in dotted.split("."):
+        theme = theme.get(key) if isinstance(theme, dict) else None
+    return theme if isinstance(theme, dict) else None
+
+
+def with_pictures_under(value, folder, prefix):
+    """`value`, a part of the theme in `folder`, with `prefix` before every
+    file of that theme it names."""
+    if isinstance(value, dict):
+        return {key: with_pictures_under(held, folder, prefix) for key, held in value.items()}
+    if isinstance(value, list):
+        return [with_pictures_under(held, folder, prefix) for held in value]
+    if isinstance(value, str) and not value.startswith(("/", "#")) and (folder / value).is_file():
+        return f"{prefix}/{value}"
+    return value
+
+
+def find_theme(name, parts=None):
+    """The folder to read the theme called `name` from, with `parts`, {part:
+    theme}, borrowed from other themes. Ends the program if the theme, or one
+    it is based on, is missing; a part that cannot be had is the theme's own."""
+    folder = find_whole_theme(name)
+    lenders = {}
+    for part, lender in sorted((parts or {}).items()):
+        if not lender or lender == name:
+            continue
+        if part not in PARTS or not isinstance(lender, str) or not theme_available(lender):
+            print(f'themes: "{part}" cannot be taken from the theme "{lender}"; using the one of "{name}"',
+                  file=sys.stderr)
+            continue
+        lenders[part] = find_whole_theme(lender)
+    return with_borrowed_parts(name, folder, lenders) if lenders else folder
+
+
+def with_borrowed_parts(name, folder, lenders):
+    """The folder of the theme in `folder` with the parts of `lenders`, {part:
+    folder of a theme}, in place of its own."""
+    theme = read_theme(folder)
+    links = {entry.name: entry.resolve() for entry in folder.iterdir() if entry.name not in (THEME_FILE, "parts")}
+    for part, lender in lenders.items():
+        table = table_at(read_theme(lender), PARTS[part])
+        if table is None:
+            continue
+        *above, last = PARTS[part].split(".")
+        place = theme
+        for key in above:
+            place = place.setdefault(key, {})
+        place[last] = with_pictures_under(table, lender, f"parts/{part}")
+        links[f"parts/{part}"] = lender.resolve()
+
+    target = joined_themes_dir() / "--".join([name, *(f"{part}--{lender.name}" for part, lender in lenders.items())])
+    text = toml_text(theme)
+    # Left alone while it is right: the running desktop reads from it.
+    try:
+        held = {link: (target / link).readlink() for link in links}
+        if held == links and (target / THEME_FILE).read_text() == text:
+            return target
+    except OSError:
+        pass
+    fresh = target.with_name(f"{target.name}.{os.getpid()}.new")
+    shutil.rmtree(fresh, ignore_errors=True)
+    (fresh / "parts").mkdir(parents=True)
+    for link, file in links.items():
+        (fresh / link).symlink_to(file)
+    (fresh / THEME_FILE).write_text(text)
+    shutil.rmtree(target, ignore_errors=True)
+    fresh.rename(target)
+    return target
+
+
+def find_whole_theme(name):
+    """The folder of the theme called `name` as it is, put together if it is
+    based on another."""
     chain = theme_chain(name)
     if len(chain) == 1:
         return chain[0]

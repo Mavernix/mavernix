@@ -27,7 +27,7 @@ from pathlib import Path
 from features import load_features, without_switched_off
 from paths import SESSION_DIR, SHELL_DIR
 from themes import find_theme
-from user_choices import load_desktop_config, settings_home, with_user_choices
+from user_choices import borrowed_parts, load_desktop_config, settings_home, with_user_choices
 
 # Plugins every session loads; the order has no meaning to Wayfire.
 BASE_PLUGINS = [
@@ -1294,7 +1294,7 @@ def main():
     config = with_quit_closing_app(with_snap_keys(without_switched_off(config, load_features())))
     if "theme" not in config:
         fail(f"{arguments.config} does not name a theme")
-    theme_dir = find_theme(config["theme"])
+    theme_dir = find_theme(config["theme"], borrowed_parts(config))
     theme = load_toml(theme_dir / "theme.toml")
 
     plugins = list(BASE_PLUGINS)

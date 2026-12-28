@@ -14,6 +14,7 @@
     python setups.py app-name SETUP APP NAME         "" for the app's own
     python setups.py app-shown SETUP APP yes|no      in the application grid, in every setup
     python setups.py icon-theme SETUP KEY NAME       KEY of [icons]; "" for the theme's own
+    python setups.py part SETUP PART THEME           borrow a part from another theme; "" for the theme's own
     python setups.py icons-from SETUP OTHER          the icons and names the other setup has
     python setups.py export-icons SETUP FILE [pictures]  only its apps' icons and names
     python setups.py import-icons SETUP FILE         lays those of such a file over the setup's
@@ -46,13 +47,15 @@ from pathlib import Path
 from features import changes_for, chosen_variant, load_features, unmet_need
 from settle_choices import joined, read_table, state_path, write_table
 from share_setups import (Problem, one_line, own_pictures, read_icons, read_shared, try_out, write_icons, write_shared)
-from themes import find_theme
+from themes import PARTS, find_theme, table_at
 from toml_text import toml_text
-from user_choices import (CONFIG_DIR, base_of, choices_path, desktop_names, find_desktop_config, held_choices_path,
-                          is_shared, laid_over, load_desktop_config, read_config_file, settings_home, setup_config_path,
-                          setup_table, shared_part, user_config_dir, with_strings, without_shared)
+from user_choices import (CONFIG_DIR, base_of, borrowed_parts, choices_path, desktop_names, find_desktop_config,
+                          held_choices_path, is_shared, laid_over, load_desktop_config, read_config_file, settings_home,
+                          setup_config_path, setup_table, shared_part, user_config_dir, with_strings, without_shared)
 
 LONGEST_STRING = 60
+# The parts of [parts] as the window shows them.
+PART_TEXTS = {"window_buttons": ("Window Buttons", "The buttons that close, minimize and zoom a window.")}
 ICON_THEME_KEYS = ("programs", "dock_and_menu_bar")
 # What a new setup can start as, by the features' `usual_from`.
 VERSIONS = [f"10.{number}" for number in range(5, 15)]
@@ -123,7 +126,7 @@ def first_color(*fills):
 
 def preview(config):
     """What the little picture of a desktop is drawn from."""
-    folder = find_theme(config["theme"])
+    folder = find_theme(config["theme"], borrowed_parts(config))
     with open(folder / "theme.toml", "rb") as file:
         theme = tomllib.load(file)
     background = theme.get("desktop", {}).get("background", {})
@@ -133,7 +136,6 @@ def preview(config):
     panel = theme.get("panel", {})
     frame = theme.get("window", {})
     shelf = theme.get("dock", {}).get("shelf", {})
-    buttons = [frame.get("buttons", {}).get(name, {}).get("normal") for name in ("close", "minimize", "maximize")]
     on_left = config.get("window", {}).get("button_side") == "left"
     return {
         "theme_directory": str(folder),
@@ -142,7 +144,7 @@ def preview(config):
         "panel_text": panel.get("text_color", "#202020"),
         "window": theme.get("controls", {}).get("base_color", "#ffffff"),
         "title_bar": frame.get("titlebar", {}).get("background", {}),
-        "buttons": [button for button in (buttons if on_left else buttons[::-1]) if button],
+        "buttons": button_fills(theme, config),
         "buttons_left": on_left,
         "dock": first_color(shelf.get("surface"), shelf.get("background")),
         "icons": preview_icons(folder, theme.get("icons", {}).get("theme", "")),
@@ -164,11 +166,57 @@ def theme_note(config):
 
 
 def theme_tables(config):
-    with open(find_theme(config["theme"]) / "theme.toml", "rb") as file:
+    with open(find_theme(config["theme"], borrowed_parts(config)) / "theme.toml", "rb") as file:
         return tomllib.load(file)
 
 
-def describe(setup, desktops, features, neutral):
+def lending_themes():
+    """{theme: title}: the themes parts can be borrowed from, each named as
+    the setup it comes with."""
+    themes = {}
+    for desktop in desktop_names():
+        path = find_desktop_config(desktop)
+        theme = load_desktop_config(path)["theme"]
+        if theme != "plain" and setup_config_path(path).stem == desktop and is_base(path):
+            themes.setdefault(theme, setup_table(path).get("title") or readable(desktop))
+    return themes
+
+
+def button_fills(theme, config):
+    """The three window buttons from left to right."""
+    table = table_at(theme, PARTS["window_buttons"]) or {}
+    fills = [table.get(name, {}).get("normal") for name in ("close", "minimize", "maximize")]
+    on_left = config.get("window", {}).get("button_side") == "left"
+    return [fill for fill in (fills if on_left else fills[::-1]) if fill]
+
+
+def described_parts(config, original, lenders):
+    """What the setup can borrow, from where, and a picture of each."""
+    def lender_of(config, part):
+        parts = config.get("parts")
+        lender = parts.get(part, "") if isinstance(parts, dict) else ""
+        return lender if lender in lenders and lender != config["theme"] else ""
+
+    shown = []
+    for part, (title, summary) in PART_TEXTS.items():
+        choices = []
+        for lender in ["", *sorted((name for name in lenders if name != config["theme"]), key=lenders.get)]:
+            wanted = borrowed_parts({**config, "parts": {part: lender}})
+            folder = find_theme(wanted.get(part) or config["theme"])
+            with open(folder / "theme.toml", "rb") as file:
+                theme = tomllib.load(file)
+            if table_at(theme, PARTS[part]) is None:
+                continue
+            table = table_at(theme, PARTS[part])
+            choices.append({"name": lender, "title": lenders.get(lender, ""), "theme_directory": str(folder),
+                            "fills": button_fills(theme, config), "size": table.get("size", [16, 16]),
+                            "spacing": table.get("spacing", 4)})
+        shown.append({"name": part, "title": title, "summary": summary, "chosen": lender_of(config, part),
+                      "original": lender_of(original, part), "choices": choices})
+    return shown
+
+
+def describe(setup, desktops, features, neutral, lenders):
     config_path = find_desktop_config(setup)
     original = load_desktop_config(config_path)
     held = read_table(held_choices_path(config_path))
@@ -219,6 +267,7 @@ def describe(setup, desktops, features, neutral):
         "appearances": appearances,
         "preview": preview(config),
         "features": shown,
+        "parts": described_parts(config, original, lenders),
         "strings": strings,
         "app_icons": chosen_texts(config, "app_icons"),
         "app_names": chosen_texts(config, "app_names"),
@@ -248,6 +297,7 @@ def running_desktop():
 def listed():
     features = load_features()
     neutral = neutral_strings()
+    lenders = lending_themes()
     # A setup's desktops: itself and its other appearances.
     members = {}
     for desktop in desktop_names():
@@ -255,7 +305,7 @@ def listed():
     setups = []
     for setup, desktops in members.items():
         try:
-            setups.append(describe(setup, desktops, features, neutral))
+            setups.append(describe(setup, desktops, features, neutral, lenders))
         except (OSError, ValueError, SystemExit) as error:
             print(f"setups: leaving out {setup}: {error}", file=sys.stderr)
     # The plain desktop is for the time before the first import.
@@ -424,6 +474,25 @@ def set_icon_theme(setup, key, name):
     held.pop("icons", None)
     if icons:
         held["icons"] = icons
+    write_table(choices_path(find_desktop_config(setup)), held)
+
+
+def set_part(setup, part, theme):
+    if part not in PARTS:
+        raise Problem(f"There is no part called “{part}”.")
+    if theme and theme not in lending_themes():
+        raise Problem("That theme is not installed any more.")
+    held = held_choices(known(setup))
+    original = load_desktop_config(find_desktop_config(setup))
+    if theme == original["theme"]:
+        theme = ""
+    parts = dict(held["parts"]) if isinstance(held.get("parts"), dict) else {}
+    parts.pop(part, None)
+    if theme != original.get("parts", {}).get(part, ""):
+        parts[part] = theme
+    held.pop("parts", None)
+    if parts:
+        held["parts"] = parts
     write_table(choices_path(find_desktop_config(setup)), held)
 
 
@@ -632,11 +701,12 @@ def remove(setup):
 COMMANDS = {"list": (listed, 0), "pick": (pick, 3), "strings": (set_strings, 2), "load-strings": (load_strings, 2),
             "save-strings": (save_strings, 2), "reset": (reset, 1), "create": (create, 2, 3),
             "copy": (copy, 2), "remove": (remove, 1), "app-icon": (set_app_icon, 3), "app-name": (set_app_name, 3),
-            "app-shown": (set_app_shown, 3), "icon-theme": (set_icon_theme, 3), "icons-from": (icons_from, 2),
+            "app-shown": (set_app_shown, 3), "icon-theme": (set_icon_theme, 3), "part": (set_part, 3),
+            "icons-from": (icons_from, 2),
             "export": (export, 2, 3), "inspect": (inspect, 1), "import": (import_setup, 2),
             "export-icons": (export_icons, 2, 3), "import-icons": (import_icons, 2)}
 # Read only as the shell starts: the config's texts, and a setup's own values.
-NEED_RESTART = {"strings", "load-strings", "reset", "icon-theme"}
+NEED_RESTART = {"strings", "load-strings", "reset", "icon-theme", "part"}
 
 
 def main(arguments):

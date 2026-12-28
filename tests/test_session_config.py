@@ -783,6 +783,100 @@ class TestSetupIcons(SetupsTestCase):
         self.assertEqual(self.setups("app-shown", "plain", "gimp", "yes")["hidden_apps"], [])
 
 
+class TestBorrowedParts(SetupsTestCase):
+    """[parts]: a part of the look from another theme."""
+
+    def setUp(self):
+        super().setUp()
+        self.import_sea_lion()
+        self.lend("lender", "#aa0000", [14, 18])
+        configs = self.home / ".local" / "share" / "mavernix" / "config"
+        (configs / "lender.toml").write_text(
+            (CONFIG_DIR / "plain.toml").read_text().replace('theme = "plain"', 'theme = "lender"')
+            .replace('title = "Plain"', 'title = "Lender"'))
+
+    def lend(self, name, color, size):
+        """A theme whose close button is a picture called as any other's."""
+        folder = self.user_theme(name, f'''based_on = "plain"
+[window.buttons]
+size = {size}
+[window.buttons.close]
+normal = {{ image = "images/close-normal.png" }}
+hover = {{ color = "{color}" }}
+''')
+        (folder / "images").mkdir()
+        (folder / "images" / "close-normal.png").write_text(name)
+        (folder / "images" / "close-normal@2x.png").write_text(name)
+
+    def shell_settings(self, desktop):
+        written = self.home / "out" / f"{desktop}.json"
+        self.run_script("make_shell_config.py", self.config_of(desktop), written)
+        return json.loads(written.read_text())
+
+    def test_the_buttons_come_with_their_pictures_and_sizes(self):
+        own = Path(self.shell_settings("sea-lion")["theme_directory"])
+        (own / "images" / "close-normal.png").write_text("own")
+        answer = self.setups("part", "sea-lion", "window_buttons", "lender")
+        self.assertTrue(answer["restart"])
+        part = self.named(answer, "sea-lion")["parts"][0]
+        self.assertEqual((part["chosen"], part["original"]), ("lender", ""))
+        settings = self.shell_settings("sea-lion")
+        folder, buttons = Path(settings["theme_directory"]), settings["theme"]["window"]["buttons"]
+        self.assertEqual(buttons["size"], [14, 18])
+        picture = folder / buttons["close"]["normal"]["image"]
+        self.assertEqual(picture.read_text(), "lender")
+        self.assertTrue(picture.with_name("close-normal@2x.png").is_file())
+        self.assertEqual((folder / "images" / "close-normal.png").read_text(), "own")
+        # The compositor's frames are drawn from the same folder.
+        ini = self.home / "out" / "session.ini"
+        self.run_script("make_wayfire_config.py", self.config_of("sea-lion"), ini)
+        self.assertIn(f"theme = {folder}\n", ini.read_text())
+        # Writing it again leaves the folder a running desktop reads alone.
+        before = folder.stat().st_ino
+        self.shell_settings("sea-lion")
+        self.assertEqual(folder.stat().st_ino, before)
+
+    def test_back_to_its_own(self):
+        self.setups("part", "sea-lion", "window_buttons", "lender")
+        answer = self.setups("part", "sea-lion", "window_buttons", "")
+        self.assertEqual(self.named(answer, "sea-lion")["parts"][0]["chosen"], "")
+        self.assertEqual(self.held("sea-lion"), {})
+        self.assertIn("problem", self.setups("part", "sea-lion", "window_buttons", "nowhere"))
+        self.assertIn("problem", self.setups("part", "sea-lion", "wheels", "lender"))
+
+    def test_a_dark_look_borrows_from_the_dark_look(self):
+        themes = self.home / ".local" / "share" / "mavernix" / "themes"
+        theme = themes / "sea-lion-dark" / "theme.toml"
+        theme.write_text(theme.read_text().replace("edge_inset = 6", "edge_inset = 61"))
+        configs = self.home / ".local" / "share" / "mavernix" / "config"
+        (configs / "lender-dark.toml").write_text('based_on = "lender"\nappearance = "Dark"\n')
+        self.setups("part", "lender", "window_buttons", "sea-lion")
+        self.assertEqual(self.shell_settings("lender")["theme"]["window"]["buttons"]["edge_inset"], 6)
+        self.assertEqual(self.shell_settings("lender-dark")["theme"]["window"]["buttons"]["edge_inset"], 61)
+
+    def test_a_theme_that_is_gone_does_not_stop_the_desktop(self):
+        self.setups("part", "sea-lion", "window_buttons", "lender")
+        shutil.rmtree(self.home / ".local" / "share" / "mavernix" / "themes" / "lender")
+        settings = self.shell_settings("sea-lion")
+        self.assertEqual(settings["theme"]["window"]["buttons"]["size"], [16, 16])
+        self.assertEqual(self.named(self.setups("list"), "sea-lion")["parts"][0]["chosen"], "")
+
+    def test_a_shared_setup_names_the_theme(self):
+        name = self.setups("create", "sea-lion", "Mix")["created"]
+        self.setups("part", name, "window_buttons", "lender")
+        file = self.home / "mix.toml"
+        self.setups("export", name, file)
+        self.assertEqual(tomllib.loads(file.read_text())["settings"]["parts"], {"window_buttons": "lender"})
+        answer = self.setups("import", file, "Again")
+        self.assertEqual(self.named(answer, answer["created"])["parts"][0]["chosen"], "lender")
+        shutil.rmtree(self.home / ".local" / "share" / "mavernix" / "themes" / "lender")
+        notes = self.setups("inspect", file)["offered"]["notes"]
+        self.assertTrue(any("lender" in note for note in notes), notes)
+        file.write_text(file.read_text().replace('"lender"', '"../../lender"'))
+        answer = self.setups("import", file, "Third")
+        self.assertEqual(self.named(answer, answer["created"])["parts"][0]["original"], "")
+
+
 class TestSharedSetups(SetupsTestCase):
     """share_setups.py: a setup as a file for others."""
 
