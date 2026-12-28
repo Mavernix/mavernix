@@ -31,7 +31,7 @@ podman run --rm -v "$PWD:/src:ro" -v "$PWD/debs:/out" \
     docker.io/library/ubuntu:26.04 /src/packaging/ubuntu/build-debs /out
 ```
 
-Already-built dependency `.deb` files in `debs/` are reused across runs; only `mavernix` is rebuilt.
+The packages to install end up in `debs/`, and the `-dev` ones, which only building needs, in `debs/dev/`. Already-built dependencies in both are reused across runs; only `mavernix` is rebuilt.
 
 To build and launch the desktop in a throwaway VNC window instead:
 

@@ -9,7 +9,8 @@
 #
 # Every upstream tarball is downloaded over HTTPS from its official upstream
 # host and verified against packaging/ubuntu/sources.sha256 before unpacking.
-# Dependencies already built in OUT_DIR are not built again.
+# Dependencies already built in OUT_DIR are not built again. The -dev packages,
+# which only building needs, go to OUT_DIR/dev, so OUT_DIR/*.deb is what to install.
 set -euo pipefail
 
 here=$(cd "$(dirname "$(readlink -f "$0")")" && pwd)
@@ -22,6 +23,10 @@ if [[ $# -ne 1 ]]; then
 fi
 mkdir -p "$1"
 out_dir=$(cd "$1" && pwd)
+dev_dir=$out_dir/dev
+mkdir -p "$dev_dir"
+# Older builds put these beside the others.
+find "$out_dir" -maxdepth 1 -name '*-dev_*.deb' -exec mv -t "$dev_dir" {} +
 
 # Pinned upstream versions and commits (matching packaging/fedora/ where shared).
 wlroots_version=0.20.3
@@ -215,7 +220,7 @@ install_debs() {
 build_wlroots() {
     local ver="${wlroots_version}-${dep_rev}"
     local deb_lib="$out_dir/libwlroots-0.20_${ver}_${arch}.deb"
-    local deb_dev="$out_dir/libwlroots-0.20-dev_${ver}_${arch}.deb"
+    local deb_dev="$dev_dir/libwlroots-0.20-dev_${ver}_${arch}.deb"
     if [[ ! -f $deb_lib || ! -f $deb_dev ]]; then
         fetch_verified "wlroots-${wlroots_version}.tar.gz" \
             "https://gitlab.freedesktop.org/wlroots/wlroots/-/releases/${wlroots_version}/downloads/wlroots-${wlroots_version}.tar.gz"
@@ -279,7 +284,7 @@ CONTROL
 build_wf_config() {
     local ver="${wf_config_version}-${dep_rev}"
     local deb_lib="$out_dir/libwf-config1_${ver}_${arch}.deb"
-    local deb_dev="$out_dir/libwf-config-dev_${ver}_${arch}.deb"
+    local deb_dev="$dev_dir/libwf-config-dev_${ver}_${arch}.deb"
     if [[ ! -f $deb_lib || ! -f $deb_dev ]]; then
         fetch_verified "wf-config-${wf_config_version}.tar.gz" \
             "https://github.com/WayfireWM/wf-config/archive/v${wf_config_version}/wf-config-${wf_config_version}.tar.gz"
@@ -345,10 +350,10 @@ CONTROL
 build_wayfire() {
     local ver="${wayfire_version}-${dep_rev}"
     local deb_wf="$out_dir/wayfire_${ver}_${arch}.deb"
-    local deb_wf_dev="$out_dir/wayfire-dev_${ver}_${arch}.deb"
+    local deb_wf_dev="$dev_dir/wayfire-dev_${ver}_${arch}.deb"
     local deb_utils="$out_dir/libwf-utils0t64_${ver}_${arch}.deb"
-    local deb_utils_dev="$out_dir/libwf-utils-dev_${ver}_${arch}.deb"
-    local deb_touch_dev="$out_dir/libwf-touch-dev_${ver}_${arch}.deb"
+    local deb_utils_dev="$dev_dir/libwf-utils-dev_${ver}_${arch}.deb"
+    local deb_touch_dev="$dev_dir/libwf-touch-dev_${ver}_${arch}.deb"
     if [[ ! -f $deb_wf || ! -f $deb_wf_dev || ! -f $deb_utils || ! -f $deb_utils_dev || ! -f $deb_touch_dev ]]; then
         fetch_verified "wayfire-${wayfire_version}.tar.gz" \
             "https://github.com/WayfireWM/wayfire/archive/v${wayfire_version}/wayfire-${wayfire_version}.tar.gz"
@@ -604,4 +609,4 @@ build_wayfire
 build_quickshell
 build_mavernix
 echo "build-debs: done; packages written to $out_dir:"
-ls -lh "$out_dir"/*.deb
+ls -lh "$out_dir"/*.deb "$dev_dir"/*.deb
