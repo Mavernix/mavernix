@@ -1,4 +1,5 @@
 #include "Formats.h"
+#include "AquaTheme.h"
 
 #include <QBuffer>
 #include <QDir>
@@ -1928,7 +1929,7 @@ bool save(const QTextDocument *doc, const QString &path, Kind kind, QString *err
         QPdfWriter pdf(path);
         pdf.setPageSize(QPageSize(QPageSize::Letter));
         pdf.setPageMargins(QMarginsF(72, 72, 72, 72), QPageLayout::Point);
-        pdf.setCreator(QStringLiteral("TextEdit"));
+        pdf.setCreator(Aqua::Theme::appDisplayName(QStringLiteral("mavernix-textedit"), QStringLiteral("Text Editor")));
         QTextDocument *copy = doc->clone();
         const QScreen *scr = QGuiApplication::primaryScreen();
         const qreal pxPerPt = (scr ? scr->logicalDotsPerInchY() : 96.0) / 72.0;

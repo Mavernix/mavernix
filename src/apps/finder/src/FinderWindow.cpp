@@ -787,17 +787,18 @@ void FinderWindow::buildActions()
     };
     const QString home = QDir::homePath();
 
-    act(QStringLiteral("about"), tr("About Finder"), K(), [this] { Panels::showAbout(this); });
+    const QString appName = Theme::appDisplayName(QStringLiteral("mavernix-finder"), tr("Files"));
+    act(QStringLiteral("about"), tr("About %1").arg(appName), K(), [this] { Panels::showAbout(this); });
     act(QStringLiteral("prefs"), tr("Preferences…"), key("Ctrl+,"), [this] { PreferencesDialog::showFor(this); })
         ->setMenuRole(QAction::PreferencesRole);
     act(QStringLiteral("emptyTrash"), tr("Empty Trash…"), key("Ctrl+Shift+Backspace"), [this] { FileOps::emptyTrash(this); });
-    act(QStringLiteral("hide"), tr("Hide Finder"), K(), [] {
+    act(QStringLiteral("hide"), tr("Hide %1").arg(appName), K(), [] {
         for (FinderWindow *w : windows())
             w->showMinimized();
     });
-    act(QStringLiteral("quit"), tr("Quit Finder"), key("Ctrl+Q"), [] { QApplication::closeAllWindows(); });
+    act(QStringLiteral("quit"), tr("Quit %1").arg(appName), key("Ctrl+Q"), [] { QApplication::closeAllWindows(); });
 
-    act(QStringLiteral("newWindow"), tr("New Finder Window"), key("Ctrl+N"), [this] {
+    act(QStringLiteral("newWindow"), tr("New %1 Window").arg(appName), key("Ctrl+N"), [this] {
         const QString p = newWindowPath();
         auto *w = new FinderWindow(p, m_opts);
         w->show();
@@ -954,7 +955,7 @@ void FinderWindow::buildActions()
             w->raise();
         }
     });
-    act(QStringLiteral("help"), tr("Finder Help"), key("F1"), [this] { Panels::showHelp(this); });
+    act(QStringLiteral("help"), tr("%1 Help").arg(Theme::appDisplayName(QStringLiteral("mavernix-finder"), tr("Files"))), key("F1"), [this] { Panels::showHelp(this); });
 }
 
 void FinderWindow::buildMenuBar()
@@ -988,7 +989,7 @@ void FinderWindow::buildMenuBar()
     const bool native = m_menuBar->isNativeMenuBar();
     auto a = [this](const char *id) { return m_act.value(QString::fromLatin1(id)); };
 
-    QMenu *finder = m_menuBar->addMenu(tr("Finder"));
+    QMenu *finder = m_menuBar->addMenu(Theme::appDisplayName(QStringLiteral("mavernix-finder"), tr("Files")));
     finder->addAction(a("about"));
     finder->addSeparator();
     finder->addAction(a("prefs"));

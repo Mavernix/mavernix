@@ -20,6 +20,7 @@ int main(int argc, char **argv)
     QApplication::setOrganizationName(QStringLiteral("Mavernix"));
     QApplication::setApplicationVersion(QStringLiteral(MAVERNIX_APPS_VERSION));
     QApplication::setDesktopFileName(QStringLiteral("mavernix-quicktime"));
+    QApplication::setApplicationDisplayName(Aqua::Theme::appDisplayName(QStringLiteral("mavernix-quicktime"), QStringLiteral("Media Player")));
     std::setlocale(LC_NUMERIC, "C");
     Aqua::install();
     QApplication::setWindowIcon(Aqua::appIcon({QStringLiteral("mavernix-quicktime"), QStringLiteral("quicktime"),

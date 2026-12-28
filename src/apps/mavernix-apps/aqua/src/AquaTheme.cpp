@@ -1214,12 +1214,33 @@ QString Theme::assetPath(const QString &relative)
 
 QString Theme::appDisplayName(const QString &appId, const QString &plainFallback)
 {
-    const QJsonObject names = shellSettingsObject()
-                                  .value(QStringLiteral("theme")).toObject()
-                                  .value(QStringLiteral("apps")).toObject()
-                                  .value(QStringLiteral("names")).toObject();
-    const QString overrideName = names.value(appId).toString();
-    return overrideName.isEmpty() ? plainFallback : overrideName;
+    const auto lookup = [&appId](const QJsonObject &names) -> QString {
+        for (const QString &key : {appId, appId + QStringLiteral(".desktop")}) {
+            const QString val = names.value(key).toString().trimmed();
+            if (!val.isEmpty())
+                return val;
+        }
+        return {};
+    };
+    const QJsonObject shell = shellSettingsObject();
+    const QString choicesPath = shell.value(QStringLiteral("user_choices_file")).toString();
+    if (!choicesPath.isEmpty()) {
+        QFile cf(choicesPath);
+        if (cf.open(QIODevice::ReadOnly)) {
+            const QString chosen = lookup(QJsonDocument::fromJson(cf.readAll()).object()
+                                              .value(QStringLiteral("app_names")).toObject());
+            if (!chosen.isEmpty())
+                return chosen;
+        }
+    }
+    const QString fromConfig = lookup(shell.value(QStringLiteral("config")).toObject()
+                                          .value(QStringLiteral("app_names")).toObject());
+    if (!fromConfig.isEmpty())
+        return fromConfig;
+    const QString fromTheme = lookup(shell.value(QStringLiteral("theme")).toObject()
+                                         .value(QStringLiteral("apps")).toObject()
+                                         .value(QStringLiteral("names")).toObject());
+    return fromTheme.isEmpty() ? plainFallback : fromTheme;
 }
 
 bool Theme::eventFilter(QObject *o, QEvent *e)

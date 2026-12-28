@@ -4,6 +4,7 @@
 
 #include "AquaApp.h"
 #include "AquaStyle.h"
+#include "AquaTheme.h"
 #include "AquaWidgets.h"
 
 #include <QApplication>
@@ -43,6 +44,7 @@ int main(int argc, char **argv)
     QApplication app(argc, argv);
     names();
     QApplication::setDesktopFileName(QStringLiteral("mavernix-ical"));
+    QApplication::setApplicationDisplayName(Aqua::Theme::appDisplayName(QStringLiteral("mavernix-ical"), QStringLiteral("Calendar")));
     Aqua::install();
     QApplication::setWindowIcon(DateIcon::icon(QDate::currentDate()));
 

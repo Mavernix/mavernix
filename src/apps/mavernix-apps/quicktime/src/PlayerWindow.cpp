@@ -218,8 +218,8 @@ PlayerWindow::PlayerWindow(const QUrl &url)
     QString error;
     m_engine = Engine::create(this, &error);
     if (!m_engine) {
-        QMessageBox box(QMessageBox::Warning, tr("QuickTime Player can’t play movies"),
-                        tr("QuickTime Player can’t play movies"), QMessageBox::Ok);
+        QMessageBox box(QMessageBox::Warning, tr("%1 can’t play movies").arg(Aqua::Theme::appDisplayName(QStringLiteral("mavernix-quicktime"), tr("Media Player"))),
+                        tr("%1 can’t play movies").arg(Aqua::Theme::appDisplayName(QStringLiteral("mavernix-quicktime"), tr("Media Player"))), QMessageBox::Ok);
         box.setInformativeText(error + QLatin1Char('\n') + tr("Install libmpv (Debian and Ubuntu: libmpv2; Fedora: mpv-libs; Arch: mpv)."));
         box.exec();
         return;
@@ -287,7 +287,7 @@ PlayerWindow::PlayerWindow(const QUrl &url)
     });
     connect(m_engine, &Engine::errorOccurred, this, [this](const QString &msg) {
         const QString name = m_url.isLocalFile() ? QFileInfo(m_url.toLocalFile()).fileName() : m_url.toString();
-        QMessageBox box(QMessageBox::Warning, tr("QuickTime Player"), tr("The document “%1” could not be opened.").arg(name), QMessageBox::Ok,
+        QMessageBox box(QMessageBox::Warning, Aqua::Theme::appDisplayName(QStringLiteral("mavernix-quicktime"), tr("Media Player")), tr("The document “%1” could not be opened.").arg(name), QMessageBox::Ok,
                         isVisible() ? this : nullptr);
         box.setInformativeText(msg);
         box.exec();
@@ -787,7 +787,7 @@ void PlayerWindow::buildMenus()
 {
     QMenuBar *bar = menuBar();
     Aqua::AppInfo info;
-    info.name = tr("QuickTime Player");
+    info.name = Aqua::Theme::appDisplayName(QStringLiteral("mavernix-quicktime"), tr("Media Player"));
     info.version = QStringLiteral(MAVERNIX_APPS_VERSION);
     info.copyright = tr("Mavernix QuickTime Player\nDrawn after QuickTime Player X\nPlaying with %1").arg(Engine::backendName());
     info.icon = QApplication::windowIcon();
@@ -1004,7 +1004,7 @@ void PlayerWindow::buildMenus()
     } else {
         window->addAction(inspector);
     }
-    Aqua::addHelpMenu(bar, tr("QuickTime Player"),
+    Aqua::addHelpMenu(bar, Aqua::Theme::appDisplayName(QStringLiteral("mavernix-quicktime"), tr("Media Player")),
                       tr("<h3>QuickTime Player</h3>"
                          "<p>Opens nearly every movie and sound format: QuickTime, MPEG-4, Matroska, WebM, AVI, Windows Media, Flash video, "
                          "MPEG transport streams, DVD files (VOB), Ogg, and more, with every codec FFmpeg knows (H.264, HEVC, AV1, VP9, ProRes, …). "

@@ -266,7 +266,7 @@ PreferencesDialog::PreferencesDialog(QWidget *parent)
     setWindowModality(Qt::NonModal);
     setLightsEnabled(true, true, false);
     setUnifiedToolbar(true);
-    setWindowTitle(tr("Finder Preferences"));
+    setWindowTitle(QApplication::translate("Finder", "%1 Preferences").arg(Theme::appDisplayName(QStringLiteral("mavernix-finder"), QApplication::translate("Finder", "Files"))));
     auto *tabs = new PrefsPages(body());
     tabs->pageChanged = [this](const QString &title) {
         setWindowTitle(title);
@@ -689,7 +689,8 @@ void showAbout(QWidget *parent)
     icon->setAlignment(Qt::AlignCenter);
     v->addWidget(icon);
     v->addSpacing(6);
-    auto *name = new QLabel(QApplication::translate("Finder", "Finder"), about->body());
+    const QString appName = Theme::appDisplayName(QStringLiteral("mavernix-finder"), QApplication::translate("Finder", "Files"));
+    auto *name = new QLabel(appName, about->body());
     name->setFont(Theme::font(14, true));
     name->setAlignment(Qt::AlignCenter);
     v->addWidget(name);
@@ -698,7 +699,7 @@ void showAbout(QWidget *parent)
     version->setAlignment(Qt::AlignCenter);
     v->addWidget(version);
     v->addSpacing(8);
-    auto *blurb = new QLabel(QApplication::translate("Finder", "A Mavericks-style file manager for Mavernix."), about->body());
+    auto *blurb = new QLabel(QApplication::translate("Finder", "A classic file manager for Mavernix."), about->body());
     blurb->setFont(Theme::font(10));
     blurb->setAlignment(Qt::AlignCenter);
     v->addWidget(blurb);

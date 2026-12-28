@@ -633,7 +633,7 @@ bool DocWindow::load(const QString &path)
     if (!r.ok) {
         alert(this->isVisible() ? this : nullptr,
               tr("The document “%1” could not be opened.").arg(QFileInfo(path).fileName()),
-              r.error.isEmpty() ? tr("TextEdit cannot open files in this format.") : r.error, {tr("OK")});
+              r.error.isEmpty() ? tr("%1 cannot open files in this format.").arg(Aqua::Theme::appDisplayName(QStringLiteral("mavernix-textedit"), QStringLiteral("Text Editor"))) : r.error, {tr("OK")});
         return false;
     }
     m_path = path;
@@ -999,7 +999,7 @@ void DocWindow::buildMenus()
 {
     QMenuBar *bar = menuBar();
     AppInfo info;
-    info.name = QStringLiteral("TextEdit");
+    info.name = Aqua::Theme::appDisplayName(QStringLiteral("mavernix-textedit"), QStringLiteral("Text Editor"));
     info.version = QStringLiteral(MAVERNIX_APPS_VERSION);
     info.copyright = tr("Mavernix TextEdit\nDrawn after TextEdit 1.6 for Mac OS X 10.6");
     info.icon = QApplication::windowIcon();
@@ -1275,7 +1275,7 @@ void DocWindow::buildMenus()
     hyph->setCheckable(true);
 
     addWindowMenu(bar, this);
-    addHelpMenu(bar, QStringLiteral("TextEdit"),
+    addHelpMenu(bar, Aqua::Theme::appDisplayName(QStringLiteral("mavernix-textedit"), QStringLiteral("Text Editor")),
                 tr("<h2>TextEdit Help</h2>"
                    "<p>TextEdit writes and opens rich text (RTF and RTFD), Word (.docx), OpenDocument (.odt), web pages (.html), "
                    "Markdown and plain text. Old Word (.doc) files open when LibreOffice is installed.</p>"

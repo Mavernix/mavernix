@@ -532,12 +532,13 @@ void MainWindow::buildMenus()
         return a;
     };
 
-    QMenu *app = addMenu(tr("Messages"));
-    act(app, tr("About Messages"), QKeySequence(), [this] {
-        QMessageBox::about(this, tr("About Messages"),
-                           tr("<b>Messages</b> %1<br>A Discord client drawn like OS X Mavericks' Messages, for Mavernix.<br><br>"
+    const QString appName = Style::appDisplayName(QStringLiteral("mavernix-messages"), tr("Messages"));
+    QMenu *app = addMenu(appName);
+    act(app, tr("About %1").arg(appName), QKeySequence(), [this, appName] {
+        QMessageBox::about(this, tr("About %1").arg(appName),
+                           tr("<b>%1</b> %2<br>A classic messaging client for Mavernix.<br><br>"
                               "Not made by or affiliated with Discord.")
-                               .arg(QApplication::applicationVersion()));
+                               .arg(appName, QApplication::applicationVersion()));
     });
     app->addSeparator();
     act(app, tr("Preferences…"), QKeySequence(Qt::CTRL | Qt::Key_Comma), [this] { (new PreferencesDialog(this))->show(); });
@@ -561,7 +562,7 @@ void MainWindow::buildMenus()
     });
     app->addSeparator();
     act(app, tr("Sign Out"), QKeySequence(), [] { Client::instance().signOut(); });
-    act(app, tr("Quit Messages"), QKeySequence(Qt::CTRL | Qt::Key_Q), [] { QApplication::quit(); });
+    act(app, tr("Quit %1").arg(appName), QKeySequence(Qt::CTRL | Qt::Key_Q), [] { QApplication::quit(); });
 
     QMenu *file = addMenu(tr("File"));
     act(file, tr("New Message"), QKeySequence(Qt::CTRL | Qt::Key_N), [this] { newMessage(); });

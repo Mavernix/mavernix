@@ -36,6 +36,7 @@ public:
     static bool plain();
     static QString themeDirectory();
     static QString assetPath(const QString &relative);
+    static QString appDisplayName(const QString &appId, const QString &plainFallback);
     static QFont font(qreal px, bool bold = false);
     static QString family() { return instance().m_family; }
     static QString timeText(const QTime &t);

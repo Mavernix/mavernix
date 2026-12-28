@@ -77,6 +77,8 @@ int main(int argc, char **argv)
     QApplication::setOrganizationName(QStringLiteral("Mavernix"));
     QApplication::setApplicationVersion(QStringLiteral(MAVERNIX_APPS_VERSION));
     QApplication::setDesktopFileName(QStringLiteral("mavernix-itunes"));
+    const QString displayName = Aqua::Theme::appDisplayName(QStringLiteral("mavernix-itunes"), QStringLiteral("Music"));
+    QApplication::setApplicationDisplayName(displayName);
 
     bool cider = false;
     QStringList files;
@@ -108,11 +110,11 @@ int main(int argc, char **argv)
         Cider::setEnabled(true);
 
     if (const QStringList missing = missingGStreamer(); !missing.isEmpty()) {
-        Aqua::alert(nullptr, QObject::tr("iTunes can’t play music on this computer yet."),
+        Aqua::alert(nullptr, QObject::tr("%1 can’t play music on this computer yet.").arg(displayName),
                     QObject::tr("GStreamer’s playback plug-ins are missing (%1). Install gstreamer1.0-plugins-base and "
                                 "gstreamer1.0-plugins-good (or your system’s GStreamer “base” and “good” plug-ins), then open "
-                                "iTunes again.")
-                        .arg(missing.join(QStringLiteral(", "))),
+                                "%2 again.")
+                        .arg(missing.join(QStringLiteral(", ")), displayName),
                     {QObject::tr("Quit")});
         return 1;
     }

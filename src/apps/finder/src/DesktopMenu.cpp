@@ -50,14 +50,15 @@ DesktopMenu::DesktopMenu(WindowOpener openWindow, QObject *parent)
     using K = QKeySequence;
     auto key = [](const char *k) { return QKeySequence(QString::fromLatin1(k)); };
 
-    QMenu *finder = menu(tr("Finder"));
-    add(finder, tr("About Finder"), K(), [] { Panels::showAbout(nullptr); });
+    const QString appName = Theme::appDisplayName(QStringLiteral("mavernix-finder"), tr("Files"));
+    QMenu *finder = menu(appName);
+    add(finder, tr("About %1").arg(appName), K(), [] { Panels::showAbout(nullptr); });
     finder->addSeparator();
     add(finder, tr("Preferences…"), key("Ctrl+,"), [] { PreferencesDialog::showFor(nullptr); });
     finder->addSeparator();
     add(finder, tr("Empty Trash…"), key("Ctrl+Shift+Backspace"), [] { FileOps::emptyTrash(nullptr); });
     finder->addSeparator();
-    add(finder, tr("Hide Finder"), K(), [] {
+    add(finder, tr("Hide %1").arg(appName), K(), [] {
         for (FinderWindow *w : FinderWindow::windows())
             w->showMinimized();
     });
@@ -145,7 +146,7 @@ DesktopMenu::DesktopMenu(WindowOpener openWindow, QObject *parent)
     m_windows = window;
 
     QMenu *help = menu(tr("Help"));
-    add(help, tr("Finder Help"), key("F1"), [] { Panels::showHelp(nullptr); });
+    add(help, tr("%1 Help").arg(appName), key("F1"), [] { Panels::showHelp(nullptr); });
 
     refreshDynamic();
     m_poll.setInterval(1500);

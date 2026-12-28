@@ -600,7 +600,7 @@ protected:
         p.drawPolygon(QPolygonF{a + QPointF(-2.5, -1.5), a + QPointF(2.5, -1.5), a + QPointF(0, -5)});
         p.drawPolygon(QPolygonF{a + QPointF(-2.5, 1.5), a + QPointF(2.5, 1.5), a + QPointF(0, 5)});
         QFont sf = Theme::helvetica(13, true);
-        const QString st = tr("iTunes Store");
+        const QString st = tr("%1 Store").arg(Aqua::Theme::appDisplayName(QStringLiteral("mavernix-itunes"), QStringLiteral("Music")));
         const qreal stw = QFontMetricsF(sf).horizontalAdvance(st) + 22;
         m_store = QRectF(width() - stw - 5.5, 5.5, stw, 22);
         button(m_store);
@@ -738,7 +738,7 @@ ITunesWindow::ITunesWindow()
 {
     m_mav = Theme::mavericks();
     m_moj = Theme::mojave();
-    setTitle(QStringLiteral("iTunes"));
+    setTitle(Aqua::Theme::appDisplayName(QStringLiteral("mavernix-itunes"), QStringLiteral("Music")));
     setAcceptDrops(true);
     titleBar()->setVerticalLights(false);
     buildToolbar();
@@ -825,7 +825,7 @@ ITunesWindow::ITunesWindow()
         m_matchPage->setPalette(mp);
         auto *mv = new QVBoxLayout(m_matchPage);
         mv->addStretch(2);
-        auto *title = new QLabel(tr("iTunes Match"));
+        auto *title = new QLabel(tr("Cloud Match"));
         QFont tf = Theme::font(26);
         tf.setFamily(Theme::helveticaFamily());
         title->setFont(tf);
@@ -976,7 +976,7 @@ ITunesWindow::ITunesWindow()
         if (const Track *t = Library::instance().track(id))
             setTitle(t->displayTitle());
         else
-            setTitle(QStringLiteral("iTunes"));
+            setTitle(Aqua::Theme::appDisplayName(QStringLiteral("mavernix-itunes"), QStringLiteral("Music")));
     });
     connect(&player, &Player::modesChanged, this, &ITunesWindow::updateModes);
     connect(&player, &Player::failed, this, [this](const QString &msg) {
@@ -1782,10 +1782,11 @@ void ITunesWindow::updateModes()
 void ITunesWindow::buildMenus()
 {
     QMenuBar *bar = menuBar();
+    const QString appName = Aqua::Theme::appDisplayName(QStringLiteral("mavernix-itunes"), QStringLiteral("Music"));
     AppInfo info;
-    info.name = QStringLiteral("iTunes");
+    info.name = appName;
     info.version = QStringLiteral(MAVERNIX_APPS_VERSION);
-    info.copyright = tr("Mavernix iTunes\nDrawn after iTunes 10 for Mac OS X 10.6");
+    info.copyright = tr("Mavernix %1").arg(appName);
     info.icon = QApplication::windowIcon();
     info.preferences = [this] { showPrefs(); };
     addAppMenu(bar, this, info);
@@ -1948,16 +1949,16 @@ void ITunesWindow::buildMenus()
     connect(controls, &QMenu::aboutToShow, play, [play] { play->setText(Player::instance().isPlaying() ? tr("Pause") : tr("Play")); });
 
     addWindowMenu(bar, this);
-    addHelpMenu(bar, QStringLiteral("iTunes"),
-                tr("<h2>iTunes Help</h2>"
-                   "<p><b>Adding music.</b> iTunes reads your Music folder the first time it opens. Choose File &gt; Add to Library, "
+    addHelpMenu(bar, appName,
+                tr("<h2>%1 Help</h2>"
+                   "<p><b>Adding music.</b> %1 reads your Music folder the first time it opens. Choose File &gt; Add to Library, "
                    "or drag songs and folders onto the window, to add more.</p>"
                    "<p><b>Playing.</b> Double-click a song, or press the Space bar. Click the time at the right of the display to "
                    "see the time remaining or the song's length; drag along the bar to move through the song.</p>"
                    "<p><b>Playlists.</b> Click + at the bottom left, then drag songs onto the playlist. Smart playlists fill themselves.</p>"
                    "<p><b>Views.</b> The four buttons at the top right show songs as a list, a list by album, a grid of covers, "
                    "or Cover Flow.</p>"
-                   "<p>The library is kept in ~/.local/share/Mavernix/iTunes; your music files stay where they are.</p>"));
+                   "<p>The library is kept in ~/.local/share/Mavernix/iTunes; your music files stay where they are.</p>").arg(appName));
 }
 
 void ITunesWindow::fillSources()

@@ -384,6 +384,37 @@ QString Style::assetPath(const QString &relative)
     return QFile::exists(p) ? p : QString();
 }
 
+QString Style::appDisplayName(const QString &appId, const QString &plainFallback)
+{
+    const auto lookup = [&appId](const QJsonObject &names) -> QString {
+        for (const QString &key : {appId, appId + QStringLiteral(".desktop")}) {
+            const QString val = names.value(key).toString().trimmed();
+            if (!val.isEmpty())
+                return val;
+        }
+        return {};
+    };
+    const QJsonObject shell = messagesShellSettings();
+    const QString choicesPath = shell.value(QStringLiteral("user_choices_file")).toString();
+    if (!choicesPath.isEmpty()) {
+        QFile cf(choicesPath);
+        if (cf.open(QIODevice::ReadOnly)) {
+            const QString chosen = lookup(QJsonDocument::fromJson(cf.readAll()).object()
+                                              .value(QStringLiteral("app_names")).toObject());
+            if (!chosen.isEmpty())
+                return chosen;
+        }
+    }
+    const QString fromConfig = lookup(shell.value(QStringLiteral("config")).toObject()
+                                          .value(QStringLiteral("app_names")).toObject());
+    if (!fromConfig.isEmpty())
+        return fromConfig;
+    const QString fromTheme = lookup(shell.value(QStringLiteral("theme")).toObject()
+                                         .value(QStringLiteral("apps")).toObject()
+                                         .value(QStringLiteral("names")).toObject());
+    return fromTheme.isEmpty() ? plainFallback : fromTheme;
+}
+
 static bool messagesTransientScrollBars()
 {
     QFile plain(QStandardPaths::writableLocation(QStandardPaths::GenericConfigLocation)

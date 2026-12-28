@@ -174,7 +174,7 @@ static QStringList colorNames()
 
 static QString appTitle()
 {
-    return cal7() ? QStringLiteral("Calendar") : QStringLiteral("iCal");
+    return Aqua::Theme::appDisplayName(QStringLiteral("mavernix-ical"), QStringLiteral("Calendar"));
 }
 
 ICalWindow *ICalWindow::instance()
@@ -1618,11 +1618,11 @@ static void notify(const QString &title, const QString &body, const QString &ico
 #ifdef HAVE_DBUS
     QDBusMessage m = QDBusMessage::createMethodCall(QStringLiteral("org.freedesktop.Notifications"), QStringLiteral("/org/freedesktop/Notifications"),
                                                     QStringLiteral("org.freedesktop.Notifications"), QStringLiteral("Notify"));
-    m << QStringLiteral("iCal") << uint(0) << icon << title << body << QStringList() << QVariantMap() << int(-1);
+    m << appTitle() << uint(0) << icon << title << body << QStringList() << QVariantMap() << int(-1);
     if (QDBusConnection::sessionBus().send(m))
         return;
 #endif
-    QProcess::startDetached(QStringLiteral("notify-send"), {QStringLiteral("-a"), QStringLiteral("iCal"), QStringLiteral("-i"), icon, title, body});
+    QProcess::startDetached(QStringLiteral("notify-send"), {QStringLiteral("-a"), appTitle(), QStringLiteral("-i"), icon, title, body});
 }
 
 Helper::Helper()
@@ -1696,7 +1696,7 @@ void Helper::fire(const Occurrence &o)
 
     auto *panel = new Panel(nullptr, true);
     panel->setAttribute(Qt::WA_DeleteOnClose);
-    panel->setTitle(tr("iCal Alarm"));
+    panel->setTitle(tr("%1 Alarm").arg(appTitle()));
     auto *body = new QWidget;
     auto *h = new QHBoxLayout(body);
     h->setContentsMargins(14, 12, 14, 12);

@@ -14,9 +14,9 @@ int main(int argc, char *argv[])
     QApplication app(argc, argv);
     QApplication::setOrganizationName(QStringLiteral("Mavernix"));
     QApplication::setApplicationName(QStringLiteral("Messages"));
-    QApplication::setApplicationDisplayName(QStringLiteral("Messages"));
     QApplication::setApplicationVersion(QStringLiteral(MAVERNIX_MESSAGES_VERSION));
     QGuiApplication::setDesktopFileName(QStringLiteral("mavernix-messages"));
+    QApplication::setApplicationDisplayName(Style::appDisplayName(QStringLiteral("mavernix-messages"), QStringLiteral("Messages")));
     QApplication::setWindowIcon(QIcon::fromTheme(QStringLiteral("internet-chat"), QIcon::fromTheme(QStringLiteral("mail-message-new"))));
 
     QNetworkProxyFactory::setUseSystemConfiguration(true);

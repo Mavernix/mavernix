@@ -124,7 +124,7 @@ Row {
         if (applicationMenus.length === 0 || activeApplicationName === "") {
             return null
         }
-        const label = applicationMenus[0].label
+        const label = String(applicationMenus[0].label ?? "").replace(/&/g, "")
         if (showsDesktopMenus || label === activeApplicationName || label === activeEntry?.name) {
             return applicationMenus[0]
         }

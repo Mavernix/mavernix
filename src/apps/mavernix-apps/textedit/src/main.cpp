@@ -4,6 +4,7 @@
 
 #include "AquaApp.h"
 #include "AquaStyle.h"
+#include "AquaTheme.h"
 #include "AquaWidgets.h"
 
 #include <QApplication>
@@ -36,6 +37,7 @@ int main(int argc, char **argv)
     QApplication::setOrganizationName(QStringLiteral("Mavernix"));
     QApplication::setApplicationVersion(QStringLiteral(MAVERNIX_APPS_VERSION));
     QApplication::setDesktopFileName(QStringLiteral("mavernix-textedit"));
+    QApplication::setApplicationDisplayName(Aqua::Theme::appDisplayName(QStringLiteral("mavernix-textedit"), QStringLiteral("Text Editor")));
     Aqua::install();
     QApplication::setWindowIcon(Aqua::appIcon({QStringLiteral("mavernix-textedit"), QStringLiteral("accessories-text-editor"), QStringLiteral("text-editor")}));
     QApplication::setQuitOnLastWindowClosed(true);

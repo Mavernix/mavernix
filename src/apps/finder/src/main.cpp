@@ -34,9 +34,9 @@ int main(int argc, char *argv[])
     QApplication app(argc, argv);
     QApplication::setOrganizationName(QStringLiteral("Mavernix"));
     QApplication::setApplicationName(QStringLiteral("Finder"));
-    QApplication::setApplicationDisplayName(QStringLiteral("Finder"));
     QApplication::setApplicationVersion(QStringLiteral(MAVERNIX_FINDER_VERSION));
     QGuiApplication::setDesktopFileName(QStringLiteral("mavernix-finder"));
+    QApplication::setApplicationDisplayName(Theme::appDisplayName(QStringLiteral("mavernix-finder"), QStringLiteral("Files")));
     QApplication::setWindowIcon(QIcon::fromTheme(QStringLiteral("mavernix-finder"), QIcon::fromTheme(QStringLiteral("system-file-manager"))));
 
     QCommandLineParser cli;

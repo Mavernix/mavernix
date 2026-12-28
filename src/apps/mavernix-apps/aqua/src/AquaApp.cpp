@@ -56,9 +56,11 @@ bool SingleInstance::claim(const QString &id, const QStringList &args)
 
 QMenu *addAppMenu(QMenuBar *bar, QWidget *window, const AppInfo &info)
 {
-    QMenu *m = bar->addMenu(info.name);
-    m->addAction(QApplication::translate("Aqua", "About %1").arg(info.name), window,
-                 [info] { showAbout(info.name, info.version, info.icon, info.copyright); });
+    AppInfo resolved = info;
+    resolved.name = Theme::appDisplayName(QGuiApplication::desktopFileName(), info.name);
+    QMenu *m = bar->addMenu(resolved.name);
+    m->addAction(QApplication::translate("Aqua", "About %1").arg(resolved.name), window,
+                 [resolved] { showAbout(resolved.name, resolved.version, resolved.icon, resolved.copyright); });
     if (info.preferences) {
         m->addSeparator();
         m->addAction(QApplication::translate("Aqua", "Preferences…"), QKeySequence(QStringLiteral("Ctrl+,")), window,
@@ -105,7 +107,7 @@ QMenu *addAppMenu(QMenuBar *bar, QWidget *window, const AppInfo &info)
     QMenu *services = m->addMenu(QApplication::translate("Aqua", "Services"));
     services->addAction(QApplication::translate("Aqua", "No Services Apply"))->setEnabled(false);
     m->addSeparator();
-    m->addAction(QApplication::translate("Aqua", "Hide %1").arg(info.name), QKeySequence(QStringLiteral("Ctrl+H")), window, [] {
+    m->addAction(QApplication::translate("Aqua", "Hide %1").arg(resolved.name), QKeySequence(QStringLiteral("Ctrl+H")), window, [] {
         for (QWidget *w : QApplication::topLevelWidgets())
             if (w->isVisible() && w->isWindow() && qobject_cast<Window *>(w))
                 w->showMinimized();
@@ -129,7 +131,7 @@ QMenu *addAppMenu(QMenuBar *bar, QWidget *window, const AppInfo &info)
     m->addAction(QApplication::translate("Aqua", "Show All"))->setEnabled(false);
 #endif
     m->addSeparator();
-    m->addAction(QApplication::translate("Aqua", "Quit %1").arg(info.name), QKeySequence(QStringLiteral("Ctrl+Q")), qApp,
+    m->addAction(QApplication::translate("Aqua", "Quit %1").arg(resolved.name), QKeySequence(QStringLiteral("Ctrl+Q")), qApp,
                  [] { QApplication::closeAllWindows(); });
     return m;
 }
@@ -180,13 +182,14 @@ QMenu *addWindowMenu(QMenuBar *bar, QWidget *window)
 
 QMenu *addHelpMenu(QMenuBar *bar, const QString &appName, const QString &helpHtml)
 {
+    const QString resolvedName = Theme::appDisplayName(QGuiApplication::desktopFileName(), appName);
     QMenu *m = bar->addMenu(QApplication::translate("Aqua", "Help"));
-    m->addAction(QApplication::translate("Aqua", "%1 Help").arg(appName), QKeySequence(QStringLiteral("Ctrl+?")), bar, [appName, helpHtml] {
+    m->addAction(QApplication::translate("Aqua", "%1 Help").arg(resolvedName), QKeySequence(QStringLiteral("Ctrl+?")), bar, [resolvedName, helpHtml] {
         static QPointer<Panel> panel;
         if (!panel) {
             panel = new Panel;
             panel->setAttribute(Qt::WA_DeleteOnClose);
-            panel->setTitle(QApplication::translate("Aqua", "%1 Help").arg(appName));
+            panel->setTitle(QApplication::translate("Aqua", "%1 Help").arg(resolvedName));
             auto *scroll = new QScrollArea;
             scroll->setFrameShape(QFrame::NoFrame);
             auto *label = new QLabel(helpHtml);
