@@ -87,8 +87,12 @@ ShellRoot {
 
     ApplicationMenu {
         id: applicationMenu
-        service: activeWindow.menuService
-        path: activeWindow.menuPath
+        service: activeWindow.menuService !== ""
+            ? activeWindow.menuService
+            : (ToplevelManager.activeToplevel === null ? "org.mavernix.Finder" : "")
+        path: activeWindow.menuPath !== ""
+            ? activeWindow.menuPath
+            : (ToplevelManager.activeToplevel === null ? "/org/mavernix/Finder/DesktopMenu" : "")
     }
 
     ConfirmDialog {

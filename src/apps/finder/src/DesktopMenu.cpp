@@ -64,7 +64,7 @@ DesktopMenu::DesktopMenu(WindowOpener openWindow, QObject *parent)
     });
 
     QMenu *file = menu(tr("File"));
-    add(file, tr("New Finder Window"), key("Ctrl+N"), [this] { m_open(newWindowPath()); });
+    add(file, tr("New %1 Window").arg(appName), key("Ctrl+N"), [this] { m_open(newWindowPath()); });
     add(file, tr("New Folder"), key("Ctrl+Shift+N"), [] { FileOps::newFolder(nullptr, desktopDir()); });
     add(file, tr("New Smart Folder"), key("Ctrl+Alt+N"), [this] {
         if (FinderWindow *w = m_open(QDir::homePath()))
