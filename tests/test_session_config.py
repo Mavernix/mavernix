@@ -368,6 +368,25 @@ class TestFeatures(SessionTestCase):
         self.assertIn("notification_center", found)
         self.assertFalse({"no_file", "newer", "no_toml", "orphan"} & set(found))
 
+    def test_values_of_the_wrong_kind_leave_a_feature_out(self):
+        # At login the desktop does not start if this ends in an exception.
+        wrong = ("5", "true", '["list"]', "{ a = 1 }")
+        own = 'api = 1\ntitle = "A"\n{key} = {value}\n{default}[variants.a]\ntitle = "A"\nset = {{ dock = {{ autohide = true }} }}\n'
+        for key in ("default", "summary", "area", "since"):
+            for number, value in enumerate(wrong):
+                self.add_feature(f"{key}_{number}", own.format(key=key, value=value, default=""))
+        added = 'api = 1\nvariant_of = {name}\n[variants.{variant}]\ntitle = "A"\noff = true\n{more}'
+        for number, value in enumerate(wrong):
+            self.add_feature(f"of_{number}", added.format(name=value, variant="x", more=""))
+            for key in ("requires_theme", "since", "needs"):
+                self.add_feature(f"with_{key}_{number}", added.format(
+                    name='"notification_center"', variant=f"x_{key}_{number}",
+                    more=f"{key} = {value}\n" if key != "needs" else f"needs = {{ features = {{ dock = [{value}] }} }}\n"))
+        found = self.features()
+        self.assertEqual(set(found), {folder.name for folder in (SHELL_SOURCE_DIR / "features").iterdir()})
+        self.assertEqual(list(found["notification_center"]["variants"]), ["off", "list", "today"])
+        self.compositor()
+
     def test_every_feature_with_files_has_a_place_in_the_shell(self):
         places = set()
         for path in SHELL_SOURCE_DIR.rglob("*.qml"):
