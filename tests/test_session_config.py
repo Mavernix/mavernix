@@ -2879,6 +2879,20 @@ class TestFeatureModularity(SessionTestCase):
         self.assertIn('qEnvironmentVariableIntValue("QML_DISABLE_DISTANCEFIELD")', plugin_cpp)
         self.assertIn("QQuickWindow::setTextRenderType(QQuickWindow::NativeTextRendering)", plugin_cpp)
 
+    def test_menu_and_panel_text_snap_to_device_pixels(self):
+        menu_overlay = (SHELL_SOURCE_DIR / "MenuOverlay.qml").read_text()
+        menu_box = (SHELL_SOURCE_DIR / "MenuBox.qml").read_text()
+        panel_title = (SHELL_SOURCE_DIR / "PanelTitle.qml").read_text()
+        self.assertIn("overlay.devicePixelRatio", menu_overlay)
+        self.assertIn("function snap(value)", menu_overlay)
+        self.assertIn("dpr: overlay.dpr", menu_overlay)
+        self.assertIn("function snap(value)", menu_box)
+        self.assertIn("y: menu.snap(menu.looks.text_baseline_row - baselineOffset)", menu_box)
+        self.assertIn("y: menu.snap(menu.looks.padding + menu.topStrip)", menu_box)
+        self.assertIn("item.dpr = Qt.binding(() => menu.dpr)", menu_box)
+        self.assertIn("panel?.devicePixelRatio", panel_title)
+        self.assertIn("y: title.snap((parent.height - height) / 2)", panel_title)
+
 
 if __name__ == "__main__":
     unittest.main()

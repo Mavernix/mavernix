@@ -56,11 +56,14 @@ Item {
     // Each box reaches half a spacing beyond the title, so neighbours touch.
     property real boxOverhang: itemRow.spacing / 2
 
+    readonly property real dpr: (panel?.devicePixelRatio ?? 0) > 0 ? panel.devicePixelRatio : 1
+    function snap(value) { return Math.round(value * dpr) / dpr }
+
     readonly property bool showsPicture: picture !== "" || pictureSource !== ""
     readonly property bool showsText: text !== ""
     readonly property real textWidth: showsText ? label.implicitWidth : 0
     readonly property real pictureWidth: showsPicture ? image.width : 0
-    width: textWidth + (showsText && showsPicture ? textGap : 0) + pictureWidth
+    width: Math.ceil((textWidth + (showsText && showsPicture ? textGap : 0) + pictureWidth) * dpr) / dpr
     height: itemRow.height
 
     readonly property color inkColor: ThemeValues.color(
@@ -80,7 +83,7 @@ Item {
     Text {
         id: label
         visible: title.showsText
-        anchors.verticalCenter: parent.verticalCenter
+        y: title.snap((parent.height - height) / 2)
         text: title.text
         color: title.inkColor
         font.family: title.panel.font.family

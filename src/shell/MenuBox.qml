@@ -46,6 +46,8 @@ Item {
     // negative, or no `pointer` in the looks, for none.
     property real pointerX: -1
     readonly property var font: settings.theme.fonts.menu
+    property real dpr: (Window.window?.devicePixelRatio ?? 0) > 0 ? Window.window.devicePixelRatio : 1
+    function snap(value) { return Math.round(value * dpr) / dpr }
 
     // -1 for none.
     property int hoveredIndex: -1
@@ -286,7 +288,7 @@ Item {
         widestRow = widest
     }
 
-    width: Math.ceil(widestRow)
+    width: Math.ceil(widestRow * dpr) / dpr
     height: scrolls ? mostHeight : fullHeight
 
     // --- Scrolling ---------------------------------------------------------------
@@ -378,14 +380,14 @@ Item {
     readonly property real bottomStrip: moreBelow ? arrowStripHeight : 0
     Item {
         id: rowsClip
-        y: menu.looks.padding + menu.topStrip
+        y: menu.snap(menu.looks.padding + menu.topStrip)
         width: parent.width
         height: menu.scrolls ? menu.viewHeight - menu.topStrip - menu.bottomStrip : rows.height
         clip: menu.scrolls
 
         Column {
             id: rows
-            y: -menu.scrollOffset - menu.topStrip
+            y: menu.snap(-menu.scrollOffset - menu.topStrip)
             width: parent.width
 
             Repeater {
@@ -420,10 +422,10 @@ Item {
                     onNeededWidthChanged: menu.measureRows()
 
                     width: rows.width
-                    height: isSeparator ? menu.looks.separator_height
+                    height: menu.snap(isSeparator ? menu.looks.separator_height
                                         : (isSlider ? (menu.looks.slider_row_height ?? menu.looks.item_height + 4)
                                                     : (hasIcon ? (menu.looks.icon_item_height ?? menu.looks.item_height)
-                                                               : menu.looks.item_height))
+                                                               : menu.looks.item_height)))
 
                     readonly property color textColor: ThemeValues.color(
                         selected ? menu.looks.highlight_text_color
@@ -451,7 +453,7 @@ Item {
                         font.family: menu.font.family
                         font.pixelSize: menu.font.size
                         // The theme's baseline row (counted from 1).
-                        y: menu.looks.text_baseline_row - baselineOffset
+                        y: menu.snap(menu.looks.text_baseline_row - baselineOffset)
                     }
 
                     // A tick drawn from check_mark_shape, else the theme's character.
@@ -459,7 +461,7 @@ Item {
                     RowText {
                         visible: !row.isSeparator && row.modelData.checked && row.tickShape === undefined
                         text: menu.looks.check_mark
-                        x: (menu.looks.text_inset - implicitWidth) / 2
+                        x: menu.snap((menu.looks.text_inset - implicitWidth) / 2)
                     }
                     Shape {
                         visible: !row.isSeparator && row.modelData.checked && row.tickShape !== undefined
@@ -500,14 +502,14 @@ Item {
 
                     RowText {
                         id: label
-                        x: menu.looks.text_inset + row.iconRoom
+                        x: menu.snap(menu.looks.text_inset + row.iconRoom)
                         text: row.modelData.label
                     }
 
                     RowText {
                         id: shortcut
                         text: menu.shortcutText(row.modelData.shortcut)
-                        x: parent.width - menu.looks.shortcut_end_inset - implicitWidth
+                        x: menu.snap(parent.width - menu.looks.shortcut_end_inset - implicitWidth)
                     }
 
                     Row {
@@ -541,7 +543,7 @@ Item {
                     RowText {
                         id: arrow
                         text: row.hasSubmenu && row.arrowShape === undefined ? menu.looks.submenu_arrow : ""
-                        x: parent.width - menu.looks.shortcut_end_inset - implicitWidth
+                        x: menu.snap(parent.width - menu.looks.shortcut_end_inset - implicitWidth)
                     }
                     Shape {
                         visible: row.hasSubmenu && row.arrowShape !== undefined
@@ -755,9 +757,10 @@ Item {
             // padding so its first item is level with its own. Bindings,
             // because the submenu only knows its width once its rows are
             // measured, and the row moves when the menu scrolls.
-            item.x = Qt.binding(() => submenu.fitsAfter ? menu.width : -item.width)
-            item.y = Qt.binding(() => submenu.row === null ? 0
-                : Math.min(rowsClip.y + rows.y + submenu.row.y - menu.looks.padding, submenu.lowestY()))
+            item.dpr = Qt.binding(() => menu.dpr)
+            item.x = Qt.binding(() => menu.snap(submenu.fitsAfter ? menu.width : -item.width))
+            item.y = Qt.binding(() => menu.snap(submenu.row === null ? 0
+                : Math.min(rowsClip.y + rows.y + submenu.row.y - menu.looks.padding, submenu.lowestY())))
             item.squareTopLeft = Qt.binding(() => submenu.fitsAfter)
             item.squareTopRight = Qt.binding(() => !submenu.fitsAfter)
             item.still = Qt.binding(() => menu.still)

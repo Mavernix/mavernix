@@ -52,6 +52,9 @@ PanelWindow {
     property real passWidth: 0
     property real passHeight: 0
 
+    readonly property real dpr: overlay.devicePixelRatio > 0 ? overlay.devicePixelRatio : 1
+    function snap(value) { return Math.round(value * dpr) / dpr }
+
     readonly property real menuHeight: popover !== null ? popoverBox.height : box.height
     readonly property real menuWidth: popover !== null ? popoverBox.width : box.width
 
@@ -242,10 +245,11 @@ PanelWindow {
             visible: overlay.popover === null
             settings: overlay.settings
             looks: overlay.looks
+            dpr: overlay.dpr
             pointerX: overlay.pointerScreenX >= 0 ? overlay.pointerScreenX - x : -1
             items: overlay.shownItems
-            x: Math.max(0, Math.min(overlay.menuX, overlay.width - width))
-            y: overlay.menuY
+            x: overlay.snap(Math.max(0, Math.min(overlay.menuX, overlay.width - width)))
+            y: overlay.snap(overlay.menuY)
             still: !overlay.open
             squareTopLeft: overlay.squareTop
             squareTopRight: overlay.squareTop
@@ -266,8 +270,8 @@ PanelWindow {
             visible: overlay.popover !== null
             width: popoverContents.item?.implicitWidth ?? 0
             height: popoverContents.item?.implicitHeight ?? 0
-            x: Math.max(0, Math.min(overlay.menuX, overlay.width - width))
-            y: overlay.menuY
+            x: overlay.snap(Math.max(0, Math.min(overlay.menuX, overlay.width - width)))
+            y: overlay.snap(overlay.menuY)
 
             BoxFrame {
                 looks: overlay.looks
