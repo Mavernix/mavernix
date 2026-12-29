@@ -23,7 +23,8 @@ API = 1
 FEATURE_KEYS = {"api", "title", "summary", "area", "since", "default", "variants", "brings"}
 ADDITION_KEYS = {"api", "variant_of", "variants"}
 VARIANT_KEYS = {"title", "summary", "since", "file", "off", "set", "requires_theme", "usual_from", "needs"}
-NEEDS_KEYS = {"theme", "features", "because"}
+NEEDS_KEYS = {"theme", "features", "system", "because"}
+SYSTEM_NEEDS = {"clearstem"}
 VERSION = re.compile(r"\d+(\.\d+)*")
 BRINGS_KEYS = {"panel_items", "actions"}
 
@@ -100,6 +101,8 @@ def problems_of_needs(needs, where):
     for name, wanted in features.items() if isinstance(features, dict) else ():
         if not all(isinstance(one, str) for one in (wanted if isinstance(wanted, list) else [wanted])):
             problems.append(f"{where}: `needs.features.{name}` must be a variant's name, or a list of them")
+    if "system" in needs and (not isinstance(needs["system"], str) or needs["system"] not in SYSTEM_NEEDS):
+        problems.append(f"{where}: `needs.system` must be one of {', '.join(sorted(SYSTEM_NEEDS))}")
     if "theme" in needs and not isinstance(needs.get("because"), str):
         problems.append(f"{where}: `needs.theme` wants a `because`, a sentence for the user")
     return problems
@@ -218,6 +221,12 @@ def unmet_need(variant, theme, config, features):
         if chosen_variant(name, feature, config) not in allowed:
             titles = " or ".join(f"“{feature['variants'][one]['title']}”" for one in allowed)
             return f"It needs {feature['title']} to be {titles}."
+    if needs.get("system") == "clearstem":
+        from font_rendering import clearstem_missing_reason
+
+        reason = clearstem_missing_reason()
+        if reason:
+            return reason
     return ""
 
 

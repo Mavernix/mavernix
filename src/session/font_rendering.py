@@ -8,11 +8,28 @@ Empty values restore `DESKTOP_BEFORE_<NAME>` when present in the environment,
 matching `configure-desktop`'s `environment_line()` helper.
 """
 
+import functools
+import mmap
 import os
 import shlex
+import subprocess
 import sys
+from pathlib import Path
 
 MODES = ("stock", "clearstem", "oled", "accurate", "hidpi")
+
+CLEARSTEM_LIBRARIES = (
+    ("freetype2-clearstem", "libfreetype.so", b"CLEARSTEM_DARKEN", True),
+    ("cairo-clearstem", "libcairo.so", b"CLEARSTEM_CAIRO_GAMMA", True),
+    ("gtk4-clearstem", "libgtk-4.so", b"CLEARSTEM_GTK_GAMMA", False),
+)
+
+_LIB_FALLBACK_DIRS = (
+    Path("/usr/lib"),
+    Path("/usr/lib64"),
+    Path("/usr/lib/x86_64-linux-gnu"),
+    Path("/usr/lib/aarch64-linux-gnu"),
+)
 
 ENV_NAMES = (
     "FONTCONFIG_FILE",
@@ -127,11 +144,90 @@ def environment_lines(mode, fontconfig_file="", before=None):
     return lines
 
 
+@functools.cache
+def _ldconfig_map():
+    """Maps shared library soname prefixes to resolved file paths from ldconfig."""
+    try:
+        result = subprocess.run(["ldconfig", "-p"], capture_output=True, text=True, timeout=5)
+    except (OSError, subprocess.TimeoutExpired):
+        return {}
+    if result.returncode != 0:
+        return {}
+    found = {}
+    for line in result.stdout.splitlines():
+        if "=>" not in line:
+            continue
+        left, _, right = line.partition("=>")
+        name = left.strip().split()[0]
+        path = right.strip()
+        if path and name not in found:
+            found[name] = Path(path)
+    return found
+
+
+def _find_shared_library(soname):
+    """Finds the installed path for `soname` (e.g. 'libfreetype.so'), or None."""
+    for name, path in _ldconfig_map().items():
+        if name == soname or name.startswith(soname + "."):
+            if path.is_file():
+                return path
+    for folder in _LIB_FALLBACK_DIRS:
+        candidate = folder / soname
+        if candidate.is_file():
+            return candidate
+        for match in sorted(folder.glob(f"{soname}.*")):
+            if match.is_file():
+                return match
+    return None
+
+
+def _binary_contains(path, marker):
+    """Returns True if binary file `path` contains byte string `marker`."""
+    try:
+        with open(path, "rb") as handle:
+            with mmap.mmap(handle.fileno(), 0, access=mmap.ACCESS_READ) as mapped:
+                return mapped.find(marker) != -1
+    except (OSError, ValueError):
+        return False
+
+
+def missing_clearstem_packages(required_only=False):
+    """Returns Clearstem package names whose patched libraries are not installed."""
+    override = os.environ.get("MAVERNIX_CLEARSTEM_AVAILABLE")
+    if override is not None:
+        normalized = override.strip().lower()
+        if normalized in ("1", "true", "yes"):
+            return []
+        if normalized in ("0", "false", "no"):
+            return [pkg for pkg, _, _, required in CLEARSTEM_LIBRARIES if not required_only or required]
+    missing = []
+    for pkg, soname, marker, required in CLEARSTEM_LIBRARIES:
+        if required_only and not required:
+            continue
+        lib = _find_shared_library(soname)
+        if lib is None or not _binary_contains(lib, marker):
+            missing.append(pkg)
+    return missing
+
+
+def clearstem_missing_reason():
+    """Returns a user-facing message if required Clearstem packages are missing."""
+    if not missing_clearstem_packages(required_only=True):
+        return ""
+    all_missing = missing_clearstem_packages(required_only=False)
+    return f"Requires optional Clearstem packages ({', '.join(all_missing)}), which are not installed."
+
+
 def main(argv):
     if len(argv) not in (1, 2):
         sys.exit("usage: font_rendering.py MODE [FONTCONFIG_FILE]")
-    mode = argv[0]
+    mode = normalize_mode(argv[0])
     fontconfig_file = argv[1] if len(argv) == 2 else ""
+    if mode != "stock":
+        reason = clearstem_missing_reason()
+        if reason:
+            print(f"font_rendering: {reason} Falling back to stock.", file=sys.stderr)
+            mode = "stock"
     print("\n".join(environment_lines(mode, fontconfig_file)))
 
 

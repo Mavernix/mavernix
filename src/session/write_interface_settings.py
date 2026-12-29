@@ -161,7 +161,13 @@ def main():
         say("gsettings is not installed (package glib2); GTK programs keep the user's own settings")
         return
     if not buttons_only:
-        wanted = wanted_interface_values(settings["theme"], settings.get("config"))
+        config = settings.get("config")
+        if isinstance(config, dict) and config.get("fonts", {}).get("rendering", "stock") != "stock":
+            from font_rendering import clearstem_missing_reason
+
+            if clearstem_missing_reason():
+                config = {**config, "fonts": {**config.get("fonts", {}), "rendering": "stock"}}
+        wanted = wanted_interface_values(settings["theme"], config)
         if not write_values(INTERFACE_SCHEMA, wanted):
             return
         reset_values(INTERFACE_SCHEMA, [key for key in RESET_WHEN_UNSET if key not in wanted])

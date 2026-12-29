@@ -35,6 +35,7 @@ from pathlib import Path
 from xml.sax.saxutils import escape as xml_escape
 
 from font_rendering import MODES as FONT_RENDERING_MODES
+from font_rendering import clearstem_missing_reason
 from themes import usable_icon_theme
 from write_interface_settings import wanted_interface_values
 
@@ -1244,12 +1245,19 @@ def main():
     if arguments.output.exists():
         shutil.rmtree(arguments.output)
 
+    font_rendering = arguments.font_rendering
+    if font_rendering != "stock":
+        reason = clearstem_missing_reason()
+        if reason:
+            print(f"make_app_theme: {reason} Falling back to stock.", file=sys.stderr)
+            font_rendering = "stock"
+
     if "controls" not in theme:
-        if arguments.font_rendering != "stock":
+        if font_rendering != "stock":
             write_gtk_settings(theme, arguments.output, scroll_bars=arguments.scroll_bars,
-                               font_rendering=arguments.font_rendering)
+                               font_rendering=font_rendering)
         write_fontconfig_isolation(theme, arguments.output)
-        write_fontconfig_rendering(arguments.output, arguments.font_rendering)
+        write_fontconfig_rendering(arguments.output, font_rendering)
         write_fontconfig_wrapper(arguments.output, arguments.base_fontconfig)
         print(f"{theme_file} has no [controls] table; applications keep their own look")
         return
@@ -1257,10 +1265,10 @@ def main():
     wrote_qt = write_kvantum_theme(theme, arguments.theme, arguments.output, scroll_bars=arguments.scroll_bars)
     write_gtk_themes(theme, arguments.theme, arguments.output)
     write_gtk_settings(theme, arguments.output, scroll_bars=arguments.scroll_bars,
-                       font_rendering=arguments.font_rendering)
+                       font_rendering=font_rendering)
     write_kde_settings(theme, arguments.output)
     write_fontconfig_isolation(theme, arguments.output)
-    write_fontconfig_rendering(arguments.output, arguments.font_rendering)
+    write_fontconfig_rendering(arguments.output, font_rendering)
     write_fontconfig_wrapper(arguments.output, arguments.base_fontconfig)
     toolkits = "Qt and GTK" if wrote_qt else "GTK only"
     print(f"wrote toolkit themes named {APP_THEME_NAME} into {arguments.output} ({toolkits})")

@@ -46,6 +46,7 @@ import tomllib
 from pathlib import Path
 
 from features import changes_for, chosen_variant, load_features, unmet_need
+from font_rendering import missing_clearstem_packages
 from settle_choices import joined, read_table, state_path, write_table
 from share_setups import (Problem, one_line, own_pictures, read_icons, read_shared, try_out, write_icons, write_shared)
 from themes import PARTS, find_theme, read_theme, table_at
@@ -312,6 +313,7 @@ def describe(setup, desktops, features, neutral, lenders):
         "font": config.get("fonts", {}).get("family", "") if isinstance(config.get("fonts", {}), dict) else "",
         "original_font": (original.get("fonts", {}).get("family", "")
                           if isinstance(original.get("fonts", {}), dict) else ""),
+        "clearstem_missing": missing_clearstem_packages(),
         "theme_dir": str(find_theme(config["theme"], borrowed_parts(config)) or "") if config.get("theme") else "",
     }
 

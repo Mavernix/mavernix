@@ -2767,6 +2767,7 @@ class TestFeatureModularity(SessionTestCase):
         self.assertIn("unset CLEARSTEM_MODE", lines)
 
     def test_make_app_theme_font_rendering(self):
+        self.environment["MAVERNIX_CLEARSTEM_AVAILABLE"] = "1"
         output_on = self.home / "app-theme-on"
         self.run_script("make_app_theme.py", THEMES_DIR / "plain", output_on,
                         "--font-rendering", "clearstem", "--base-fontconfig", "/tmp/base.conf")
@@ -2813,12 +2814,65 @@ class TestFeatureModularity(SessionTestCase):
 
     def test_setups_pick_font_rendering_requests_restart(self):
         self.environment["XDG_CONFIG_HOME"] = str(self.home / "config")
+        self.environment["MAVERNIX_CLEARSTEM_AVAILABLE"] = "1"
         result = self.run_script("setups.py", "pick", "plain", "font_rendering", "clearstem")
         answer = json.loads(result)
         self.assertTrue(answer["restart"])
         self.assertNotIn("problem", answer)
         chosen = json.loads((self.home / "config" / "mavernix" / "plain.json").read_text())
         self.assertEqual(chosen["fonts"]["rendering"], "clearstem")
+
+    def test_clearstem_missing_reports_and_blocks(self):
+        sys.path[:0] = [self.folder.name, str(SESSION_SOURCE_DIR)]
+        try:
+            import font_rendering
+        finally:
+            del sys.path[:2]
+
+        with tempfile.TemporaryDirectory() as tmp:
+            with_marker = Path(tmp) / "libwith.so"
+            without_marker = Path(tmp) / "libwithout.so"
+            empty_file = Path(tmp) / "empty.so"
+            with_marker.write_bytes(b"\x7fELF\x00CLEARSTEM_DARKEN\x00")
+            without_marker.write_bytes(b"\x7fELF\x00STOCK\x00")
+            empty_file.write_bytes(b"")
+            self.assertTrue(font_rendering._binary_contains(with_marker, b"CLEARSTEM_DARKEN"))
+            self.assertFalse(font_rendering._binary_contains(without_marker, b"CLEARSTEM_DARKEN"))
+            self.assertFalse(font_rendering._binary_contains(empty_file, b"CLEARSTEM_DARKEN"))
+
+        self.environment["XDG_CONFIG_HOME"] = str(self.home / "config")
+        self.environment["MAVERNIX_CLEARSTEM_AVAILABLE"] = "0"
+
+        listed = json.loads(self.run_script("setups.py", "list"))
+        plain_setup = next(s for s in listed["setups"] if s["name"] == "plain")
+        self.assertEqual(
+            plain_setup["clearstem_missing"],
+            ["freetype2-clearstem", "cairo-clearstem", "gtk4-clearstem"],
+        )
+        fr = next(f for f in plain_setup["features"] if f["name"] == "font_rendering")
+        stock_variant = next(v for v in fr["variants"] if v["name"] == "stock")
+        clearstem_variant = next(v for v in fr["variants"] if v["name"] == "clearstem")
+        self.assertEqual(stock_variant["blocked"], "")
+        self.assertIn("freetype2-clearstem", clearstem_variant["blocked"])
+        self.assertIn("cairo-clearstem", clearstem_variant["blocked"])
+        self.assertIn("gtk4-clearstem", clearstem_variant["blocked"])
+
+        picked = json.loads(self.run_script("setups.py", "pick", "plain", "font_rendering", "clearstem"))
+        self.assertIn("problem", picked)
+        self.assertIn("freetype2-clearstem", picked["problem"])
+        self.assertFalse((self.home / "config" / "mavernix" / "plain.json").exists())
+
+        output_fallback = self.home / "app-theme-fallback"
+        theme_res = self.run_script("make_app_theme.py", THEMES_DIR / "plain", output_fallback,
+                                    "--font-rendering", "clearstem", may_fail=True)
+        self.assertEqual(theme_res.returncode, 0)
+        self.assertIn("Clearstem", theme_res.stderr)
+        self.assertFalse((output_fallback / "xdg" / "fontconfig" / "conf.d" / "60-mavernix-font-rendering.conf").exists())
+
+        env_res = self.run_script("font_rendering.py", "clearstem", may_fail=True)
+        self.assertEqual(env_res.returncode, 0)
+        self.assertIn("Clearstem", env_res.stderr)
+        self.assertIn("unset CLEARSTEM_MODE", env_res.stdout)
 
 
 if __name__ == "__main__":

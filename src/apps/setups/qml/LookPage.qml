@@ -27,8 +27,9 @@ Item {
         }
         return null
     }
-    readonly property var renderingChoices:
-        renderingFeature ? renderingFeature.variants.map(v => ({ name: v.name, title: v.title })) : []
+    readonly property var renderingChoices: renderingFeature ? renderingFeature.variants : []
+    readonly property var clearstemMissing: page.setup?.clearstem_missing ?? []
+    readonly property string renderingBlocked: renderingFeature?.variants?.find(v => v.blocked)?.blocked ?? ""
 
     readonly property string activeDesktop:
         page.window.chosenRuns ? setups.running
@@ -127,10 +128,14 @@ Item {
                         Text {
                             width: parent.width
                             wrapMode: Text.Wrap
-                            text: page.window.word("look_font_rendering_note",
-                                "Clearstem modes enable hintless grayscale smoothing and native Qt Quick text. "
-                                + "Full TrueType stem darkening and linear-light compositing apply when the "
-                                + "Clearstem system libraries are installed. Changes apply after restarting the shell.")
+                            text: page.renderingBlocked !== ""
+                                ? page.renderingBlocked
+                                : page.clearstemMissing.length > 0
+                                    ? page.window.word("look_font_rendering_partial",
+                                        "Clearstem FreeType and Cairo libraries are installed. Install optional %1 for GTK4 GPU text compositing.")
+                                        .arg(page.clearstemMissing.join(", "))
+                                    : page.window.word("look_font_rendering_ready",
+                                        "Clearstem libraries are installed. Changes apply after restarting the shell.")
                             color: page.window.secondaryColor
                             font.family: page.window.fontFamily
                             font.pixelSize: page.window.smallFontSize
