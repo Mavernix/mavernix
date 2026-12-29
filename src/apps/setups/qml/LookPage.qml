@@ -19,6 +19,17 @@ Item {
     property string typedFont: ""
     onSetupChanged: typedFont = setup?.font ?? ""
 
+    readonly property var renderingFeature: {
+        const list = page.setup?.features ?? []
+        for (let i = 0; i < list.length; ++i) {
+            if (list[i].name === "font_rendering")
+                return list[i]
+        }
+        return null
+    }
+    readonly property var renderingChoices:
+        renderingFeature ? renderingFeature.variants.map(v => ({ name: v.name, title: v.title })) : []
+
     readonly property string activeDesktop:
         page.window.chosenRuns ? setups.running
         : (page.window.wantedAppearance !== "" ? page.window.wantedAppearance : (page.setup?.name ?? ""))
@@ -88,6 +99,41 @@ Item {
                             text: page.window.word("apply", "Apply")
                             enabled: !setups.busy && page.typedFont !== (page.setup?.font ?? "")
                             onClicked: setups.run(["font", page.setup.name, page.typedFont])
+                        }
+                    }
+
+                    Column {
+                        width: parent.width
+                        topPadding: 8
+                        spacing: 6
+                        visible: page.renderingFeature !== null
+
+                        Row {
+                            spacing: 10
+                            Text {
+                                anchors.verticalCenter: parent.verticalCenter
+                                text: page.window.word("look_font_rendering_label", "Font Rendering:")
+                                color: page.window.textColor
+                                font.family: page.window.fontFamily
+                                font.pixelSize: page.window.fontSize
+                            }
+                            PopupButton {
+                                window: page.window
+                                choices: page.renderingChoices
+                                chosen: page.renderingFeature?.chosen ?? "stock"
+                                onPicked: name => setups.pick(page.setup.name, "font_rendering", name)
+                            }
+                        }
+                        Text {
+                            width: parent.width
+                            wrapMode: Text.Wrap
+                            text: page.window.word("look_font_rendering_note",
+                                "Clearstem modes enable hintless grayscale smoothing and native Qt Quick text. "
+                                + "Full TrueType stem darkening and linear-light compositing apply when the "
+                                + "Clearstem system libraries are installed. Changes apply after restarting the shell.")
+                            color: page.window.secondaryColor
+                            font.family: page.window.fontFamily
+                            font.pixelSize: page.window.smallFontSize
                         }
                     }
                 }

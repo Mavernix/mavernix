@@ -1018,5 +1018,8 @@ screenshot_part = { key = "<shift> KEY_SYSRQ", run = ["sh", "-c", "f=\"$HOME/Des
 [interface]
 scroll_bars = "when_scrolling"
 
+[fonts]
+rendering = "stock"
+
 [dashboard]
 backdrop = "blur"

@@ -759,6 +759,7 @@ COMMANDS = {"list": (listed, 0), "pick": (pick, 3), "strings": (set_strings, 2),
             "export-icons": (export_icons, 2, 3), "import-icons": (import_icons, 2)}
 # Read only as the shell starts: the config's texts, and a setup's own values.
 NEED_RESTART = {"strings", "load-strings", "reset", "icon-theme", "part", "font"}
+PICK_NEED_RESTART = {"font_rendering"}
 
 
 def main(arguments):
@@ -772,7 +773,10 @@ def main(arguments):
             result.update(done)
         elif done is not None:
             result["created"] = done
-        result["restart"] = arguments[0] in NEED_RESTART
+        result["restart"] = (
+            arguments[0] in NEED_RESTART
+            or (arguments[0] == "pick" and len(arguments) >= 3 and arguments[2] in PICK_NEED_RESTART)
+        )
     except (Problem, OSError) as problem:
         result = {"problem": str(problem)}
     print(json.dumps(result))

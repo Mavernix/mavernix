@@ -25,6 +25,7 @@ install_data(
     'at_login.py',
     'check_theme.py',
     'features.py',
+    'font_rendering.py',
     'log_guard.py',
     'make_app_theme.py',
     'make_default_programs.py',

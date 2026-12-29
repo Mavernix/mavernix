@@ -2724,6 +2724,102 @@ class TestFeatureModularity(SessionTestCase):
         self.assertIn("closeCircle.hovered || closeArea.containsMouse", qml)
         self.assertIn("property bool removingDesktop: false", qml)
 
+    def test_font_rendering_presets_and_env_lines(self):
+        sys.path[:0] = [self.folder.name, str(SESSION_SOURCE_DIR)]
+        try:
+            import font_rendering
+        finally:
+            del sys.path[:2]
+
+        self.assertEqual(font_rendering.MODES, ("stock", "clearstem", "oled", "accurate", "hidpi"))
+        self.assertEqual(font_rendering.normalize_mode("unknown"), "stock")
+        stock = font_rendering.preset_env("stock")
+        self.assertEqual(set(stock.keys()), set(font_rendering.ENV_NAMES))
+        self.assertTrue(all(v == "" for v in stock.values()))
+
+        clearstem = font_rendering.preset_env("clearstem", "/run/test/fonts.conf")
+        self.assertEqual(clearstem["FONTCONFIG_FILE"], "/run/test/fonts.conf")
+        self.assertEqual(clearstem["CLEARSTEM_MODE"], "linear:1.8,0.25")
+        self.assertEqual(clearstem["CLEARSTEM_CAIRO_GAMMA"], "linear:1.8,0.25")
+        self.assertEqual(clearstem["CLEARSTEM_GTK_GAMMA"], "linear:1.8,0.25")
+        self.assertEqual(clearstem["CLEARSTEM_DARKEN"], "1.0")
+        self.assertEqual(clearstem["QML_DISABLE_DISTANCEFIELD"], "1")
+        self.assertEqual(clearstem["QT_SCALE_FACTOR_ROUNDING_POLICY"], "PassThrough")
+        self.assertIn("truetype:no-stem-darkening=0", clearstem["FREETYPE_PROPERTIES"])
+
+        oled = font_rendering.preset_env("oled")
+        self.assertEqual(oled["CLEARSTEM_MODE"], "oled")
+        self.assertEqual(oled["CLEARSTEM_CAIRO_GAMMA"], "perceptual:1.45,0.90")
+
+        accurate = font_rendering.preset_env("accurate")
+        self.assertEqual(accurate["CLEARSTEM_MODE"], "accurate")
+        self.assertEqual(accurate["CLEARSTEM_DARKEN"], "0")
+        self.assertEqual(accurate["CLEARSTEM_CAIRO_GAMMA"], "linear:srgb,0.0")
+        self.assertIn("truetype:no-stem-darkening=1", accurate["FREETYPE_PROPERTIES"])
+
+        hidpi = font_rendering.preset_env("hidpi")
+        self.assertEqual(hidpi["CLEARSTEM_MODE"], "perceptual:1.35,0.92")
+        self.assertEqual(hidpi["CLEARSTEM_DARKEN"], "0.6")
+        self.assertIn("500,250,1000,175", hidpi["FREETYPE_PROPERTIES"])
+
+        lines = font_rendering.environment_lines("stock", before={"DESKTOP_BEFORE_FONTCONFIG_FILE": "/custom.conf"})
+        self.assertIn("export FONTCONFIG_FILE=/custom.conf", lines)
+        self.assertIn("unset CLEARSTEM_MODE", lines)
+
+    def test_make_app_theme_font_rendering(self):
+        output_on = self.home / "app-theme-on"
+        self.run_script("make_app_theme.py", THEMES_DIR / "plain", output_on,
+                        "--font-rendering", "clearstem", "--base-fontconfig", "/tmp/base.conf")
+        fc_rule = output_on / "xdg" / "fontconfig" / "conf.d" / "60-mavernix-font-rendering.conf"
+        fc_wrap = output_on / "xdg" / "fontconfig" / "fonts.conf"
+        self.assertTrue(fc_rule.is_file())
+        self.assertIn("<const>hintnone</const>", fc_rule.read_text())
+        self.assertIn("<const>none</const>", fc_rule.read_text())
+        self.assertTrue(fc_wrap.is_file())
+        self.assertIn("/tmp/base.conf", fc_wrap.read_text())
+        self.assertIn(str(fc_rule.parent), fc_wrap.read_text())
+
+        gtk3 = (output_on / "xdg" / "gtk-3.0" / "settings.ini").read_text().splitlines()
+        gtk4 = (output_on / "xdg" / "gtk-4.0" / "settings.ini").read_text().splitlines()
+        for key in ("gtk-xft-antialias=1", "gtk-xft-hinting=0", "gtk-xft-hintstyle=hintnone", "gtk-xft-rgba=none"):
+            self.assertIn(key, gtk3)
+            self.assertIn(key, gtk4)
+        self.assertNotIn("gtk-hint-font-metrics=0", gtk3)
+        self.assertNotIn("gtk-font-rendering=manual", gtk3)
+        self.assertIn("gtk-hint-font-metrics=0", gtk4)
+        self.assertIn("gtk-font-rendering=manual", gtk4)
+
+        output_off = self.home / "app-theme-off"
+        self.run_script("make_app_theme.py", THEMES_DIR / "plain", output_off, "--font-rendering", "stock")
+        self.assertFalse((output_off / "xdg" / "fontconfig" / "conf.d" / "60-mavernix-font-rendering.conf").exists())
+        self.assertFalse((output_off / "xdg" / "fontconfig" / "fonts.conf").exists())
+        self.assertNotIn("gtk-xft-hintstyle=hintnone",
+                         (output_off / "xdg" / "gtk-4.0" / "settings.ini").read_text())
+
+    def test_interface_settings_font_rendering(self):
+        sys.path[:0] = [self.folder.name, str(SESSION_SOURCE_DIR)]
+        try:
+            import write_interface_settings
+        finally:
+            del sys.path[:2]
+        theme = {"controls": {}}
+        self.assertNotIn("font-hinting", write_interface_settings.wanted_interface_values(theme))
+        self.assertNotIn("font-hinting",
+                         write_interface_settings.wanted_interface_values(theme, {"fonts": {"rendering": "stock"}}))
+        wanted = write_interface_settings.wanted_interface_values(theme, {"fonts": {"rendering": "clearstem"}})
+        self.assertEqual(wanted["font-antialiasing"], "grayscale")
+        self.assertEqual(wanted["font-hinting"], "none")
+        self.assertEqual(wanted["font-rendering"], "manual")
+
+    def test_setups_pick_font_rendering_requests_restart(self):
+        self.environment["XDG_CONFIG_HOME"] = str(self.home / "config")
+        result = self.run_script("setups.py", "pick", "plain", "font_rendering", "clearstem")
+        answer = json.loads(result)
+        self.assertTrue(answer["restart"])
+        self.assertNotIn("problem", answer)
+        chosen = json.loads((self.home / "config" / "mavernix" / "plain.json").read_text())
+        self.assertEqual(chosen["fonts"]["rendering"], "clearstem")
+
 
 if __name__ == "__main__":
     unittest.main()

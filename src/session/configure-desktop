@@ -120,7 +120,9 @@ write_application_themes() {
     rm -rf "$app_theme"
     if ! python3 "$session_dir/make_app_theme.py" "$theme_directory" "$app_theme" \
         --icon-theme "$icon_theme" \
-        --scroll-bars "$(setting config interface scroll_bars when_scrolling)"; then
+        --scroll-bars "$(setting config interface scroll_bars when_scrolling)" \
+        --font-rendering "$(setting config fonts rendering stock)" \
+        --base-fontconfig "${DESKTOP_BEFORE_FONTCONFIG_FILE:-}"; then
         echo "configure-desktop: could not write the themes for applications (message above)." >&2
         echo "configure-desktop: the desktop starts anyway; applications keep their own look." >&2
         rm -rf "$app_theme"
@@ -267,7 +269,7 @@ environment_line() {
 # The desktop-dependent environment, read by start-desktop and run-shell.
 # Programs the compositor starts by shortcut keep the login's environment.
 write_environment() {
-    local gtk_theme="" qt_style=""
+    local gtk_theme="" qt_style="" font_rendering="" fontconfig_file=""
     if [[ -d "$app_theme/share" ]]; then
         # Only if a Kvantum theme was written: naming a missing style makes
         # Qt complain.
@@ -277,6 +279,10 @@ write_environment() {
         if [[ $(config_flag gtk use_theme yes) == yes ]]; then
             gtk_theme=DesktopTheme
         fi
+    fi
+    font_rendering=$(setting config fonts rendering stock)
+    if [[ -f "$app_theme/xdg/fontconfig/fonts.conf" ]]; then
+        fontconfig_file="$app_theme/xdg/fontconfig/fonts.conf"
     fi
     {
         echo "# Written by configure-desktop; the environment that depends on the desktop."
@@ -288,12 +294,17 @@ write_environment() {
         # compositor's come from session.ini, GTK's from dconf).
         environment_line XCURSOR_THEME "$(setting theme cursors theme "")"
         environment_line XCURSOR_SIZE "$(setting theme cursors size "")"
+        python3 "$session_dir/font_rendering.py" "$font_rendering" "$fontconfig_file"
     } > "$state_dir/desktop.env"
 }
 
 # The names in desktop.env, which the session hands on to services started
 # on demand (at_login.py at login, tell_services after a switch).
-desktop_environment_names=(GTK_THEME QT_STYLE_OVERRIDE QT_QPA_SYSTEM_ICON_THEME XCURSOR_THEME XCURSOR_SIZE)
+desktop_environment_names=(
+    GTK_THEME QT_STYLE_OVERRIDE QT_QPA_SYSTEM_ICON_THEME XCURSOR_THEME XCURSOR_SIZE
+    FONTCONFIG_FILE FREETYPE_PROPERTIES CLEARSTEM_MODE CLEARSTEM_DARKEN CLEARSTEM_FT_GAMMA
+    CLEARSTEM_CAIRO_GAMMA CLEARSTEM_GTK_GAMMA QML_DISABLE_DISTANCEFIELD QT_SCALE_FACTOR_ROUNDING_POLICY
+)
 
 # Kvantum finds a theme only in its own folders (~/.config/Kvantum, ~/.themes,
 # ~/.local/share/themes, /usr/share/themes), not through XDG_DATA_DIRS, and

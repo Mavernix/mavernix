@@ -60,8 +60,8 @@ def wanted_window_button_values(config):
     return {} if layout is None else {"button-layout": layout}
 
 
-def wanted_interface_values(theme):
-    """The org.gnome.desktop.interface values the theme decides."""
+def wanted_interface_values(theme, config=None):
+    """The org.gnome.desktop.interface values the theme and config decide."""
     values = {}
     # A theme without [controls] leaves applications alone.
     controls = theme.get("controls")
@@ -79,12 +79,18 @@ def wanted_interface_values(theme):
     if font and font.get("family") and font.get("size"):
         points = round(font["size"] * POINTS_PER_PIXEL, 2)
         values["font-name"] = f"{font['family']} {points:g}"
+    if config is not None:
+        rendering = config.get("fonts", {}).get("rendering", "stock")
+        if rendering and rendering != "stock":
+            values["font-antialiasing"] = "grayscale"
+            values["font-hinting"] = "none"
+            values["font-rendering"] = "manual"
     return values
 
 
-# Keys a theme may leave out that must not keep the last desktop's value:
-# the session's database outlives a switch.
-RESET_WHEN_UNSET = ["cursor-theme", "cursor-size"]
+# Keys a theme or config may leave out that must not keep the last desktop's
+# value: the session's database outlives a switch.
+RESET_WHEN_UNSET = ["cursor-theme", "cursor-size", "font-antialiasing", "font-hinting", "font-rendering"]
 
 
 def wanted_sound_values(theme):
@@ -100,8 +106,23 @@ def wanted_sound_values(theme):
 SOUND_KEYS = ["theme-name", "event-sounds"]
 
 
+def available_keys(schema):
+    """Keys present in `schema`, or None if listing fails."""
+    try:
+        result = subprocess.run(["gsettings", "list-keys", schema], capture_output=True,
+                                text=True, timeout=WRITE_TIME_LIMIT_SECONDS)
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+    if result.returncode != 0:
+        return None
+    return set(result.stdout.splitlines())
+
+
 def reset_values(schema, keys):
+    known = available_keys(schema)
     for key in keys:
+        if known is not None and key not in known:
+            continue
         try:
             subprocess.run(["gsettings", "reset", schema, key], capture_output=True,
                            timeout=WRITE_TIME_LIMIT_SECONDS)
@@ -111,7 +132,10 @@ def reset_values(schema, keys):
 
 def write_values(schema, values):
     """Sets each key; False when dconf times out, so the caller can stop."""
+    known = available_keys(schema)
     for key, value in values.items():
+        if known is not None and key not in known:
+            continue
         try:
             result = subprocess.run(["gsettings", "set", schema, key, value], capture_output=True,
                                     text=True, timeout=WRITE_TIME_LIMIT_SECONDS)
@@ -137,7 +161,7 @@ def main():
         say("gsettings is not installed (package glib2); GTK programs keep the user's own settings")
         return
     if not buttons_only:
-        wanted = wanted_interface_values(settings["theme"])
+        wanted = wanted_interface_values(settings["theme"], settings.get("config"))
         if not write_values(INTERFACE_SCHEMA, wanted):
             return
         reset_values(INTERFACE_SCHEMA, [key for key in RESET_WHEN_UNSET if key not in wanted])

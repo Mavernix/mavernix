@@ -16,6 +16,7 @@ import shutil
 import subprocess
 import sys
 
+from font_rendering import ENV_NAMES as FONT_RENDERING_ENV_NAMES
 from paths import LIBRARY_DIR
 
 ENVIRONMENT_FOR_SERVICES = ["WAYLAND_DISPLAY", "DISPLAY", "XDG_CURRENT_DESKTOP", "XDG_SESSION_TYPE"]
@@ -27,7 +28,7 @@ ENVIRONMENT_FOR_SERVICES = ["WAYLAND_DISPLAY", "DISPLAY", "XDG_CURRENT_DESKTOP",
 SESSION_SETTINGS_FOR_SERVICES = ["XDG_CONFIG_DIRS", "XDG_DATA_DIRS", "DCONF_PROFILE", "XCURSOR_PATH",
                                  "DESKTOP_SHELL_SETTINGS",
                                  "GTK_THEME", "QT_STYLE_OVERRIDE", "QT_QPA_SYSTEM_ICON_THEME",
-                                 "XCURSOR_THEME", "XCURSOR_SIZE"]
+                                 "XCURSOR_THEME", "XCURSOR_SIZE", *FONT_RENDERING_ENV_NAMES]
 
 # File managers that stay running as services between windows (Thunar's
 # daemon, Nautilus): one started before the session keeps its look and finds
