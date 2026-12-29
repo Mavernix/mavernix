@@ -17,6 +17,7 @@
 #include <QJsonObject>
 #include <QQmlApplicationEngine>
 #include <QQmlContext>
+#include <QQuickWindow>
 
 #include <cstdio>
 
@@ -66,6 +67,10 @@ int main(int argc, char** argv)
     }
 
     QGuiApplication application(argc, argv);
+    if (qEnvironmentVariableIntValue("QML_DISABLE_DISTANCEFIELD") != 0)
+    {
+        QQuickWindow::setTextRenderType(QQuickWindow::NativeTextRendering);
+    }
     // The name by which the dock and the panel recognise the program's
     // window: that of its desktop entry.
     QGuiApplication::setDesktopFileName(QStringLiteral("mavernix-about"));

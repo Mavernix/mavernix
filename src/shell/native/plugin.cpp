@@ -7,6 +7,7 @@
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QQmlEngine>
+#include <QQuickWindow>
 #include <qqml.h>
 
 #include "active-window.hpp"
@@ -56,6 +57,10 @@ static void use_shell_icon_theme()
 void ShellNativePlugin::registerTypes(const char* uri)
 {
     use_shell_icon_theme();
+    if (qEnvironmentVariableIntValue("QML_DISABLE_DISTANCEFIELD") != 0)
+    {
+        QQuickWindow::setTextRenderType(QQuickWindow::NativeTextRendering);
+    }
 
     const int major_version = 1;
     const int minor_version = 0;

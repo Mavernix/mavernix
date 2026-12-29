@@ -2874,6 +2874,11 @@ class TestFeatureModularity(SessionTestCase):
         self.assertIn("Clearstem", env_res.stderr)
         self.assertIn("unset CLEARSTEM_MODE", env_res.stdout)
 
+    def test_native_text_rendering_enabled_with_disable_distancefield(self):
+        plugin_cpp = (SHELL_SOURCE_DIR / "native" / "plugin.cpp").read_text()
+        self.assertIn('qEnvironmentVariableIntValue("QML_DISABLE_DISTANCEFIELD")', plugin_cpp)
+        self.assertIn("QQuickWindow::setTextRenderType(QQuickWindow::NativeTextRendering)", plugin_cpp)
+
 
 if __name__ == "__main__":
     unittest.main()

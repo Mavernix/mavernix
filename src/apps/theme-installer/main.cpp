@@ -19,6 +19,7 @@
 #include <QJsonObject>
 #include <QQmlApplicationEngine>
 #include <QQmlContext>
+#include <QQuickWindow>
 
 #include <cstdio>
 
@@ -50,6 +51,10 @@ int main(int argc, char** argv)
 {
     // Not QGuiApplication: without a portal, file dialogs are Qt Widgets'.
     QApplication application(argc, argv);
+    if (qEnvironmentVariableIntValue("QML_DISABLE_DISTANCEFIELD") != 0)
+    {
+        QQuickWindow::setTextRenderType(QQuickWindow::NativeTextRendering);
+    }
     // The dock and the panel recognise the window by its desktop entry.
     QApplication::setDesktopFileName(QStringLiteral("mavernix-theme-installer"));
 

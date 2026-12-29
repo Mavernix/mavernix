@@ -75,6 +75,10 @@ int main(int argc, char** argv)
     QGuiApplication::setDesktopFileName(QStringLiteral("mavernix-app-store"));
     // Enable an alpha buffer so the sidebar can show compositor vibrancy blur.
     QQuickWindow::setDefaultAlphaBuffer(true);
+    if (qEnvironmentVariableIntValue("QML_DISABLE_DISTANCEFIELD") != 0)
+    {
+        QQuickWindow::setTextRenderType(QQuickWindow::NativeTextRendering);
+    }
 
     const QVariantMap settings = read_settings();
     const QVariantMap wishes =
