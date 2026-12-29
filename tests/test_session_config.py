@@ -2893,6 +2893,13 @@ class TestFeatureModularity(SessionTestCase):
         self.assertIn("panel?.devicePixelRatio", panel_title)
         self.assertIn("y: title.snap((parent.height - height) / 2)", panel_title)
 
+    def test_window_overview_fast_flick_preserves_windows(self):
+        qml = (SHELL_SOURCE_DIR / "WindowOverview.qml").read_text()
+        self.assertIn("if (commit && !open) {\n            open = true\n        }\n        scrubbing = false", qml)
+        self.assertIn("if (!showing && !pendingScrub && !pendingScrubEnded) {\n            allWindows = []", qml)
+        self.assertIn("if (overview.pendingScrub || overview.pendingScrubEnded)", qml)
+        self.assertIn("if (commit && !overview.open && overview.allWindows.length === 0)", qml)
+
 
 if __name__ == "__main__":
     unittest.main()

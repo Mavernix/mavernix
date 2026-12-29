@@ -130,9 +130,12 @@ PanelWindow {
     }
     function finishGesture(commit) {
         finishingGesture = true
+        if (commit && !open) {
+            open = true
+        }
         scrubbing = false
-        if (open !== commit) {
-            open = commit
+        if (!commit && open) {
+            open = false
         }
         finishingGesture = false
         settleTo(commit ? 1 : 0, true)
@@ -153,7 +156,7 @@ PanelWindow {
     // While true, the dock is kept in front of it.
     readonly property bool showing: open || scrubbing || shown > 0
     onShowingChanged: {
-        if (!showing) {
+        if (!showing && !pendingScrub && !pendingScrubEnded) {
             allWindows = []
         }
     }
@@ -162,8 +165,10 @@ PanelWindow {
         id: overviewGesture
         onGestureStarted: {
             settleAnim.active = false
-            if (overview.pendingScrub) {
+            if (overview.pendingScrub || overview.pendingScrubEnded) {
+                overview.pendingScrub = true
                 overview.pendingScrubEnded = false
+                overview.scrubProgress = 0
                 return
             }
             if (!overview.open && overview.allWindows.length === 0) {
@@ -191,6 +196,16 @@ PanelWindow {
                 overview.pendingScrub = false
                 overview.pendingScrubEnded = true
                 overview.pendingCommit = commit
+                return
+            }
+            if (commit && !overview.open && overview.allWindows.length === 0) {
+                if (pictures.takeOverview === undefined) {
+                    return
+                }
+                overview.pendingScrubEnded = true
+                overview.pendingCommit = true
+                desktops.refresh()
+                pictures.takeOverview(overview.pictureSide)
                 return
             }
             overview.finishGesture(commit)
@@ -281,6 +296,9 @@ PanelWindow {
                 overview.pendingScrub = false
                 overview.scrubbing = true
                 if (Math.abs(overview.scrubProgress - overview.shown) > 0.02) {
+                    if (overview.shown === 0 && overview.scrubProgress > 0) {
+                        overview.shown = 0.001
+                    }
                     overview.catchingUp = true
                 } else {
                     overview.catchingUp = false
