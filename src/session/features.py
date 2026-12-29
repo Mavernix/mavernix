@@ -38,6 +38,7 @@ def problems_of(manifest, folder):
         problems.append(f"unknown key `{key}`")
     if not adds and not isinstance(manifest.get("title"), str):
         problems.append("`title` is missing")
+    problems += problems_of_texts(manifest, {"summary", "area", "since", "default", "variant_of"}, "")
     brings = manifest.get("brings", {})
     if not isinstance(brings, dict):
         problems.append("[brings] must be a table")
@@ -60,6 +61,7 @@ def problems_of(manifest, folder):
             problems.append(f"unknown key `{key}` in {where}")
         if not isinstance(variant.get("title"), str):
             problems.append(f"{where} has no `title`")
+        problems += problems_of_texts(variant, {"summary", "since", "requires_theme"}, f"{where}: ")
         if sum(key in variant for key in ("file", "off", "set")) != 1:
             problems.append(f"{where} needs one of `file`, `set` or `off = true`")
         if "file" in variant and not (isinstance(variant["file"], str) and (folder / variant["file"]).is_file()):
@@ -73,7 +75,7 @@ def problems_of(manifest, folder):
         changes = variant.get("set", {})
         if not isinstance(changes, dict) or not all(isinstance(table, dict) and table for table in changes.values()):
             problems.append(f"{where}: `set` must hold settings by table, as {{ window = {{ snap_to_edges = true }} }}")
-    if not adds and "default" in manifest and manifest["default"] not in variants:
+    if not adds and isinstance(manifest.get("default"), str) and manifest["default"] not in variants:
         problems.append(f"`default` names \"{manifest['default']}\", which is no variant")
     sets = ["set" in variant for variant in variants.values() if isinstance(variant, dict)]
     if any(sets) and not all(sets):
@@ -83,6 +85,10 @@ def problems_of(manifest, folder):
     return problems
 
 
+def problems_of_texts(table, keys, where):
+    return [f"{where}`{key}` must be a text" for key in sorted(keys & set(table)) if not isinstance(table[key], str)]
+
+
 def problems_of_needs(needs, where):
     if not isinstance(needs, dict):
         return [f"{where}: `needs` must be a table"]
@@ -90,6 +96,10 @@ def problems_of_needs(needs, where):
     for key in ("theme", "features"):
         if not isinstance(needs.get(key, {}), dict):
             problems.append(f"{where}: `needs.{key}` must be a table")
+    features = needs.get("features", {})
+    for name, wanted in features.items() if isinstance(features, dict) else ():
+        if not all(isinstance(one, str) for one in (wanted if isinstance(wanted, list) else [wanted])):
+            problems.append(f"{where}: `needs.features.{name}` must be a variant's name, or a list of them")
     if "theme" in needs and not isinstance(needs.get("because"), str):
         problems.append(f"{where}: `needs.theme` wants a `because`, a sentence for the user")
     return problems

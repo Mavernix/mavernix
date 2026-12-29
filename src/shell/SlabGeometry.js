@@ -73,10 +73,48 @@ function frontCornerSize(looks, height) {
     return sizes[0] + (sizes[1] - sizes[0]) * share
 }
 
+// How far an end moves outwards per unit down. Seen in perspective, the back
+// edge is 1 / (1 + perspective * depth) as wide as the front one, so a wide
+// slab's ends lean more than a narrow one's.
+function endSlant(looks, width, height) {
+    if (looks.perspective === undefined) {
+        return looks.slant
+    }
+    const depth = height - looks.clear_above
+    if (depth <= 0) {
+        return 0
+    }
+    return (width / 2 - looks.clear_beside) * (1 - 1 / (1 + looks.perspective * depth)) / depth
+}
+
+// The left end of a slab in perspective: straight, with sharp corners. Its
+// surface reaches down to the bottom, under the face and the line.
+function perspectiveEnd(looks, width, height) {
+    const slant = endSlant(looks, width, height)
+    const backY = height - looks.clear_above
+    const lineY = looks.face_height + looks.line_height
+
+    function edge(fromY, toY) {
+        return [fromY, toY].map(y => ({ end: point(looks.clear_beside + slant * y, y) }))
+    }
+
+    return {
+        surface: edge(0, backY),
+        face: edge(0, looks.face_height),
+        line: edge(looks.face_height, lineY),
+        front: edge(0, lineY),
+        silhouette: edge(0, backY),
+        backEdgeStartX: looks.clear_beside + slant * backY
+    }
+}
+
 // Every point of the left end of a slab `height` high. The end leans out by
 // `slant` per unit down; the front corner is a quarter ellipse, as wide as
 // the corner size and `slant` times as high, sheared by the same lean.
-function leftEnd(looks, height) {
+function leftEnd(looks, width, height) {
+    if (looks.perspective !== undefined) {
+        return perspectiveEnd(looks, width, height)
+    }
     const slant = looks.slant
     const faceHeight = looks.face_height
     const lineHeight = looks.line_height

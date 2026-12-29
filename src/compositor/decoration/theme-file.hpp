@@ -7,6 +7,7 @@
 
 #include <array>
 #include <map>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -114,6 +115,13 @@ struct shadow_t
     double offset_y    = 0.0;
 };
 
+/** The colour of a tool bar's first row, in the window in use and in others. */
+struct tool_bar_top_t
+{
+    rgba_t color;
+    rgba_t color_inactive;
+};
+
 /** Everything a theme says about window frames. Lengths are logical pixels. */
 struct window_theme_t
 {
@@ -135,6 +143,8 @@ struct window_theme_t
     fill_t titlebar_background_joined_inactive;
     std::vector<rgba_t> titlebar_separator_joined;
     std::vector<rgba_t> titlebar_separator_joined_inactive;
+    /** Empty if the theme has no tool bar, or one that starts in the windows' own colour. */
+    std::optional<tool_bar_top_t> tool_bar_top;
 
     /* Title text */
     rgba_t title_color;

@@ -126,6 +126,11 @@ done
 # The helpers' log, since the compositor discards its children's output.
 : > "$state_dir/login.log"
 
+# Do Not Disturb outlasts a restart of the shell (Banners.qml), not a login.
+if [[ -z "${DESKTOP_NESTED:-}" ]]; then
+    rm -f "${XDG_RUNTIME_DIR:-$state_dir}/mavernix-do-not-disturb"
+fi
+
 # A dconf database of our own, so GTK and the portal follow the theme without
 # touching Plasma's "user" database (write_interface_settings.py). No hyphen:
 # dconf names a D-Bus object after the database, and D-Bus forbids hyphens.

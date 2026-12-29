@@ -14,7 +14,9 @@ Sheet {
     property string startAs: ""
     property alias useAtOnce: atOnce.checked
     // The name offered, until another is typed.
-    readonly property string offered: base === null ? "" : window.word("new_name", "My %1").arg(base.title)
+    readonly property string offered: base === null ? ""
+        : (base.name === window.originalOf?.name ? window.word("original_name", "%1 Original")
+            : window.word("new_name", "My %1")).arg(base.title)
     onOfferedChanged: {
         if (open && (nameText === "" || nameText === lastOffered)) {
             nameText = offered
@@ -33,7 +35,7 @@ Sheet {
     onOpenChanged: {
         if (open) {
             const running = window.runningSetup
-            baseName = running?.base ? running.name : bases[0]?.name ?? ""
+            baseName = window.originalOf?.name ?? (running?.base ? running.name : bases[0]?.name ?? "")
             atOnce.checked = true
             startAs = ""
             nameText = offered

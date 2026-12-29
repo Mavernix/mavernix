@@ -35,6 +35,7 @@
 #include <wayfire/plugins/common/shared-core-data.hpp>
 #include <wayfire/plugins/ipc/ipc-helpers.hpp>
 #include <wayfire/plugins/ipc/ipc-method-repository.hpp>
+#include <wayfire/scene.hpp>
 #include <wayfire/scene-operations.hpp>
 #include <wayfire/scene-render.hpp>
 #include <wayfire/seat.hpp>
@@ -43,8 +44,9 @@
 #include <wayfire/txn/transaction-manager.hpp>
 #include <wayfire/util.hpp>
 #include <wayfire/util/duration.hpp>
-#include <wayfire/view-transform.hpp>
+#include <wayfire/view.hpp>
 #include <wayfire/view-helpers.hpp>
+#include <wayfire/view-transform.hpp>
 #include <wayfire/workspace-set.hpp>
 
 namespace fullscreen_desktops
@@ -80,6 +82,8 @@ class screen_t : public wf::per_output_plugin_instance_t
     wf::wl_timer<false> fit_timer;
     wf::wl_timer<false> restore_vswitch_timer;
     std::string saved_vswitch_duration;
+
+    wf::wl_idle_call order_soon;
 
     void restore_vswitch_duration_now()
     {
@@ -923,14 +927,30 @@ class screen_t : public wf::per_output_plugin_instance_t
 
     // Over a full-screen window the shell's overlays share the overlay layer
     // with the dock, which has to stay in front of them.
-    void put_below_dock(const wayfire_view& surface) const
+    // Surfaces come there by being mapped or, mapped already, by changing
+    // their layer, which only the scene tells.
+    void put_below_dock() const
     {
-        const std::string name = surface->get_app_id();
-        const bool known =
-            (name == "mavernix-app-grid") || (name == "mavernix-window-overview") || (name == "desktop-notifications");
-        if (known && (wf::get_view_layer(surface) == wf::scene::layer::OVERLAY))
+        const auto layer = output->node_for_layer(wf::scene::layer::OVERLAY);
+        // The front one first, up to the dock.
+        std::vector<wf::scene::node_ptr> above;
+        for (const auto& node : layer->get_children())
         {
-            wf::scene::readd_back(output->node_for_layer(wf::scene::layer::OVERLAY), surface->get_root_node());
+            const auto surface = wf::node_to_view(node);
+            const std::string name = surface ? surface->get_app_id() : "";
+            if (name == "mavernix-dock")
+            {
+                for (const auto& one : above)
+                {
+                    wf::scene::readd_back(layer, one);
+                }
+                return;
+            }
+            if ((name == "mavernix-app-grid") || (name == "mavernix-window-overview") ||
+                (name == "desktop-notifications"))
+            {
+                above.push_back(node);
+            }
         }
     }
 
@@ -962,14 +982,21 @@ class screen_t : public wf::per_output_plugin_instance_t
             notify_changed();
         }
     };
-
     wf::signal::connection_t<wf::view_mapped_signal> on_mapped = [this](wf::view_mapped_signal* ev) {
         auto toplevel = wf::toplevel_cast(ev->view);
         if (toplevel && (toplevel->get_output() == output))
         {
             look_at(toplevel);
         }
-        put_below_dock(ev->view);
+    };
+
+    // Not at once: the scene is still being changed.
+    wf::signal::connection_t<wf::scene::root_node_update_signal> on_scene_changed =
+        [this](wf::scene::root_node_update_signal* event) {
+        if (event->flags & wf::scene::update_flag::CHILDREN_LIST)
+        {
+            order_soon.run_once([this]() { put_below_dock(); });
+        }
     };
 
     wf::signal::connection_t<wf::view_minimized_signal> on_minimized = [this](wf::view_minimized_signal* ev) {
@@ -1345,6 +1372,7 @@ class screen_t : public wf::per_output_plugin_instance_t
         output->connect(&on_move_request);
         output->connect(&on_resize_request);
         wf::get_core().tx_manager->connect(&on_new_tx);
+        wf::get_core().scene()->connect(&on_scene_changed);
         wf::get_core().connect(&on_moved_to_screen);
         wanted_count.set_callback([this]() { sync_normal_count(true); });
         enabled.set_callback([this]() { look_at_all(); });
@@ -1388,6 +1416,8 @@ class screen_t : public wf::per_output_plugin_instance_t
         on_minimized.disconnect();
         on_disappeared.disconnect();
         on_moved_to_screen.disconnect();
+        on_scene_changed.disconnect();
+        order_soon.disconnect();
         if (took_over)
         {
             slots.clear();

@@ -15,6 +15,9 @@ on its own.
 
 The programs' icons and names were shared once and are each setup's own now:
 the first time, every setup gets those of the one used last (`own_icons`).
+The other way round, habits such as the Dock's magnification were each
+setup's own once: the first time, those chosen in any setup are gathered, the
+one used last deciding (`shared_habits`).
 """
 
 import json
@@ -23,10 +26,21 @@ import shutil
 import sys
 from pathlib import Path
 
-from user_choices import (choices_path, desktop_names, find_desktop_config, held_choices_path, settings_home, shared_part,
-                          without_shared)
+from user_choices import (SHARED_KEYS, choices_path, desktop_names, find_desktop_config, held_choices_path,
+                          settings_home, shared_part, without_shared)
 
 ICON_TABLES = ("app_icons", "app_names")
+# Shared since 0.9; before, each setup had its own.
+HABITS = {
+    "app_grid": {"own_order"},
+    "desktop_files": {"show"},
+    "desktops": {"count", "drag_to_edge_ms"},
+    "dock": SHARED_KEYS["dock"] - {"groups"},
+    "notifications": SHARED_KEYS["notifications"],
+    "panel": {"hidden"},
+    "window": SHARED_KEYS["window"],
+    "window_overview": SHARED_KEYS["window_overview"],
+}
 
 
 def state_path():
@@ -85,6 +99,26 @@ def hand_out_icons(source_path, known):
             write_table(path, given)
 
 
+def gather_habits(last_path, known):
+    """Adds to the choices file at `last_path` what is shared and was chosen
+    only in other setups, while each still kept that to itself."""
+    held = read_table(last_path)
+    if held is None:
+        return
+    others = [settings_home() / f"{Path(name).name}.json" for name in known if isinstance(name, str)]
+    others = [path for path in others if path != last_path and path.is_file()]
+    gathered = {}
+    # The one changed last over the older ones.
+    for path in sorted(others, key=lambda path: path.stat().st_mtime):
+        shared = shared_part(read_table(path) or {})
+        # Whole shared tables went along before; what is missing there was taken back.
+        gathered = joined(gathered, {table: {key: value for key, value in keys.items() if key in HABITS[table]}
+                                     for table, keys in shared.items() if table in HABITS and isinstance(keys, dict)})
+    gathered = joined({table: keys for table, keys in gathered.items() if keys}, held)
+    if gathered != held:
+        write_table(last_path, gathered)
+
+
 def settle(config_path):
     own_path = choices_path(config_path)
     state = read_table(state_path()) or {}
@@ -98,6 +132,8 @@ def settle(config_path):
         shutil.copyfile(held_path, own_path)
 
     last = state.get("last")
+    if isinstance(last, str) and not state.get("shared_habits"):
+        gather_habits(settings_home() / f"{Path(last).name}.json", known)
     if isinstance(last, str) and last != own_path.stem:
         source = read_table(settings_home() / f"{Path(last).name}.json")
         own = read_table(own_path)
@@ -115,7 +151,8 @@ def settle(config_path):
         used_last = settings_home() / f"{Path(last).name}.json" if isinstance(last, str) else own_path
         hand_out_icons(used_last, known)
 
-    write_table(state_path(), {"last": own_path.stem, "known": sorted({*known, own_path.stem}), "own_icons": True})
+    write_table(state_path(), {"last": own_path.stem, "known": sorted({*known, own_path.stem}), "own_icons": True,
+                               "shared_habits": True})
 
 
 if __name__ == "__main__":

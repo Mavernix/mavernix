@@ -1,10 +1,12 @@
 // The keyboard as the settings window sees it (src/apps/settings): reading
 // and writing shortcuts, and reading the list of keyboard layouts.
 
+#include <QProcess>
 #include <QtTest>
 
 #include <linux/input-event-codes.h>
 
+#include "command-text.hpp"
 #include "keyboard-layouts.hpp"
 #include "shortcut-keys.hpp"
 
@@ -152,6 +154,22 @@ class TestKeyboard : public QObject
         QCOMPARE(variants_text(parse_sources(QStringLiteral("us,de"), QString())), QString());
         QCOMPARE(parse_sources(QStringLiteral("us,,de"), QString()).size(), 2);
         QCOMPARE(parse_sources(QString(), QString()).size(), 0);
+    }
+
+    void a_command_is_the_same_after_it_was_text()
+    {
+        const QList<QStringList> commands = {
+            {QStringLiteral("foot")},
+            {QStringLiteral("firefox"), QStringLiteral("my file.html")},
+            {QStringLiteral("sh"), QStringLiteral("-c"), QStringLiteral("kill \"$DESKTOP_SESSION_PID\"")},
+            {QStringLiteral("sh"), QStringLiteral("-c"), QStringLiteral("f=\"$(date +'%H.%M')\"; grim \"$f\"")},
+            {QStringLiteral("echo"), QStringLiteral("\""), QStringLiteral("\"\""), QStringLiteral("\" \"")},
+            {QStringLiteral("echo"), QStringLiteral("a\\b"), QStringLiteral("it's"), QStringLiteral("two\nlines")},
+        };
+        for (const QStringList& command : commands)
+        {
+            QCOMPARE(QProcess::splitCommand(command_text(command)), command);
+        }
     }
 };
 

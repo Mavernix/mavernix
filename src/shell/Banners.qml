@@ -5,6 +5,7 @@
 
 import QtQuick
 import Quickshell
+import Quickshell.Io
 import Quickshell.Wayland
 import Quickshell.Services.Notifications
 import "ApplicationEntry.js" as ApplicationEntry
@@ -58,7 +59,22 @@ Scope {
     }
 
     // Set, new notifications go to `kept` without a banner or a sound.
+    // Kept until logout (start-desktop takes the note away): the shell also
+    // restarts for another setup.
     property bool doNotDisturb: false
+    FileView {
+        id: quietNote
+        path: Quickshell.env("XDG_RUNTIME_DIR") + "/mavernix-do-not-disturb"
+        blockLoading: true
+        printErrors: false
+    }
+    onDoNotDisturbChanged: quietNote.setText(doNotDisturb ? "on\n" : "")
+    Component.onCompleted: {
+        // Without a Notification Center nobody could turn it off.
+        if (keeps && quietNote.text().trim() === "on") {
+            doNotDisturb = true
+        }
+    }
 
     function keep(notification) {
         if (!keeps) {

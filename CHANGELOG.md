@@ -4,16 +4,21 @@
 
 ### Added
 
+- Snow Leopard: the Theme Installer makes a theme and a desktop from a disk image of the Mac OS X 10.6 install disc, with Aqua buttons, the translucent menu bar and the glass Dock. It behaves as 10.6 did.
 - Setups: a window with whole desktops to switch between, each with changes of its own. Build your own on a theme you imported, pick what it does feature by feature, and go back to the original, whole or one feature at a time.
 - Eight more features to pick per setup: badges, hiding, window reflections and the click on the front app's icon in the Dock, the translucent menu bar, the search field above the apps, what Quit closes, and shaking the mouse to find the pointer.
 - A window that goes full screen gets a desktop of its own, as on macOS from 10.7, to swipe to and from; it is named after its program in the window overview. Each setup can also keep it over the desktop it is on.
 - A new setup can start with the habits of a version from 10.5 to 10.14, whatever its theme looks like: no Notification Center in 10.6, for one. It keeps them when a later Mavernix brings more features.
+- A setup can borrow parts of its look from another theme you imported: the window buttons, the Dock, the menu bar and the menus. Pick them in Setups, Customize…, Parts.
 - Setups can be shared: Export… writes one to a file, with your own icon pictures if you like, and Import… adds one. A file never brings commands or shortcuts, and what is missing on your computer is listed before anything is added.
-- Every setup has its own icons: the icon themes, and the icons and names of single apps, now under Icons in Setups. Take over those of another setup with Use Icons From…
+- Every setup has its own icons: the icon themes, and the icons and names of single apps, now under Icons in Setups. Take over those of another setup with Use Icons From…, or save them to a file of their own with Export Icons…
+- A setup you changed can be had once more as its theme brought it, beside your own: New From Original… in Setups.
 - What a theme cannot do, such as reflections in a Dock without glass, is grey in the Setups window, with the reason.
 - Do Not Disturb in the plain Notification Center: scroll the list down to its switch. Banners stay away, notifications are kept, and the icon in the menu bar is faint meanwhile.
 - The Notification Center opens in front of a full-screen window.
+- Fixed: the first page of the Theme Installer ran over its buttons. It now only lists the looks and whether each is installed, and scrolls when there are more than fit.
 - Fixed: some mice could not scroll the shell's lists.
+- The title bar of any Qt program runs on into its tool bar, without a line between them. Before, only listed programs had that.
 - The green button zooms the window or takes it to full screen, as each setup picks; with Alt held it does the other. The menu bar over a full-screen window has a button that leads back.
 - Over a full-screen window, the menu bar and the Dock come out when the pointer reaches their edge (never over games), and the app grid and window overview open in front of it.
 - Folders in the app grid: drop one app on another. They open as a drawer between the rows, as on OS X 10.9, or in front of the apps, as on macOS 10.14; each setup picks one, or none.
@@ -27,10 +32,13 @@
 ### Changed
 
 - App Icons & Names and App Style moved from System Preferences to Setups. Your icons and names go to every setup you have, and from then on each keeps its own.
-- Every setup keeps its settings in a file of its own. The keyboard, the pointer, screens, the Dock's programs and the like go along from one to the next.
+- Every setup keeps its settings in a file of its own. The keyboard, the pointer, screens, the Dock's programs, size, magnification and hiding, the items in the menu bar and the like are the same in all of them, whether you change them in System Preferences or in Setups.
 
 ### Fixed
 
+- A message with markup in it could have the Notification Center fetch a picture from the network. Messages are now shown as plain text.
+- Do Not Disturb stays on when you switch to another setup, until you log out.
+- The Dock's glass could be missing after login until the pointer was over it.
 - Window snapping, shortcuts and other window settings take hold at once even when your programs use up all of Linux's file watchers. Before, such a session kept them as they were at login.
 - Minimizing a window no longer ends the session on a machine without OpenGL, such as some virtual machines.
 - Of two settings changed right after each other, the first could be left standing.

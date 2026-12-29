@@ -117,6 +117,16 @@ class simple_decoration_node_t : public wf::scene::node_t, public wf::pointer_in
         bool drawn_square = false;
     } titlebar_texture;
 
+  public:
+    void set_tool_bar_joined(bool joined)
+    {
+        theme.set_tool_bar_joined(joined);
+        titlebar_texture.tex = {};
+        wf::scene::damage_node(shared_from_this(), get_bounding_box());
+    }
+
+  private:
+
     struct shadow_piece_t
     {
         wf::owned_texture_t tex;
@@ -1171,6 +1181,12 @@ wf::simple_decorator_t::simple_decorator_t(wayfire_toplevel_view view, bool tool
     {
         inner_rim = std::make_shared<inner_rim_node_t>(deco);
         wf::scene::add_front(view->get_surface_root_node(), inner_rim);
+    }
+
+    if (!tool_bar_joined && deco->theme.get_tool_bar_top())
+    {
+        tool_bar_watch = std::make_unique<tool_bar_watch_t>(view, *deco->theme.get_tool_bar_top(),
+            [this] (bool joined) { deco->set_tool_bar_joined(joined); });
     }
 
     if (deco->theme.get_bottom_corner_radius() > 0)

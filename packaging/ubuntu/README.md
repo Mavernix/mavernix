@@ -31,7 +31,7 @@ podman run --rm -v "$PWD:/src:ro" -v "$PWD/debs:/out" \
     docker.io/library/ubuntu:26.04 /src/packaging/ubuntu/build-debs /out
 ```
 
-Already-built dependency `.deb` files in `debs/` are reused across runs; only `mavernix` is rebuilt.
+The packages to install end up in `debs/`, and the `-dev` ones, which only building needs, in `debs/dev/`. Already-built dependencies in both are reused across runs; only `mavernix` is rebuilt.
 
 To build and launch the desktop in a throwaway VNC window instead:
 
@@ -51,5 +51,5 @@ Note that installing `wayfire`, `libwf-config1`, and `libwf-utils0t64` replaces 
 
 ### Notes
 
-- **Theme Installer sandbox:** Ubuntu 26.04 enables `kernel.apparmor_restrict_unprivileged_userns = 1`, which blocks `bubblewrap` by default. `import_theme.py` detects this and falls back to running without sandboxing. If you want sandboxing active, add a local `/etc/apparmor.d/bwrap` profile granting `userns`.
+- **Theme Installer sandbox:** Ubuntu 26.04 restricts unprivileged user namespaces (`kernel.apparmor_restrict_unprivileged_userns = 1`), but its `apparmor` package has a profile that lets `bubblewrap` use them (`/etc/apparmor.d/bwrap-userns-restrict`), so the sandbox works as installed. Without that profile, the Theme Installer says so and reads the installer without a sandbox.
 - **Removing:** `sudo apt remove mavernix` removes Mavernix (and leaves or lets `apt autoremove` clean up the rest; restore Ubuntu's `wayfire`/`libwf-config1`/`libwf-utils0t64` if desired with `sudo apt install wayfire=0.10.0-1 ...` or downgrade via `apt`).

@@ -14,7 +14,10 @@
     python setups.py app-name SETUP APP NAME         "" for the app's own
     python setups.py app-shown SETUP APP yes|no      in the application grid, in every setup
     python setups.py icon-theme SETUP KEY NAME       KEY of [icons]; "" for the theme's own
+    python setups.py part SETUP PART THEME           borrow a part from another theme; "" for the theme's own
     python setups.py icons-from SETUP OTHER          the icons and names the other setup has
+    python setups.py export-icons SETUP FILE [pictures]  only its apps' icons and names
+    python setups.py import-icons SETUP FILE         lays those of such a file over the setup's
     python setups.py export SETUP FILE [pictures]    the setup for others; with the user's own icon pictures
     python setups.py inspect FILE                    what such a file would add, before it does
     python setups.py import FILE TITLE               adds it (share_setups.py)
@@ -23,12 +26,17 @@ Each prints one JSON object: the list as it is afterwards,
 
     { "running": "sea-lion-dark", "setups": [ ... ], "created": NAME,
       "restart": whether the shell must start again to show it,
-      "exported": { "file", "notes" }, "offered": what `inspect` found }
+      "exported": { "file", "notes" }, "offered": what `inspect` found,
+      "icons_added": { "icons", "names", "notes" } }
 
 or { "problem": "what went wrong" }. A change is written to the setup's
 choices file, which the shell watches; mavernix-switch makes another run.
+What every setup shares (user_choices.py) is read from and written to the file
+of the setup in use, which the others follow.
 """
 
+import functools
+import hashlib
 import json
 import os
 import re
@@ -38,15 +46,22 @@ import tomllib
 from pathlib import Path
 
 from features import changes_for, chosen_variant, load_features, unmet_need
-from settle_choices import read_table, state_path, write_table
-from share_setups import Problem, one_line, own_pictures, read_shared, try_out, write_shared
-from themes import find_theme
+from settle_choices import joined, read_table, state_path, write_table
+from share_setups import (Problem, one_line, own_pictures, read_icons, read_shared, try_out, write_icons, write_shared)
+from themes import PARTS, find_theme, read_theme, table_at
 from toml_text import toml_text
-from user_choices import (CONFIG_DIR, base_of, choices_path, desktop_names, find_desktop_config, held_choices_path,
-                          laid_over, load_desktop_config, read_config_file, settings_home, setup_config_path, setup_table,
-                          shared_part, user_config_dir, with_strings, without_shared)
+from user_choices import (CONFIG_DIR, base_of, borrowed_parts, choices_path, desktop_names, find_desktop_config,
+                          held_choices_path, is_shared, laid_over, load_desktop_config, read_config_file, settings_home,
+                          setup_config_path, setup_table, shared_part, user_config_dir, with_strings, without_shared)
 
 LONGEST_STRING = 60
+# The parts of [parts] as the window shows them.
+PART_TEXTS = {
+    "window_buttons": ("Window Buttons", "The buttons that close, minimize and zoom a window."),
+    "dock": ("Dock", "Its shelf, the lights under running apps and the trash. The apps’ icons stay."),
+    "menu_bar": ("Menu Bar", "The bar at the top of the screen and its status icons."),
+    "menus": ("Menus", "What opens from the menu bar, the Dock and the desktop."),
+}
 ICON_THEME_KEYS = ("programs", "dock_and_menu_bar")
 # What a new setup can start as, by the features' `usual_from`.
 VERSIONS = [f"10.{number}" for number in range(5, 15)]
@@ -65,6 +80,16 @@ def held_choices(setup):
     if held is None:
         raise Problem(f"{path} is damaged. Repair or delete it, then try again.")
     return held
+
+
+def with_running_shared(setup, held):
+    """`held`, a setup's changes, with what every setup shares as it is in
+    the one in use: the setup's own file has that only once it is used."""
+    path = find_desktop_config(running_desktop()) if running_desktop() else None
+    if path is None or setup_config_path(path).stem == setup:
+        return held
+    shared = read_table(held_choices_path(path))
+    return held if shared is None else joined(without_shared(held), shared_part(shared))
 
 
 def neutral_strings():
@@ -107,9 +132,8 @@ def first_color(*fills):
 
 def preview(config):
     """What the little picture of a desktop is drawn from."""
-    folder = find_theme(config["theme"])
-    with open(folder / "theme.toml", "rb") as file:
-        theme = tomllib.load(file)
+    folder = find_theme(config["theme"], borrowed_parts(config))
+    theme = read_theme(folder)
     background = theme.get("desktop", {}).get("background", {})
     picture = config.get("desktop", {}).get("picture", "")
     if picture and (folder / picture).is_file():
@@ -117,7 +141,6 @@ def preview(config):
     panel = theme.get("panel", {})
     frame = theme.get("window", {})
     shelf = theme.get("dock", {}).get("shelf", {})
-    buttons = [frame.get("buttons", {}).get(name, {}).get("normal") for name in ("close", "minimize", "maximize")]
     on_left = config.get("window", {}).get("button_side") == "left"
     return {
         "theme_directory": str(folder),
@@ -126,7 +149,7 @@ def preview(config):
         "panel_text": panel.get("text_color", "#202020"),
         "window": theme.get("controls", {}).get("base_color", "#ffffff"),
         "title_bar": frame.get("titlebar", {}).get("background", {}),
-        "buttons": [button for button in (buttons if on_left else buttons[::-1]) if button],
+        "buttons": button_fills(theme, on_left),
         "buttons_left": on_left,
         "dock": first_color(shelf.get("surface"), shelf.get("background")),
         "icons": preview_icons(folder, theme.get("icons", {}).get("theme", "")),
@@ -148,15 +171,79 @@ def theme_note(config):
 
 
 def theme_tables(config):
-    with open(find_theme(config["theme"]) / "theme.toml", "rb") as file:
-        return tomllib.load(file)
+    return read_theme(find_theme(config["theme"], borrowed_parts(config)))
 
 
-def describe(setup, desktops, features, neutral):
+def lending_themes():
+    """{theme: title}: the themes parts can be borrowed from, each named as
+    the setup it comes with."""
+    themes = {}
+    for desktop in desktop_names():
+        path = find_desktop_config(desktop)
+        theme = load_desktop_config(path)["theme"]
+        if theme != "plain" and setup_config_path(path).stem == desktop and is_base(path):
+            themes.setdefault(theme, setup_table(path).get("title") or readable(desktop))
+    return themes
+
+
+def button_fills(theme, on_left):
+    """The three window buttons from left to right."""
+    table = table_at(theme, PARTS["window_buttons"]) or {}
+    fills = [table.get(name, {}).get("normal") for name in ("close", "minimize", "maximize")]
+    return [fill for fill in (fills if on_left else fills[::-1]) if fill]
+
+
+@functools.cache
+def part_look(part, theme_name, on_left):
+    """What the picture of a theme's part is drawn from; None if it has none."""
+    folder = find_theme(theme_name)
+    theme = read_theme(folder)
+    table = table_at(theme, PARTS[part])
+    if table is None:
+        return None
+    look = {"theme_directory": str(folder)}
+    if part == "window_buttons":
+        look.update(fills=button_fills(theme, on_left), size=table.get("size", [16, 16]), spacing=table.get("spacing", 4))
+    elif part == "dock":
+        shelf = table.get("shelf", {})
+        background = shelf.get("background")
+        look.update(slab=shelf.get("shape") == "slab", color=first_color(shelf.get("surface"), background),
+                    radius=background.get("radius", 0) if isinstance(background, dict) else 0)
+    elif part == "menu_bar":
+        look.update(background=table.get("background", {}), text_color=table.get("text_color", "#202020"))
+    elif part == "menus":
+        look.update(color=first_color(table.get("background")), radius=table.get("corner_radius", 0),
+                    text_color=table.get("text_color", "#202020"), highlight=table.get("highlight", {}),
+                    highlight_text_color=table.get("highlight_text_color", "#ffffff"))
+    return look
+
+
+def described_parts(config, original, lenders):
+    """What the setup can borrow, from where, and a picture of each."""
+    def lender_of(config, part):
+        parts = config.get("parts")
+        lender = parts.get(part, "") if isinstance(parts, dict) else ""
+        return lender if lender in lenders and lender != config["theme"] else ""
+
+    on_left = config.get("window", {}).get("button_side") == "left"
+    shown = []
+    for part, (title, summary) in PART_TEXTS.items():
+        choices = []
+        for lender in ["", *sorted((name for name in lenders if name != config["theme"]), key=lenders.get)]:
+            wanted = borrowed_parts({**config, "parts": {part: lender}})
+            look = part_look(part, wanted.get(part) or config["theme"], on_left)
+            if look is not None:
+                choices.append({"name": lender, "title": lenders.get(lender, ""), **look})
+        shown.append({"name": part, "title": title, "summary": summary, "chosen": lender_of(config, part),
+                      "original": lender_of(original, part), "choices": choices})
+    return shown
+
+
+def describe(setup, desktops, features, neutral, lenders):
     config_path = find_desktop_config(setup)
     original = load_desktop_config(config_path)
     held = read_table(held_choices_path(config_path))
-    config = laid_over(original, held or {})
+    config = laid_over(original, with_running_shared(setup, held or {}))
     table = setup_table(config_path)
 
     theme = theme_tables(config)
@@ -168,6 +255,8 @@ def describe(setup, desktops, features, neutral):
             "summary": feature["summary"],
             "area": feature["area"],
             "since": feature["since"],
+            # Picked for one setup, it holds in all.
+            "shared": any(shared_part(variant.get("set", {})) for variant in feature["variants"].values()),
             "chosen": chosen_variant(name, feature, config),
             "original": chosen_variant(name, feature, original),
             "variants": [{"name": key, "title": variant["title"], "summary": variant.get("summary", ""),
@@ -210,6 +299,7 @@ def describe(setup, desktops, features, neutral):
         "appearances": appearances,
         "preview": preview(config),
         "features": shown,
+        "parts": described_parts(config, original, lenders),
         "strings": strings,
         "app_icons": chosen_texts(config, "app_icons"),
         "app_names": chosen_texts(config, "app_names"),
@@ -222,7 +312,7 @@ def describe(setup, desktops, features, neutral):
         "font": config.get("fonts", {}).get("family", "") if isinstance(config.get("fonts", {}), dict) else "",
         "original_font": (original.get("fonts", {}).get("family", "")
                           if isinstance(original.get("fonts", {}), dict) else ""),
-        "theme_dir": str(find_theme(config.get("theme", "")) or "") if config.get("theme") else "",
+        "theme_dir": str(find_theme(config["theme"], borrowed_parts(config)) or "") if config.get("theme") else "",
     }
 
 
@@ -243,6 +333,7 @@ def running_desktop():
 def listed():
     features = load_features()
     neutral = neutral_strings()
+    lenders = lending_themes()
     # A setup's desktops: itself and its other appearances.
     members = {}
     for desktop in desktop_names():
@@ -250,7 +341,7 @@ def listed():
     setups = []
     for setup, desktops in members.items():
         try:
-            setups.append(describe(setup, desktops, features, neutral))
+            setups.append(describe(setup, desktops, features, neutral, lenders))
         except (OSError, ValueError, SystemExit) as error:
             print(f"setups: leaving out {setup}: {error}", file=sys.stderr)
     # The plain desktop is for the time before the first import.
@@ -287,16 +378,25 @@ def known(setup):
 
 
 def change(setup, changes):
-    """Lays `changes`, by table and key, over what the user chose."""
-    path = choices_path(find_desktop_config(setup))
-    write_table(path, laid_over(held_choices(setup), changes))
+    """Lays `changes`, by table and key, over what the user chose; what every
+    setup shares in the one in use, from where the others take it over."""
+    shared = {table: {key: value for key, value in keys.items() if is_shared(table, key)}
+              for table, keys in changes.items()}
+    own = {table: {key: value for key, value in keys.items() if not is_shared(table, key)}
+           for table, keys in changes.items()}
+    running = find_desktop_config(running_desktop()) if running_desktop() else None
+    for name, part in ((setup_config_path(running).stem if running else setup, shared), (setup, own)):
+        part = {table: keys for table, keys in part.items() if keys}
+        if part:
+            write_table(choices_path(find_desktop_config(name)), laid_over(held_choices(name), part))
 
 
 def pick(setup, feature_name, variant):
     feature = load_features().get(feature_name)
     if feature is None or variant not in feature["variants"]:
         raise Problem("This choice is not available any more.")
-    config = laid_over(load_desktop_config(find_desktop_config(known(setup))), held_choices(setup))
+    config = laid_over(load_desktop_config(find_desktop_config(known(setup))),
+                       with_running_shared(setup, held_choices(setup)))
     reason = unmet_need(feature["variants"][variant], theme_tables(config), config, load_features())
     if reason:
         raise Problem(with_strings(reason, config.get("strings", {})))
@@ -394,10 +494,8 @@ def set_app_name(setup, app, name):
 
 
 def set_app_shown(setup, app, shown):
-    # In the file of the setup in use: the others take it over from there.
-    name = running_desktop() or known(setup)
     hidden = [one for one in hidden_apps() if one != app] + ([] if shown == "yes" else [app])
-    change(name, {"app_grid": {"hidden": hidden}})
+    change(known(setup), {"app_grid": {"hidden": hidden}})
 
 
 def set_font(setup, family):
@@ -431,6 +529,25 @@ def set_icon_theme(setup, key, name):
     write_table(choices_path(find_desktop_config(setup)), held)
 
 
+def set_part(setup, part, theme):
+    if part not in PARTS:
+        raise Problem(f"There is no part called “{part}”.")
+    if theme and theme not in lending_themes():
+        raise Problem("That theme is not installed any more.")
+    held = held_choices(known(setup))
+    original = load_desktop_config(find_desktop_config(setup))
+    if theme == original["theme"]:
+        theme = ""
+    parts = dict(held["parts"]) if isinstance(held.get("parts"), dict) else {}
+    parts.pop(part, None)
+    if theme != original.get("parts", {}).get(part, ""):
+        parts[part] = theme
+    held.pop("parts", None)
+    if parts:
+        held["parts"] = parts
+    write_table(choices_path(find_desktop_config(setup)), held)
+
+
 def icons_from(setup, other):
     """The other setup's icons and names in place of this one's. They are
     copied: what is changed in one later stays there."""
@@ -450,7 +567,9 @@ def export(setup, file_name, pictures=""):
     """Writes the setup as a file for others: what it changes about the
     desktop its theme comes with, and the user's changes on top."""
     path = find_desktop_config(known(setup))
-    held = without_shared(held_choices(setup))
+    # Habits too, as far as they may go along (PORTABLE): the Dock's
+    # magnification is part of what somebody shares. The rest stays here.
+    held = with_running_shared(setup, held_choices(setup))
     layers, behaves_as = [], ""
     base = path
     while not is_base(base):
@@ -475,6 +594,35 @@ def export(setup, file_name, pictures=""):
     notes = write_shared(file_name, about, settings, chosen_texts(config, "app_icons"), chosen_texts(config, "app_names"),
                          strings, pictures == "pictures")
     return {"exported": {"file": file_name, "notes": notes}}
+
+
+def export_icons(setup, file_name, pictures=""):
+    path = find_desktop_config(known(setup))
+    config = laid_over(load_desktop_config(path), held_choices(setup))
+    icons, names = chosen_texts(config, "app_icons"), chosen_texts(config, "app_names")
+    if not icons and not names:
+        raise Problem("No app has an icon or a name of its own here yet.")
+    title = setup_table(path).get("title") or readable(setup)
+    return {"exported": {"file": file_name,
+                         "notes": write_icons(file_name, title, icons, names, pictures == "pictures")}}
+
+
+def import_icons(setup, file_name):
+    """Lays the icons and names of a file over the setup's own."""
+    found = read_icons(file_name)
+    # First, so that a damaged choices file ends it before anything is written.
+    held_choices(known(setup))
+    folder = pictures_dir() / setup
+    copies = {}
+    for picture, data in found["pictures"].items():
+        # By what is in it: the same file twice adds nothing.
+        copies[picture] = folder / (hashlib.sha256(data).hexdigest()[:20] + Path(picture).suffix.lower())
+        folder.mkdir(parents=True, exist_ok=True)
+        copies[picture].write_bytes(data)
+    icons = {app: str(copies.get(icon, icon)) for app, icon in found["app_icons"].items()}
+    changes = {"app_icons": icons, "app_names": found["app_names"]}
+    change(setup, changes)
+    return {"icons_added": {"icons": len(icons), "names": len(found["app_names"]), "notes": found["notes"]}}
 
 
 def inspect(file_name):
@@ -605,11 +753,12 @@ def remove(setup):
 COMMANDS = {"list": (listed, 0), "pick": (pick, 3), "strings": (set_strings, 2), "load-strings": (load_strings, 2),
             "save-strings": (save_strings, 2), "reset": (reset, 1), "create": (create, 2, 3),
             "copy": (copy, 2), "remove": (remove, 1), "app-icon": (set_app_icon, 3), "app-name": (set_app_name, 3),
-            "app-shown": (set_app_shown, 3), "icon-theme": (set_icon_theme, 3), "icons-from": (icons_from, 2),
-            "font": (set_font, 2),
-            "export": (export, 2, 3), "inspect": (inspect, 1), "import": (import_setup, 2)}
+            "app-shown": (set_app_shown, 3), "icon-theme": (set_icon_theme, 3), "part": (set_part, 3),
+            "icons-from": (icons_from, 2), "font": (set_font, 2),
+            "export": (export, 2, 3), "inspect": (inspect, 1), "import": (import_setup, 2),
+            "export-icons": (export_icons, 2, 3), "import-icons": (import_icons, 2)}
 # Read only as the shell starts: the config's texts, and a setup's own values.
-NEED_RESTART = {"strings", "load-strings", "reset", "icon-theme", "font"}
+NEED_RESTART = {"strings", "load-strings", "reset", "icon-theme", "part", "font"}
 
 
 def main(arguments):

@@ -259,6 +259,17 @@ surface = ["#ffffffba", "#d7d7d7a6", "#aaaaaa8f"]
 face = ["#9c9c9ccc", "#d2d2d2db"]
 line = "#ffffffa6"
 
+# Optional: a picture on the surface instead of its colours, stretched from
+# end to end and from the back edge to the front one.
+surface_image = "images/dock-surface.png"
+
+# Optional: draws the shelf in perspective, with sharp corners. The back edge is
+# 1 / (1 + perspective * height) as wide as the front one, so a long dock's ends
+# lean more than a short one's. slant and the corner sizes are not used then,
+# and the surface reaches down to the bottom, under the face and the line.
+perspective = 0.00096
+front_image = "images/dock-front.png"   # optional, with perspective: a picture instead of the face and the line
+
 # Optional thin dark rim just outside the slab.
 outline = "#0000001f"
 outline_width = 1

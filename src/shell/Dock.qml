@@ -12,6 +12,7 @@ import Quickshell.Io
 import Shell.Native
 import "ApplicationEntry.js" as ApplicationEntry
 import "DockLayout.js" as DockLayout
+import "SlabGeometry.js" as SlabGeometry
 import "DroppedFiles.js" as DroppedFiles
 import "StartProgram.js" as StartProgram
 import "ThemeValues.js" as ThemeValues
@@ -111,7 +112,9 @@ PanelWindow {
             height: dock.visible && dock.sunk < 1 ? Math.round(dock.shelfHeight) : 0,
             opacity: dock.choices.value("dock", "window_reflection_opacity") ?? 0.35,
             compression: dock.choices.value("dock", "window_reflection_compression") ?? 0.32,
-            slant: dock.looks.shelf.slant ?? 0.6,
+            slant: dock.shelfIsSlab
+                ? SlabGeometry.endSlant(dock.looks.shelf, dock.shelfEdges.right - dock.shelfEdges.left, dock.shelfHeight)
+                : 0.6,
             // A whole number: the compositor reads it as one.
             face: Math.round((dock.looks.shelf.face_height ?? 3) + (dock.looks.shelf.line_height ?? 1))
         })
@@ -1463,6 +1466,7 @@ PanelWindow {
     Component {
         id: slabShelf
         SlabShelf {
+            themeDirectory: dock.themeDirectory
             surfaceOpacity: dock.shelfOpacity
             looks: Object.assign({}, dock.looks.shelf, {
                 back_outline: dock.choices.value("dock", "rear_outline") ?? dock.looks.shelf.back_outline ?? true

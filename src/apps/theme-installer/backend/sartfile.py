@@ -18,6 +18,11 @@ unnamed pictures (window frame pieces, textures, glyphs). The layout is the
                          12-byte picture header per picture
     Picture data
 
+In Mac OS X 10.6's file an entry's type and count are followed by two more
+numbers (u32 each: the first picture's length or a leftover, and the length of
+all its pictures together), so its picture headers start 8 bytes later. Its
+pixels are stored as ARGB instead of BGRA.
+
 An entry holds the same picture in one or more forms:
 
     type 1   two bitmaps: normal size, then double size (Retina)
@@ -33,8 +38,11 @@ from pathlib import Path
 
 from PIL import Image
 
+from artfile import picture_from_argb
+
 HEADER = struct.Struct("<HHI")
 ENTRY_HEADER = struct.Struct("<HH")
+OLD_ENTRY_HEADER = struct.Struct("<HHII")     # 10.6
 
 # width (u16), height (u16), data length in bytes (u32), data offset from the
 # start of the picture data area (u32).
@@ -53,8 +61,11 @@ def fail(message):
     sys.exit(f"sartfile: {message}")
 
 
-def bitmap_from(pixel_bytes, width, height):
-    """Turns raw pixels into a picture: premultiplied BGRA, as in ArtFile.bin."""
+def bitmap_from(pixel_bytes, width, height, alpha_first):
+    """Turns raw pixels into a picture: premultiplied BGRA, as in ArtFile.bin,
+    or premultiplied ARGB in 10.6's file."""
+    if alpha_first:
+        return picture_from_argb(pixel_bytes, (width, height))
     return Image.frombytes("RGBa", (width, height), pixel_bytes, "raw", "BGRa").convert("RGBA")
 
 
@@ -67,6 +78,14 @@ def suffix_for(entry_type, picture_position, bitmap_count):
     return "2x" if bitmap_count > 1 and bitmap_position == bitmap_count - 1 else "1x"
 
 
+def entry_header_size(data, entry_offsets):
+    """How long the header of an entry is, from how far apart the first two are."""
+    _entry_type, picture_count = ENTRY_HEADER.unpack_from(data, entry_offsets[0])
+    distance = entry_offsets[1] - entry_offsets[0]
+    old = OLD_ENTRY_HEADER.size + picture_count * PICTURE_HEADER.size
+    return OLD_ENTRY_HEADER.size if distance == old else ENTRY_HEADER.size
+
+
 def decode(sart_file_path, output_dir):
     """Writes every picture plus index.json. Returns the number of entries."""
     data = sart_file_path.read_bytes()
@@ -76,6 +95,8 @@ def decode(sart_file_path, output_dir):
         fail(f"{sart_file_path.name} has version {version}; only {EXPECTED_VERSION} is understood")
 
     entry_offsets = struct.unpack_from(f"<{entry_count}I", data, HEADER.size)
+
+    header_size = entry_header_size(data, entry_offsets)
 
     output_dir.mkdir(parents=True, exist_ok=True)
     index = []
@@ -90,7 +111,7 @@ def decode(sart_file_path, output_dir):
 
         for picture_position in range(picture_count):
             width, height, length, offset = PICTURE_HEADER.unpack_from(
-                data, entry_offset + ENTRY_HEADER.size + picture_position * PICTURE_HEADER.size
+                data, entry_offset + header_size + picture_position * PICTURE_HEADER.size
             )
             start = picture_data_offset + offset
             picture_bytes = data[start:start + length]
@@ -106,7 +127,7 @@ def decode(sart_file_path, output_dir):
                         f"{width}x{height} bitmap"
                     )
                 file_name = f"{entry_number:03d}-{suffix}.png"
-                bitmap_from(picture_bytes, width, height).save(output_dir / file_name)
+                bitmap_from(picture_bytes, width, height, header_size == OLD_ENTRY_HEADER.size).save(output_dir / file_name)
 
             # For a PDF, width and height are its drawing size in points.
             pictures.append({"file": file_name, "width": width, "height": height})

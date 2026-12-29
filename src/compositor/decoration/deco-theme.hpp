@@ -75,6 +75,7 @@ class decoration_theme_t
     int get_rim_corner_height() const;
     /** A tool bar right under the title bar takes the theme's "joined" look. */
     void set_tool_bar_joined(bool joined);
+    const std::optional<themed::tool_bar_top_t>& get_tool_bar_top() const;
 
     /** @return The radius of the window's bottom corners, in logical pixels (0: square). */
     double get_bottom_corner_radius() const;

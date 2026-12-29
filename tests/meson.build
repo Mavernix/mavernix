@@ -27,6 +27,7 @@ tests = {
     },
     'keyboard': {
         'sources': [
+            test_sources / 'apps/settings/command-text.cpp',
             test_sources / 'apps/settings/shortcut-keys.cpp',
             test_sources / 'apps/settings/keyboard-layouts.cpp',
         ],

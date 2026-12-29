@@ -65,8 +65,12 @@ STAGES = [
     ("cursors", "Drawing the mouse pointers", 2),
     ("sounds", "Converting the sounds", 2),
     ("dark", "Building the dark theme", 3),
+    ("double-size", "Enlarging pictures for dense screens", 2),
     ("install", "Installing", 2),
 ]
+
+# The others are there when the look has a [[make]] step in them.
+STAGES_OF_EVERY_LOOK = {"open", "unpack", "decode", "install"}
 
 # What the import needs on this machine: (program, Arch package, what for).
 REQUIRED_PROGRAMS = [
@@ -88,6 +92,9 @@ THEME_SPACE_BYTES = 500_000_000
 # How many images' lists of files are kept (listings/), so that the import
 # does not read an image again only to list it.
 KEPT_LISTINGS = 4
+
+# Counted up when list_image finds more in an image than it did.
+LISTING_VERSION = 2
 
 # The least time between two progress reports.
 REPORT_INTERVAL_S = 0.2
@@ -126,8 +133,11 @@ class Report:
             self.log.write(f"{stamp} {line}\n")
         self.log.flush()
 
-    def plan(self):
-        self.send(event="plan", stages=[{"id": i, "label": label, "weight": w} for i, label, w in STAGES])
+    def plan(self, look=None):
+        """The stages to come; for a known look, without those it does not have."""
+        made = {step["stage"] for step in look["make"]} if look else None
+        self.send(event="plan", stages=[{"id": i, "label": label, "weight": w} for i, label, w in STAGES
+                                        if made is None or i in made or i in STAGES_OF_EVERY_LOOK])
 
     def stage(self, stage_id):
         self.part_range = (0.0, 1.0)
@@ -218,10 +228,10 @@ def holds(paths, suffix):
 def look_image(source, look):
     """The image of `look`'s installer in SOURCE: SOURCE, or the image inside
     a program folder."""
-    return source / look["inside_program"] if source.is_dir() else source
+    return source / look.get("inside_program", "") if source.is_dir() else source
 
 
-def identify(source, list_image=installer_image.list_archive):
+def identify(source, list_image=installer_image.list_image):
     """The id of the look whose installer SOURCE is. Reads only the image's
     list of files (with `list_image`)."""
     source = Path(source)
@@ -252,7 +262,7 @@ def identify(source, list_image=installer_image.list_archive):
         if not image.is_file():
             continue
         paths = get_paths(image)
-        if holds(paths, look["wrapped_in"]):
+        if "wrapped_in" in look and holds(paths, look["wrapped_in"]):
             wrapped_matches.append((look_id, look, paths))
 
     if len(wrapped_matches) == 1:
@@ -293,7 +303,7 @@ def listing_file(image):
     path, size and time of change, so a changed image is listed anew."""
     image = Path(image).resolve()
     status = image.stat()
-    key = f"{image}\0{status.st_size}\0{status.st_mtime_ns}"
+    key = f"{LISTING_VERSION}\0{image}\0{status.st_size}\0{status.st_mtime_ns}"
     return listings_dir() / (hashlib.sha256(key.encode(errors="surrogateescape")).hexdigest() + ".json")
 
 
@@ -305,7 +315,7 @@ def known_listing(image):
     """The kept list of files of `image`, or None."""
     try:
         with open(listing_file(image)) as file:
-            return [installer_image.Member(path, size) for path, size in json.load(file)]
+            return [installer_image.Member(*member) for member in json.load(file)]
     except (OSError, ValueError):
         return None
 
@@ -324,7 +334,7 @@ def keep_listing(image, members):
     folder.mkdir(parents=True, exist_ok=True)
     target = listing_file(image)
     partial = target.with_suffix(".partial")
-    partial.write_text(json.dumps([[member.path, member.size] for member in members]))
+    partial.write_text(json.dumps([[member.path, member.size, member.archive_type] for member in members]))
     partial.rename(target)
     for old in sorted(folder.glob("*.json"), key=lambda path: path.stat().st_mtime_ns, reverse=True)[KEPT_LISTINGS:]:
         old.unlink(missing_ok=True)
@@ -389,7 +399,7 @@ def unpack(archive, parts, work, look_dir, report, check, look=None):
         else:
             copies.update(installer_image.copy_members(src_arch, arch_members, work / "parts", report))
 
-    for nested_name in ("InstallESD.dmg", "BaseSystem.dmg"):
+    for nested_name in {Path((look or {}).get("wrapped_in", "InstallESD.dmg")).name, "BaseSystem.dmg"}:
         nested = work / nested_name
         if nested.exists():
             nested.unlink()
@@ -403,12 +413,13 @@ def unpack(archive, parts, work, look_dir, report, check, look=None):
         want_files = list(files.get(name, {}))
         if want_files:
             report.detail(f"Taking the theme's files from {part_file.name}")
-            if name == "BaseSystem":
+            if part_file.suffix == ".dmg":
                 installer_image.take_files_from_base_system(part_file, want_files, root, report)
             else:
                 installer_image.take_files_from_package(part_file, want_files, root, report)
             if check:
-                differing += installer_image.differing_files(files.get(name, {}), root)
+                differing += installer_image.differing_files(
+                    files.get(name, {}), root, (look or {}).get("source", "the installer"))
         part_file.unlink()
         done += sizes[name]
     shutil.rmtree(work / "parts", ignore_errors=True)
@@ -661,7 +672,7 @@ def identify_outside(source):
     answer = json.loads(answer)
     for image, members in answer.pop("listings", {}).items():
         try:
-            keep_listing(image, [installer_image.Member(path, size) for path, size in members])
+            keep_listing(image, [installer_image.Member(*member) for member in members])
         except OSError as problem:
             print(f"import_theme: could not keep the list of files of {image}: {problem}", file=sys.stderr)
     return answer
@@ -673,8 +684,8 @@ def identify_inside(source):
     listings = {}
 
     def list_image(image):
-        members = installer_image.list_archive(image)
-        listings[str(Path(image).resolve())] = [[member.path, member.size] for member in members]
+        members = installer_image.list_image(image)
+        listings[str(Path(image).resolve())] = [[member.path, member.size, member.archive_type] for member in members]
         return members
 
     try:
@@ -704,6 +715,7 @@ def import_installer(source, report):
         if "problem" in identified:
             raise InstallerProblem(identified["problem"])
         look = read_looks()[identified["look"]]
+        report.plan(look)
         if not relay_inside(["build", source, work, staging, look["folder"]], [work, staging],
                             [source, listings_dir()], report):
             return False

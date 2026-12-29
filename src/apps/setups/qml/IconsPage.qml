@@ -293,6 +293,23 @@ Item {
         }
     }
 
+    Row {
+        anchors { right: parent.right; rightMargin: page.window.buttonMargin - 20; verticalCenter: from.verticalCenter }
+        spacing: page.window.buttonGap
+        ThemedButton {
+            window: page.window
+            enabled: !setups.busy
+            text: page.window.word("icons_import", "Import Icons…")
+            onClicked: page.window.chooseIcons()
+        }
+        ThemedButton {
+            window: page.window
+            enabled: !setups.busy && Object.keys(page.icons).length + Object.keys(page.names).length > 0
+            text: page.window.word("icons_export", "Export Icons…")
+            onClicked: page.window.asking = "export-icons"
+        }
+    }
+
     Platform.FileDialog {
         id: openPicture
         title: page.window.word("picture_title", "Choose a Picture")

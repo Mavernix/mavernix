@@ -13,7 +13,7 @@ Item {
     required property var window
     readonly property var setup: window.chosen
 
-    // "all", "changed", "icons", "words", or a part of the desktop.
+    // "all", "changed", "parts", "icons", "words", "look", or a part of the desktop.
     property string shown: "all"
     property string wanted: ""
     // The feature explained under the list.
@@ -42,6 +42,8 @@ Item {
             { name: "", title: "", count: 0 },
             ...areas.map(area => ({ name: area, title: area, count: count(features.filter(one => one.area === area)) })),
             { name: "", title: "", count: 0 },
+            { name: "parts", title: window.word("parts", "Parts"),
+              count: (setup?.parts ?? []).filter(isChanged).length },
             { name: "icons", title: window.word("icons", "Icons"), count: changedPrograms },
             { name: "words", title: window.word("words", "Words"), count: 0 },
             { name: "look", title: window.word("look", "Look & Login"),
@@ -209,6 +211,7 @@ Item {
         anchors { left: side.right; leftMargin: 14; right: parent.right; rightMargin: 20; top: parent.top; bottom: parent.bottom }
         anchors { topMargin: 14; bottomMargin: 10 }
         readonly property bool showsWords: page.shown === "words" && page.wanted === ""
+        readonly property bool showsParts: page.shown === "parts" && page.wanted === ""
         // The field searches the programs there.
         readonly property bool showsIcons: page.shown === "icons"
         readonly property bool showsLook: page.shown === "look" && page.wanted === ""
@@ -234,7 +237,7 @@ Item {
         Well {
             id: well
             anchors { top: search.bottom; topMargin: 10; bottom: about.top; bottomMargin: 8; left: parent.left; right: parent.right }
-            visible: !main.showsWords && !main.showsIcons && !main.showsLook
+            visible: !main.showsWords && !main.showsIcons && !main.showsParts && !main.showsLook
             window: page.window
 
             ListView {
@@ -335,7 +338,7 @@ Item {
             id: about
             anchors { bottom: buttons.top; bottomMargin: 6; left: parent.left; right: parent.right }
             height: 52
-            visible: !main.showsWords && !main.showsIcons && !main.showsLook && page.explainedFeature !== null
+            visible: !main.showsWords && !main.showsIcons && !main.showsParts && !main.showsLook && page.explainedFeature !== null
             readonly property var feature: page.explainedFeature
             readonly property var held: feature?.variants.find(one => one.name === feature.chosen)
             readonly property var original: feature?.variants.find(one => one.name === feature.original)
@@ -355,6 +358,7 @@ Item {
                 text: [
                     about.held?.blocked || about.feature?.variants.find(one => one.blocked)?.blocked || "",
                     about.held?.summary || about.feature?.summary || "",
+                    about.feature?.shared ? page.window.word("in_every_setup", "The same in every setup.") : "",
                     about.held?.since ? page.window.word("since", "As in %1.").arg(about.held.since) : "",
                     about.original !== undefined && page.isChanged(about.feature)
                         ? page.window.word("originally", "Originally: %1.").arg(about.original.title) : ""
@@ -375,6 +379,13 @@ Item {
         WordsPage {
             anchors { top: search.bottom; topMargin: 10; bottom: buttons.top; bottomMargin: 8; left: parent.left; right: parent.right }
             visible: main.showsWords
+            setup: page.setup
+            window: page.window
+        }
+
+        PartsPage {
+            anchors { top: search.bottom; topMargin: 10; bottom: buttons.top; bottomMargin: 8; left: parent.left; right: parent.right }
+            visible: main.showsParts
             setup: page.setup
             window: page.window
         }

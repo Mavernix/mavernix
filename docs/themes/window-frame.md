@@ -15,9 +15,11 @@ separator_inactive  = ["#00000020"]
 highlight           = ["#ffffff60"]
 highlight_inactive  = ["#ffffff40"]
 # Optional, and each falls back to the plain key if left out. These are for
-# windows whose program draws its own tool bar right under the title bar
-# (the desktop config's joined_tool_bar_apps lists them), so the title bar
-# and tool bar look like one piece.
+# windows with a tool bar right under the title bar, so the two look like one
+# piece. A window counts as one while its own top row has the first colour of
+# [controls.tool_bar], as in every Qt program with a tool bar on top; not if
+# that is the windows' own colour too. Programs that draw another tool bar are
+# listed in the desktop config's joined_tool_bar_apps.
 background_joined          = { gradient = ["#e8e8e8", "#d1d1d1"] }
 background_joined_inactive = { gradient = ["#f6f6f6", "#e8e8e8"] }
 separator_joined           = ["#00000000"]     # no line between bar and tool bar

@@ -61,6 +61,9 @@ Item {
     }
 
     component ListText: Text {
+        // What programs send is shown as it is: as rich text, a message could
+        // have a picture fetched from the network.
+        textFormat: Text.PlainText
         color: ThemeValues.color(list.looks.text_color ?? "#ffffff")
         font.family: list.theme.fonts.notification_list.family
         font.pixelSize: list.theme.fonts.notification_list.size

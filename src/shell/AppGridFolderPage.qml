@@ -19,11 +19,16 @@ Item {
 
     readonly property int columns: Math.max(1, Math.min(host.columns, Math.floor(width / host.scaledColumnPitch)))
     readonly property int rows: Math.ceil((folder?.entries.length ?? 0) / columns)
-    readonly property real wantedHeight: titleHeight + rows * host.scaledRowPitch
+    // With more programs than fit into this, they scroll.
+    property real mostHeight: Infinity
+    readonly property real wantedHeight: Math.min(mostHeight, titleHeight + rows * host.scaledRowPitch)
 
     implicitHeight: wantedHeight
 
     property string draggedId: ""
+
+    readonly property string folderId: folder?.id ?? ""
+    onFolderIdChanged: programs.contentY = 0
 
     AppGridFolderTitle {
         visible: page.showsTitle
@@ -36,39 +41,52 @@ Item {
         height: page.titleHeight
     }
 
-    Repeater {
-        model: page.folder?.entries ?? []
+    Flickable {
+        id: programs
+        y: page.titleHeight
+        width: page.width
+        height: page.height - y
+        contentHeight: page.rows * page.host.scaledRowPitch
+        interactive: contentHeight > height
+        // The wheel and a finger scroll; the mouse drags programs.
+        acceptedButtons: Qt.NoButton
+        boundsBehavior: Flickable.StopAtBounds
+        clip: interactive
 
-        AppGridCell {
-            id: cell
-            required property var modelData
-            required property int index
-            host: page.host
-            item: ({ id: modelData.id, entry: modelData })
-            lifted: page.draggedId === item.id
-            // As in the grid: a full row spans the page, a short one starts
-            // at the left.
-            x: (page.width - page.columns * width) / 2 + (index % page.columns) * width
-            y: page.titleHeight + Math.floor(index / page.columns) * height
+        Repeater {
+            model: page.folder?.entries ?? []
 
-            onChosen: page.host.start(modelData)
-            onMenuWanted: (screenX, screenY) => page.host.openMenu(modelData, screenX, screenY)
-            property point last
-            onDraggedTo: (screenX, screenY) => {
-                page.draggedId = item.id
-                last = Qt.point(screenX, screenY)
-                page.host.dragMoved(modelData, iconSource, screenX, screenY)
-            }
-            onDragGivenUp: {
-                page.draggedId = ""
-                page.host.dragGivenUp()
-            }
-            onDropped: {
-                page.draggedId = ""
-                const overDock = page.host.overDock
-                page.host.dragEnded()
-                if (!overDock) {
-                    page.drop(item.id, page.mapFromItem(null, last.x, last.y))
+            AppGridCell {
+                id: cell
+                required property var modelData
+                required property int index
+                host: page.host
+                item: ({ id: modelData.id, entry: modelData })
+                lifted: page.draggedId === item.id
+                // As in the grid: a full row spans the page, a short one starts
+                // at the left.
+                x: (page.width - page.columns * width) / 2 + (index % page.columns) * width
+                y: Math.floor(index / page.columns) * height
+
+                onChosen: page.host.start(modelData)
+                onMenuWanted: (screenX, screenY) => page.host.openMenu(modelData, screenX, screenY)
+                property point last
+                onDraggedTo: (screenX, screenY) => {
+                    page.draggedId = item.id
+                    last = Qt.point(screenX, screenY)
+                    page.host.dragMoved(modelData, iconSource, screenX, screenY)
+                }
+                onDragGivenUp: {
+                    page.draggedId = ""
+                    page.host.dragGivenUp()
+                }
+                onDropped: {
+                    page.draggedId = ""
+                    const overDock = page.host.overDock
+                    page.host.dragEnded()
+                    if (!overDock) {
+                        page.drop(item.id, page.mapFromItem(null, last.x, last.y))
+                    }
                 }
             }
         }
@@ -83,7 +101,7 @@ Item {
         }
         const column = Math.max(0, Math.min(columns - 1, Math.floor(
             (place.x - (width - columns * host.scaledColumnPitch) / 2) / host.scaledColumnPitch)))
-        const row = Math.max(0, Math.floor((place.y - titleHeight) / host.scaledRowPitch))
+        const row = Math.max(0, Math.floor((place.y - titleHeight + programs.contentY) / host.scaledRowPitch))
         const others = folder.entries.filter(entry => entry.id !== id)
         host.moveWithin(id, others[row * columns + column]?.id ?? "")
     }

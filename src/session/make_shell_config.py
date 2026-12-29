@@ -55,7 +55,8 @@ from features import load_features
 from make_wayfire_config import load_toml, system_keyboard
 from paths import EXTENSIONS_DIR
 from themes import find_theme, usable_icon_theme
-from user_choices import choices_path, default_desktop_path, desktop_names, load_desktop_config, with_strings, with_user_choices
+from user_choices import (borrowed_parts, choices_path, default_desktop_path, desktop_names, load_desktop_config,
+                          with_strings, with_user_choices)
 
 
 def user_details():
@@ -140,7 +141,7 @@ def main():
     config = with_strings(config, strings)
     if "theme" not in config:
         sys.exit(f"make_shell_config: {arguments.config} does not name a theme")
-    theme_dir = find_theme(config["theme"])
+    theme_dir = find_theme(config["theme"], borrowed_parts(config))
     theme = load_toml(theme_dir / "theme.toml")
     # The icon themes picked in Setups, Icons, each in the theme's place.
     picked_icons = config.get("icons", {})
@@ -167,7 +168,7 @@ def main():
         "default_desktop_file": str(default_desktop_path()),
         "user": user_details(),
         "features": with_strings(load_features(), config.get("strings", {})),
-        "extensions": found_extensions(config, theme_dir.name),
+        "extensions": found_extensions(config, config["theme"]),
         "extensions_file": str(arguments.output.resolve().with_name("extensions.json")),
     }
     # The shell writes that file but does not make folders.

@@ -21,6 +21,7 @@ On a fresh install it looks pretty plain, and that's on purpose. The fun starts 
 |---|---|---|
 | macOS 10.14 Mojave | Mojave, light and dark | supported |
 | OS X 10.9.5 Mavericks | Sea Lion, light and dark | supported |
+| Mac OS X 10.6 Snow Leopard | Snow Leopard | supported |
 | Mac OS X 10.3 Panther | | soon |
 | Mac OS 9 | | maybe.. |
 

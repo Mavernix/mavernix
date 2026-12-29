@@ -1,4 +1,4 @@
-"""Writes data read with tomllib back as TOML text.
+"""Reads TOML files, and writes such data back as TOML text.
 
 Python reads TOML but cannot write it. The session writes only what it has
 read itself (a theme laid over its base), so strings, numbers, booleans,
@@ -6,9 +6,29 @@ lists and tables are all it needs to handle.
 """
 
 import json
+import os
+import pickle
 import re
+import tomllib
 
 BARE_KEY = re.compile(r"^[A-Za-z0-9_-]+$")
+
+
+# What read_toml() has read, by path: which version of the file, and its data.
+already_read = {}
+
+
+def read_toml(path):
+    """The file's data, the caller's own to change. Parsed once while the file
+    stays as it is: listing the setups asks for the same few files thousands
+    of times, and parsing is slow."""
+    with open(path, "rb") as file:
+        found = os.fstat(file.fileno())
+        version = (found.st_dev, found.st_ino, found.st_size, found.st_mtime_ns, found.st_ctime_ns)
+        held = already_read.get(str(path))
+        if held is None or held[0] != version:
+            held = already_read[str(path)] = (version, pickle.dumps(tomllib.load(file)))
+    return pickle.loads(held[1])
 
 
 def key_text(key):

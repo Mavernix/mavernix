@@ -19,6 +19,9 @@ pictures it is a zip archive of that setup.toml and a folder icons/.
     [app_names]
     "firefox" = "Internet"
 
+The icons and names alone are such a file too, with `holds = "icons"` in
+place of a base and settings; it goes with any theme.
+
 A file comes from somebody else. So only settings listed here or belonging to
 a feature are taken, each checked; many others of a desktop config name
 programs to run. Everything is checked, and tried with the session's own
@@ -37,7 +40,7 @@ import zlib
 from pathlib import Path, PurePosixPath
 
 from features import VERSION, by_settings, load_features, unmet_need
-from themes import icon_theme_folders, theme_directory, theme_values, user_themes_dir
+from themes import PARTS, icon_theme_folders, theme_available, theme_directory, theme_values, user_themes_dir
 from toml_text import toml_text
 from user_choices import can_start, find_desktop_config, laid_over, load_desktop_config
 
@@ -51,7 +54,7 @@ LARGEST_ARCHIVE = 200_000_000
 MOST_PICTURES = 2000
 
 # The settings a setup's file may hold besides the features' own, by table:
-# "switch", "text", "texts" (a list), "picture" (one of a theme's), or the
+# "switch", "text", "texts" (a list), "picture" (one of a theme's), "theme" (its name), or the
 # least and the greatest number.
 # None that names a program, a file or something of this computer.
 PORTABLE = {
@@ -79,6 +82,7 @@ PORTABLE = {
     "icons": {"programs": "text", "dock_and_menu_bar": "text"},
     "interface": {"scroll_bars": "text"},
     "notifications": {"banner_seconds": (0, 3600)},
+    "parts": {part: "theme" for part in PARTS},
     "panel": {"translucent_menu_bar": "switch", "hidden": "texts"},
     "qt": {"use_theme": "switch"},
     "screenshot": {"flash": "switch"},
@@ -128,6 +132,8 @@ def fits(kind, value):
         return isinstance(value, str) and PLAIN_TEXT.fullmatch(value) is not None
     if kind == "texts":
         return isinstance(value, list) and len(value) <= 100 and all(fits("text", one) for one in value)
+    if kind == "theme":
+        return isinstance(value, str) and re.fullmatch(r"[A-Za-z0-9_-]{0,80}", value) is not None
     if kind == "picture":
         return isinstance(value, str) and not value.startswith("/") and ".." not in PurePosixPath(value).parts
     return is_plain_number(value) and kind[0] <= value <= kind[1]
@@ -208,7 +214,31 @@ def write_shared(file, about, settings, icons, names, strings, with_pictures):
                 kept.setdefault(table, {})[key] = value
     if strings:
         kept["strings"] = strings
+    chosen, pictures, lost = gathered_icons(icons, with_pictures)
+    write_file(file, "# A setup for Mavernix. Setups, Import… adds it.\n\n" + toml_text({
+        "format": FORMAT, **about, "settings": kept, "app_icons": chosen, "app_names": usable_names(names)}), pictures)
+    return notes + lost
 
+
+def write_icons(file, title, icons, names, with_pictures):
+    """Writes only the apps' icons and names; returns what did not go in."""
+    chosen, pictures, notes = gathered_icons(icons, with_pictures)
+    names = usable_names(names)
+    if not chosen and not names:
+        raise Problem("There is nothing to save without your own pictures.")
+    write_file(file, "# App icons for Mavernix. Setups, Icons, Import… adds them.\n\n" + toml_text({
+        "format": FORMAT, "holds": "icons", "title": title, "app_icons": chosen, "app_names": names}), pictures)
+    return notes
+
+
+def usable_names(names):
+    return {app: name for app, name in names.items() if name and APP_ID.fullmatch(app)}
+
+
+def gathered_icons(icons, with_pictures):
+    """The icon choices as a file has them, the pictures by their contents
+    ({data: name}), and what did not go in, as sentences."""
+    notes = []
     chosen, pictures = {}, {}
     missing = left = 0
     mine = own_pictures(icons)
@@ -239,11 +269,11 @@ def write_shared(file, about, settings, icons, names, strings, with_pictures):
     if left:
         notes.append(counted(left, "One app icon of your own was left out.", "{} app icons of your own were left out."))
     if len(pictures) > MOST_PICTURES or sum(map(len, pictures)) > LARGEST_ARCHIVE:
-        raise Problem("The app icons are too large for one file. Export the setup without them.")
+        raise Problem("The app icons are too large for one file. Export without your own pictures.")
+    return chosen, pictures, notes
 
-    text = "# A setup for Mavernix. Setups, Import… adds it.\n\n" + toml_text({
-        "format": FORMAT, **about, "settings": kept, "app_icons": chosen,
-        "app_names": {app: name for app, name in names.items() if name and APP_ID.fullmatch(app)}})
+
+def write_file(file, text, pictures):
     path = Path(file)
     fresh = path.with_name(f".{path.name}.{os.getpid()}.new")
     try:
@@ -259,16 +289,15 @@ def write_shared(file, about, settings, icons, names, strings, with_pictures):
         raise Problem(f"Could not write {path}: {error.strerror}.") from error
     finally:
         fresh.unlink(missing_ok=True)
-    return notes
 
 
 # --- In --------------------------------------------------------------------------
 
 
-def read_file(file):
+def read_file(file, icons_only=False):
     """The setup.toml's tables, and the pictures by their names in the archive."""
     path = Path(file)
-    not_one = f"{path.name} is not a setup for Mavernix."
+    not_one = f"{path.name} holds no app icons for Mavernix." if icons_only else f"{path.name} is not a setup for Mavernix."
     try:
         if not path.is_file():
             raise Problem(f"There is no file {path.name}.")
@@ -304,14 +333,20 @@ def read_file(file):
         # A broken archive, one with a password, or packed in another way.
         raise Problem(f"{path.name} is damaged or cannot be unpacked.") from error
     number = held.get("format")
-    if not isinstance(number, int) or isinstance(number, bool) or not isinstance(held.get("base"), str):
+    only_icons = held.get("holds") == "icons"
+    if not isinstance(number, int) or isinstance(number, bool) or not (only_icons or isinstance(held.get("base"), str)):
         raise Problem(not_one)
     if number > FORMAT:
-        raise Problem("This setup was made with a newer Mavernix. Update Mavernix, then try again.")
+        raise Problem("This file was made with a newer Mavernix. Update Mavernix, then try again.")
+    if only_icons and not icons_only:
+        raise Problem(f"{path.name} holds only app icons. Add it to a setup: Customize…, Icons, Import…")
     return held, pictures
 
 
 def read_entry(archive, entry, largest):
+    # Only as `export` and every common program pack; others fail in ways of their own.
+    if entry.compress_type not in (zipfile.ZIP_STORED, zipfile.ZIP_DEFLATED):
+        raise NotImplementedError(f"compression method {entry.compress_type}")
     # The size it claims may be wrong, so no more than that is ever unpacked.
     with archive.open(entry) as file:
         data = file.read(largest + 1)
@@ -374,6 +409,29 @@ def read_shared(file, known_strings):
                              "{} settings are not known here and are left out."))
     notes += missing_parts(settings, theme, below)
 
+    icons, names, pictures, lost = icons_and_names(held, archived)
+    notes += lost
+
+    return {
+        "title": one_line(held.get("title")) or "Imported Setup",
+        "description": one_line(held.get("description"), LONGEST_DESCRIPTION),
+        "base": base, "base_title": base_title, "behaves_as": behaves_as, "settings": settings,
+        "app_icons": icons, "app_names": names, "pictures": pictures, "notes": notes,
+    }
+
+
+def read_icons(file):
+    """The icons and names in a file, a setup's or one of icons alone:
+    { app_icons, app_names, pictures, notes }"""
+    icons, names, pictures, notes = icons_and_names(*read_file(file, icons_only=True))
+    if not icons and not names:
+        raise Problem(f"{Path(file).name} holds no app icons that can be used here.")
+    return {"app_icons": icons, "app_names": names, "pictures": pictures, "notes": notes}
+
+
+def icons_and_names(held, archived):
+    """The usable icons and names, the pictures, and what is missing."""
+    notes = []
     icons, pictures, lost = known_icons(table_of(held, "app_icons"), archived)
     names = {app: one_line(name) for app, name in table_of(held, "app_names").items()
              if APP_ID.fullmatch(app) and one_line(name)}
@@ -385,13 +443,7 @@ def read_shared(file, known_strings):
     if absent:
         some = ", ".join(absent[:4]) + (" and more" if len(absent) > 4 else "")
         notes.append(f"Not installed: {some}. Their icons and names show once they are.")
-
-    return {
-        "title": one_line(held.get("title")) or "Imported Setup",
-        "description": one_line(held.get("description"), LONGEST_DESCRIPTION),
-        "base": base, "base_title": base_title, "behaves_as": behaves_as, "settings": settings,
-        "app_icons": icons, "app_names": names, "pictures": pictures, "notes": notes,
-    }
+    return icons, names, pictures, notes
 
 
 def known_settings(tables, features, known_strings):
@@ -454,6 +506,11 @@ def missing_parts(settings, theme, below):
             del settings["icons"][key]
     for name in sorted(gone):
         notes.append(f"The icon theme “{name}” is not installed; the theme’s own icons are used.")
+    for part, name in list(settings.get("parts", {}).items()):
+        if name and not theme_available(name):
+            del settings["parts"][part]
+            notes.append(f"{part.replace('_', ' ').capitalize()} are borrowed from the theme “{name}”, which is not installed; "
+                         "the theme’s own are used.")
     pack = settings.get("sounds", {}).get("pack")
     if pack and not any((folder.parent / "sounds" / pack).is_dir() for folder in folders):
         settings["sounds"].pop("alert", None)

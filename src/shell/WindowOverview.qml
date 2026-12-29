@@ -622,10 +622,29 @@ PanelWindow {
             opacity: overview.shown
         }
         Rectangle {
-            visible: overview.looks.stage_veil !== undefined
+            visible: overview.looks.stage_veil !== undefined && overview.looks.stage_veil_edge === undefined
             anchors.fill: parent
             color: ThemeValues.color(overview.looks.stage_veil ?? "#00000000")
             opacity: overview.shown
+        }
+        // The same, from the middle to stage_veil_edge at the stage's sides.
+        Canvas {
+            visible: overview.looks.stage_veil !== undefined && overview.looks.stage_veil_edge !== undefined
+            anchors.fill: parent
+            opacity: overview.shown
+            readonly property var colors: [overview.looks.stage_veil, overview.looks.stage_veil_edge]
+            onColorsChanged: requestPaint()
+            onWidthChanged: requestPaint()
+            onHeightChanged: requestPaint()
+            onVisibleChanged: if (visible) requestPaint()
+            onPaint: {
+                const context = getContext("2d")
+                context.reset()
+                const veil = context.createRadialGradient(width / 2, height / 2, 0, width / 2, height / 2, width / 2)
+                colors.forEach((color, at) => veil.addColorStop(at, ThemeValues.color(color ?? "#00000000")))
+                context.fillStyle = veil
+                context.fillRect(0, 0, width, height)
+            }
         }
     }
 

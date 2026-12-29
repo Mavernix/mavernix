@@ -49,7 +49,8 @@ Item {
     Text {
         anchors { left: parent.left; leftMargin: 20; right: appearance.left; rightMargin: 12; verticalCenter: appearance.verticalCenter }
         elide: Text.ElideRight
-        text: page.chosen?.description ?? ""
+        text: (page.chosen?.changed ? page.window.word("with_changes", "With your changes.") + " " : "")
+            + (page.chosen?.description ?? "")
         color: page.window.textColor
         font.family: page.window.fontFamily
         font.pixelSize: page.window.smallFontSize
@@ -69,6 +70,17 @@ Item {
             enabled: page.chosen !== null
             text: page.window.word("edit", "Customize…")
             onClicked: page.window.edit(page.chosen.name)
+        }
+        // The setup as its theme brought it, beside the one that was changed.
+        ThemedButton {
+            window: page.window
+            visible: (page.chosen?.base ?? false) && page.chosen.changed
+            enabled: !setups.busy
+            text: page.window.word("original_open", "New From Original…")
+            onClicked: {
+                page.window.originalOf = page.chosen
+                page.window.asking = "create"
+            }
         }
         ThemedButton {
             window: page.window

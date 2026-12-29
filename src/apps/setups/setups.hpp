@@ -59,8 +59,10 @@ class Setups : public QObject
     // `inspect` read a file: { file, title, description, theme, behaves_as,
     // icons, names, notes }.
     void offered(const QVariantMap& setup);
-    // `export` wrote one: { file, notes }.
+    // `export` or `export-icons` wrote one: { file, notes }.
     void exported(const QVariantMap& result);
+    // `import-icons` added some: { icons, names, notes }.
+    void iconsAdded(const QVariantMap& result);
 
   private:
     void startNext();

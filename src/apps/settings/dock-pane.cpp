@@ -236,10 +236,12 @@ DockPane::DockPane(Choices& choices, QWidget* parent) : QWidget(parent), choices
 
     // The folder is watched too, for a choices file replaced whole or not
     // there yet (as in the Extensions pane).
-    const QString choices_file = choices.userChoicesFile();
     watcher = new QFileSystemWatcher(this);
-    watcher->addPath(QFileInfo(choices_file).absolutePath());
-    auto follow = [this, choices_file]() {
+    watcher->addPath(QFileInfo(choices.userChoicesFile()).absolutePath());
+    auto follow = [this]() {
+        // Another setup's file, if the desktop was switched meanwhile.
+        this->choices.followSwitch();
+        const QString choices_file = this->choices.userChoicesFile();
         if (QFileInfo::exists(choices_file) && !watcher->files().contains(choices_file))
         {
             watcher->addPath(choices_file);

@@ -49,8 +49,8 @@ Window {
     property string page: "gallery"
     // Where the edit page opens, "" for all features.
     property string wantedPlace: ""
-    // "create", "copy", "reset", "remove", "export", "import", "icon" or
-    // "icons-from" while its question shows.
+    // "create", "copy", "reset", "remove", "export", "export-icons", "import",
+    // "icon" or "icons-from" while its question shows.
     property string asking: ""
     function edit(name) {
         chosenName = name
@@ -152,7 +152,7 @@ Window {
             : shown === "reset" ? root.word("reset_question", "Set “%1” back to how it came?")
             : root.word("remove_question", "Remove “%1” for good?")).arg(root.chosen?.title ?? "")
         text: shown === "copy" ? root.word("copy_text", "It starts with everything as it is now, and keeps its own changes from then on.")
-            : shown === "reset" ? root.word("reset_text", "Your changes to its features, icons and words are lost. Keyboard, screens and the programs in the Dock stay.")
+            : shown === "reset" ? root.word("reset_text", "Your changes to its features, icons and words are lost. What every setup shares, such as the keyboard, screens and the Dock’s programs and size, stays.")
             : root.word("remove_text", "You can’t undo this.")
         action: shown === "copy" ? root.word("copy", "Duplicate")
             : shown === "reset" ? root.word("reset", "Restore") : root.word("remove", "Remove")
@@ -165,15 +165,22 @@ Window {
     }
 
     property bool useCreated: false
+    // The changed setup a new one takes the original of; null for any new one.
+    property var originalOf: null
+    onAskingChanged: {
+        if (asking === "") {
+            originalOf = null
+        }
+    }
     NewSetupSheet {
         id: newSetup
         window: root
         open: root.asking === "create"
         onRefused: root.asking = ""
         onAccepted: {
-            root.asking = ""
             root.useCreated = useAtOnce
             setups.run(["create", base.name, name].concat(startAs !== "" ? [startAs] : []))
+            root.asking = ""
         }
     }
 
@@ -189,14 +196,25 @@ Window {
         // Looked through first; the sheet then says what it would add.
         onAccepted: setups.run(["inspect", setups.pathOf(file)])
     }
+    function chooseIcons() {
+        openIcons.open()
+    }
+    Platform.FileDialog {
+        id: openIcons
+        title: root.word("icons_import_title", "Choose App Icons or a Setup")
+        nameFilters: [root.word("setup_files", "Setups") + " (*.zip *.toml)"]
+        onAccepted: setups.run(["import-icons", root.chosenName, setups.pathOf(file)])
+    }
     Platform.FileDialog {
         id: saveFile
         property bool withPictures: false
+        // "export", or "export-icons" for the icons alone.
+        property string command: "export"
         fileMode: Platform.FileDialog.SaveFile
-        title: root.word("export_title", "Save This Setup")
+        title: command === "export" ? root.word("export_title", "Save This Setup") : root.word("icons_export_title", "Save the App Icons")
         defaultSuffix: withPictures ? "zip" : "toml"
         nameFilters: [root.word("setup_files", "Setups") + (withPictures ? " (*.zip)" : " (*.toml)")]
-        onAccepted: setups.run(["export", root.chosenName, setups.pathOf(file)].concat(withPictures ? ["pictures"] : []))
+        onAccepted: setups.run([command, root.chosenName, setups.pathOf(file)].concat(withPictures ? ["pictures"] : []))
     }
     Connections {
         target: setups
@@ -205,7 +223,14 @@ Window {
             root.asking = "import"
         }
         function onExported(result) {
-            doneSheet.result = result
+            doneSheet.headline = saveFile.command === "export" ? root.word("exported", "The setup was saved.")
+                : root.word("icons_exported", "The app icons were saved.")
+            doneSheet.lines = [result.file, ...result.notes]
+            doneSheet.open = true
+        }
+        function onIconsAdded(result) {
+            doneSheet.headline = root.word("icons_added", "Added: %1 icons and %2 names.").arg(result.icons).arg(result.names)
+            doneSheet.lines = result.notes
             doneSheet.open = true
         }
     }
@@ -213,20 +238,27 @@ Window {
     Sheet {
         id: exportSheet
         window: root
-        open: root.asking === "export"
+        open: ["export", "export-icons"].includes(root.asking)
+        // Kept while it slides away.
+        property bool onlyIcons: false
         readonly property int pictures: root.chosen?.own_pictures ?? 0
-        title: root.word("export_question", "Export “%1” for others?").arg(root.chosen?.title ?? "")
-        text: root.word("export_text", "The file holds its features, look, words, and the icons and names of apps. "
+        title: (onlyIcons ? root.word("icons_export_question", "Export only the app icons of “%1”?")
+            : root.word("export_question", "Export “%1” for others?")).arg(root.chosen?.title ?? "")
+        text: onlyIcons ? root.word("icons_export_text", "The file holds the icons and names you gave to apps, for any other setup. "
+            + "Icons that belong to a theme are named, not copied: they show where that theme is installed.")
+            : root.word("export_text", "The file holds its features, look, words, and the icons and names of apps. "
             + "Your keyboard, shortcuts, commands, Dock and own desktop picture stay with you, and the theme’s artwork is left out.")
         action: root.word("export", "Export…")
         onOpenChanged: {
             if (open) {
                 withPictures.checked = false
+                onlyIcons = root.asking === "export-icons"
             }
         }
         onRefused: root.asking = ""
         onAccepted: {
             root.asking = ""
+            saveFile.command = onlyIcons ? "export-icons" : "export"
             saveFile.withPictures = withPictures.checked && pictures > 0
             saveFile.open()
         }
@@ -242,7 +274,7 @@ Window {
             visible: exportSheet.pictures > 0
             width: parent.width
             wrapMode: Text.Wrap
-            text: root.word("export_pictures_note", "Only include pictures you may pass on. The setup is then a zip archive.")
+            text: root.word("export_pictures_note", "Only include pictures you may pass on. The file is then a zip archive.")
             color: root.secondaryColor
             font.family: root.fontFamily
             font.pixelSize: root.smallFontSize
@@ -251,9 +283,10 @@ Window {
     Sheet {
         id: doneSheet
         window: root
-        property var result: ({})
-        title: root.word("exported", "The setup was saved.")
-        text: [result.file ?? "", ...(result.notes ?? [])].join("\n")
+        property string headline: ""
+        property var lines: []
+        title: headline
+        text: lines.join("\n")
         action: root.word("ok", "OK")
         asks: false
         onAccepted: open = false

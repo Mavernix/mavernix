@@ -1,6 +1,7 @@
 // Paints a "slab" shelf: a flat board seen from above and in front, with a
 // lit top surface, a front face and a bright line between them. Shapes come
-// from SlabGeometry.js, sizes and colours from the theme.
+// from SlabGeometry.js, sizes and colours from the theme. The surface and the
+// front can be pictures instead of colours.
 
 import QtQuick
 import "SlabGeometry.js" as SlabGeometry
@@ -11,6 +12,78 @@ Canvas {
 
     required property var looks
     property real surfaceOpacity: 1.0
+    property string themeDirectory: ""
+
+    readonly property bool inPerspective: looks.perspective !== undefined
+    readonly property real clearAbove: looks.clear_above ?? 0
+    readonly property real frontHeight: looks.face_height + looks.line_height
+
+    // A canvas loads a picture on its own, in the background, and draws
+    // nothing for one it does not have yet. So `ready` is the last one it has
+    // (empty: none, the colours are drawn), and a new one is drawn once it is
+    // there. The surface is read near the size it is drawn at: a canvas shrinks
+    // a picture without smoothing it, which leaves steps in slanted edges.
+    component Picture: QtObject {
+        id: picture
+        required property string file
+        property real shownHeight: 0
+        // A front of a few rows would be blurred; it is read as it is.
+        property bool resized: false
+        property string ready: ""
+        // In steps, or every size of a growing dock would be read anew.
+        readonly property int readWidth: Math.ceil(shelf.width * Screen.devicePixelRatio / 128) * 128
+        readonly property int readHeight: Math.ceil(shownHeight * Screen.devicePixelRatio)
+        // The canvas keeps pictures by address only, so the size is part of it.
+        readonly property string wanted: file === "" || readWidth <= 0 || readHeight <= 0 ? ""
+            : "file://" + shelf.themeDirectory + "/" + file + (resized ? "#" + readWidth + "x" + readHeight : "")
+        onFileChanged: ready = ""
+        onWantedChanged: load()
+
+        function load() {
+            if (wanted !== "" && !shelf.isImageLoaded(wanted)) {
+                shelf.loadImage(wanted, resized ? Qt.size(readWidth, readHeight) : undefined)
+            }
+            take()
+        }
+
+        function take() {
+            if (wanted !== "" && shelf.isImageLoaded(wanted)) {
+                if (ready !== "" && ready !== wanted) {
+                    shelf.unloadImage(ready)
+                }
+                ready = wanted
+                shelf.requestPaint()
+            }
+        }
+    }
+    readonly property Picture surfacePicture: Picture {
+        file: shelf.looks.surface_image ?? ""
+        resized: true
+        shownHeight: shelf.height - shelf.clearAbove - (shelf.inPerspective ? 0 : shelf.frontHeight)
+    }
+    readonly property Picture frontPicture: Picture {
+        file: shelf.looks.front_image ?? ""
+        shownHeight: shelf.frontHeight
+    }
+    onImageLoaded: {
+        surfacePicture.take()
+        frontPicture.take()
+    }
+
+    // On whole rows, down to `bottom`; the outline cuts a part of a row off.
+    function drawPicture(context, picture, chain, bottom, alpha) {
+        const rows = Math.ceil(picture.shownHeight)
+        context.save()
+        context.beginPath()
+        addMirroredOutline(context, chain)
+        context.clip()
+        if (alpha !== undefined) {
+            context.globalAlpha = alpha
+        }
+        context.drawImage(picture.ready, 0, bottom - rows, width, rows)
+        context.globalAlpha = 1.0
+        context.restore()
+    }
 
     // No devicePixelRatio scaling here: the canvas already paints at the
     // screen's resolution, and scaling again doubles the shelf's size.
@@ -81,7 +154,7 @@ Canvas {
         const context = getContext("2d")
         context.reset()
 
-        const end = SlabGeometry.leftEnd(looks, height)
+        const end = SlabGeometry.leftEnd(looks, width, height)
 
         // The rim: stroke at twice its width, then cut away the inner half.
         if (looks.outline !== undefined) {
@@ -89,7 +162,7 @@ Canvas {
             if (looks.back_outline === false) {
                 // Keep the side/front rim; omit only the dark horizontal rear edge.
                 context.beginPath()
-                context.rect(0, (looks.clear_above ?? 0) + looks.outline_width, width, height)
+                context.rect(0, shelf.clearAbove + looks.outline_width, width, height)
                 context.clip()
             }
             context.beginPath()
@@ -105,10 +178,19 @@ Canvas {
             context.globalCompositeOperation = "source-over"
         }
 
-        context.beginPath()
-        addMirroredOutline(context, end.surface)
-        context.fillStyle = frontToBackGradient(context, looks.surface, surfaceOpacity)
-        context.fill()
+        if (surfacePicture.ready !== "") {
+            drawPicture(context, surfacePicture, end.surface, inPerspective ? height : height - frontHeight, surfaceOpacity)
+        } else {
+            context.beginPath()
+            addMirroredOutline(context, end.surface)
+            context.fillStyle = frontToBackGradient(context, looks.surface, surfaceOpacity)
+            context.fill()
+        }
+
+        if (end.front !== undefined && frontPicture.ready !== "") {
+            drawPicture(context, frontPicture, end.front, height, Math.max(0.5, surfaceOpacity))
+            return
+        }
 
         context.beginPath()
         addMirroredOutline(context, end.face)

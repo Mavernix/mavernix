@@ -34,10 +34,6 @@ class ProgramShortcutDialog : public QDialog
     static bool ask(QWidget* parent, const QVariantMap& words, ProgramShortcut& made,
         const ConflictFinder& find_conflict, const ProgramShortcut* initial = nullptr);
 
-    // Formats a command argument list for display or editing so
-    // QProcess::splitCommand parses it back cleanly.
-    static QString formatCommand(const QStringList& run);
-
   private:
     ProgramShortcutDialog(
         QWidget* parent, const QVariantMap& words, const ConflictFinder& find_conflict, const ProgramShortcut* initial);

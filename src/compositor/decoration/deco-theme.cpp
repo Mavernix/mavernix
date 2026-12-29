@@ -365,6 +365,11 @@ void decoration_theme_t::set_tool_bar_joined(bool joined)
     tool_bar_joined = joined;
 }
 
+const std::optional<themed::tool_bar_top_t>& decoration_theme_t::get_tool_bar_top() const
+{
+    return theme->tool_bar_top;
+}
+
 void decoration_theme_t::set_buttons(button_type_t flags)
 {
     button_flags = flags;

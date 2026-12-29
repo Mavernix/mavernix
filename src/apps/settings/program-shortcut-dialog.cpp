@@ -9,37 +9,13 @@
 #include <QPushButton>
 #include <QVBoxLayout>
 
+#include "command-text.hpp"
 #include "installed-programs.hpp"
 #include "shortcut-editor.hpp"
 
 static QString word(const QVariantMap& words, const QString& key, const QString& fallback)
 {
     return words.value(key, fallback).toString();
-}
-
-static QString quote_argument(const QString& argument)
-{
-    const bool needs_quotes = argument.isEmpty() || argument.contains(QLatin1Char(' ')) ||
-                              argument.contains(QLatin1Char('\t')) || argument.contains(QLatin1Char('\'')) ||
-                              argument.contains(QLatin1Char('"')) || argument.contains(QLatin1Char('\\'));
-    if (!needs_quotes)
-    {
-        return argument;
-    }
-    QString escaped = argument;
-    escaped.replace(QLatin1Char('\''), QStringLiteral("'\\''"));
-    return QLatin1Char('\'') + escaped + QLatin1Char('\'');
-}
-
-QString ProgramShortcutDialog::formatCommand(const QStringList& run)
-{
-    QStringList parts;
-    parts.reserve(run.size());
-    for (const QString& argument : run)
-    {
-        parts.append(quote_argument(argument));
-    }
-    return parts.join(QLatin1Char(' '));
 }
 
 ProgramShortcutDialog::ProgramShortcutDialog(
@@ -78,7 +54,7 @@ ProgramShortcutDialog::ProgramShortcutDialog(
     if (editing)
     {
         title_field->setText(initial->title);
-        command_field->setText(formatCommand(initial->run));
+        command_field->setText(command_text(initial->run));
         for (int index = 1; index < program_list->count(); index++)
         {
             if (QProcess::splitCommand(program_list->itemData(index).toString()) == initial->run)
@@ -156,7 +132,10 @@ bool ProgramShortcutDialog::ask(QWidget* parent, const QVariantMap& words, Progr
         return false;
     }
     made.title = dialog.title_field->text().trimmed();
-    made.run = QProcess::splitCommand(dialog.command_field->text());
+    // Left as it was, the command stays exactly what it was.
+    const QString command = dialog.command_field->text();
+    const bool same = initial != nullptr && command == command_text(initial->run);
+    made.run = same ? initial->run : QProcess::splitCommand(command);
     made.shortcut = dialog.editor->shortcut();
     return true;
 }
