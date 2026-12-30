@@ -1,9 +1,0 @@
-[Desktop Entry]
-Type=Application
-Name=Calendar Helper
-Comment=Calendar alarms and today's date icon
-Exec=mavernix-ical --helper
-Icon=office-calendar
-Terminal=false
-NoDisplay=true
-X-GNOME-Autostart-enabled=true

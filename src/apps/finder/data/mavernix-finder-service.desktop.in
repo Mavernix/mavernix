@@ -1,8 +1,0 @@
-[Desktop Entry]
-Type=Application
-Name=Files (background)
-Comment=Answers "Show in Folder" requests with Files
-Exec=@BIN@ --dbus
-NoDisplay=true
-X-GNOME-Autostart-enabled=true
-X-GNOME-Autostart-Phase=Applications
