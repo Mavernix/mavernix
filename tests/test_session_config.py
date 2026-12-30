@@ -2693,6 +2693,13 @@ class TestFeatureModularity(SessionTestCase):
         self.assertIn("trackedPointerX", dock_qml)
         self.assertNotIn("pointerArea.x + pointerFallback.mouseX", dock_qml)
 
+    def test_dock_coalesces_desktop_entry_rescans(self):
+        dock_qml = (SHELL_SOURCE_DIR / "Dock.qml").read_text()
+        self.assertIn("property var installedApplications: []", dock_qml)
+        self.assertIn("function refreshInstalledApplications()", dock_qml)
+        self.assertIn("Qt.callLater(dock.refreshInstalledApplications)", dock_qml)
+        self.assertNotIn("const installed = DesktopEntries.applications.values", dock_qml)
+
     def test_mirror_music_app_art_to_itunes(self):
         import tempfile
 

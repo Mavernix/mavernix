@@ -329,8 +329,25 @@ PanelWindow {
         pointY: dock.dragScreenY
     }
 
+    // Snapshot of DesktopEntries.applications.values coalesced across one
+    // event-loop turn. When Quickshell rescans desktop directories and replaces
+    // a shadowed entry ("Replacing old entry"), it removes the old object and
+    // inserts the replacement in separate signals; binding `places` directly to
+    // `DesktopEntries.applications.values` transiently drops pinned tiles and
+    // re-runs their appear animation.
+    property var installedApplications: []
+    function refreshInstalledApplications() {
+        installedApplications = DesktopEntries.applications.values.slice()
+    }
+    Connections {
+        target: DesktopEntries.applications
+        function onValuesChanged() {
+            Qt.callLater(dock.refreshInstalledApplications)
+        }
+    }
+
     readonly property var places: {
-        const installed = DesktopEntries.applications.values
+        const installed = dock.installedApplications.filter(candidate => candidate !== null && candidate !== undefined)
 
         // `kept` tells a place kept in the dock from one there only while its
         // program runs; `listedAs` is how the groups name it.
@@ -366,7 +383,7 @@ PanelWindow {
         const listedAppIds = []
         for (const window of ToplevelManager.toplevels.values) {
             const entry = ApplicationEntry.of(DesktopEntries, window.appId)
-            if (entry !== null && !listed.includes(entry)) {
+            if (entry !== null && !listed.some(existing => existing.id === entry.id)) {
                 groups[0].push({ isSeparator: false, entry: entry, window: null, isTrash: false,
                                  kept: false, listedAs: entry.id })
                 listed.push(entry)
@@ -378,7 +395,7 @@ PanelWindow {
         }
         for (const id of Object.keys(launchingEntries)) {
             const entry = installed.find(candidate => candidate.id === id)
-            if (entry !== undefined && !listed.includes(entry)) {
+            if (entry !== undefined && !listed.some(existing => existing.id === entry.id)) {
                 groups[0].push({ isSeparator: false, entry: entry, window: null, isTrash: false,
                                  kept: false, listedAs: entry.id })
                 listed.push(entry)
@@ -467,6 +484,7 @@ PanelWindow {
     }
     onMinimizedWindowsChanged: keepMinimizeOrder()
     Component.onCompleted: {
+        refreshInstalledApplications()
         keepMinimizeOrder()
         StartProgram.onStarted(launchListener)
     }
