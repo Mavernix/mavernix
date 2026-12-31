@@ -1523,11 +1523,13 @@ logo_highlighted = "images/panel-logo-highlighted.png"
 logo_highlight_overhang = 7
 
 [panel.status]
-spacing = 14
+spacing = 16
 text_gap = 4
+icon_size = 13
+icon_scale = 0.85
 
 [panel.status.gaps]
-"preferences-system-notifications" = 9
+"preferences-system-notifications" = 11
 
 [panel.status.icons]
 {status_lines(status_icons)}

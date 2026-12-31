@@ -38,6 +38,7 @@ spacing = 12        # gap between neighbouring status items and after the clock;
                     # (an open item's highlight reaches half of it past the item on each side)
 text_gap = 4        # gap between an item's text and its icon
 icon_size = 16      # the size icons from the icon theme are shown at
+icon_scale = 1.0    # optional: scale applied to the theme's own status pictures (keeps aspect ratio)
 
 [panel.status.gaps]             # any names; optional: a different gap than `spacing` before the item showing this icon
 "preferences-system-notifications" = 9

@@ -52,6 +52,7 @@ PanelTitle {
         return oneColour !== "" ? oneColour : themeIcons.find(name)
     }
     pictureHeight: themePicture !== undefined ? 0 : (statusLooks.icon_size ?? 16)
+    pictureScale: themePicture !== undefined ? (statusLooks.icon_scale ?? 1) : 1
     textGap: statusLooks.text_gap ?? 4
     // Each item's box reaches half the spacing beyond it.
     boxOverhang: (statusLooks.spacing ?? itemRow.spacing) / 2

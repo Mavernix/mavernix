@@ -22,6 +22,7 @@ Item {
     // A full address used instead of `picture` (icon theme, tray icon).
     property string pictureSource: ""
     property real pictureHeight: 0
+    property real pictureScale: 1
     // Use only the picture's shape, painted in the text colour.
     property bool pictureTinted: false
     // Gap between text and picture; the text comes first.
@@ -107,10 +108,11 @@ Item {
             return "file://" + title.panel.themeDirectory + "/" + name
         }
         // A picture from elsewhere is sized as a square, so an icon theme can pick
-        // the right drawing; the theme's own pictures keep their size.
+        // the right drawing; the theme's own pictures keep their aspect ratio and
+        // honor an optional pictureScale from [panel.status].
         readonly property bool sized: title.pictureSource !== "" && title.pictureHeight > 0
-        height: sized ? title.pictureHeight : implicitHeight
-        width: sized ? title.pictureHeight : implicitWidth
+        height: sized ? title.pictureHeight : Math.round(implicitHeight * title.pictureScale * title.dpr) / title.dpr
+        width: sized ? title.pictureHeight : Math.round(implicitWidth * title.pictureScale * title.dpr) / title.dpr
         sourceSize: sized ? Qt.size(title.pictureHeight, title.pictureHeight) : undefined
 
         // Whitened, then colourised, so soft edges keep their alpha. (A mask would
