@@ -1525,8 +1525,8 @@ logo_highlight_overhang = 7
 [panel.status]
 spacing = 16
 text_gap = 4
-icon_size = 13
-icon_scale = 0.85
+icon_size = 14
+icon_scale = 0.92
 
 [panel.status.gaps]
 "preferences-system-notifications" = 11
