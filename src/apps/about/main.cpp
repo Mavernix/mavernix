@@ -12,6 +12,7 @@
 // make_shell_config.py when the session starts.
 
 #include <QFile>
+#include <QFont>
 #include <QGuiApplication>
 #include <QJsonDocument>
 #include <QJsonObject>
@@ -69,7 +70,14 @@ int main(int argc, char** argv)
     QGuiApplication application(argc, argv);
     if (qEnvironmentVariableIntValue("QML_DISABLE_DISTANCEFIELD") != 0)
     {
+        QFont font = QGuiApplication::font();
+        font.setHintingPreference(QFont::PreferNoHinting);
+        QGuiApplication::setFont(font);
+#if QT_VERSION >= QT_VERSION_CHECK(6, 7, 0)
+        QQuickWindow::setTextRenderType(QQuickWindow::CurveTextRendering);
+#else
         QQuickWindow::setTextRenderType(QQuickWindow::NativeTextRendering);
+#endif
     }
     // The name by which the dock and the panel recognise the program's
     // window: that of its desktop entry.

@@ -13,6 +13,7 @@
 // through the JSON file named by DESKTOP_SHELL_SETTINGS.
 
 #include <QFile>
+#include <QFont>
 #include <QFileInfo>
 #include <QApplication>
 #include <QJsonDocument>
@@ -53,7 +54,14 @@ int main(int argc, char** argv)
     QApplication application(argc, argv);
     if (qEnvironmentVariableIntValue("QML_DISABLE_DISTANCEFIELD") != 0)
     {
+        QFont font = QGuiApplication::font();
+        font.setHintingPreference(QFont::PreferNoHinting);
+        QGuiApplication::setFont(font);
+#if QT_VERSION >= QT_VERSION_CHECK(6, 7, 0)
+        QQuickWindow::setTextRenderType(QQuickWindow::CurveTextRendering);
+#else
         QQuickWindow::setTextRenderType(QQuickWindow::NativeTextRendering);
+#endif
     }
     // The dock and the panel recognise the window by its desktop entry.
     QApplication::setDesktopFileName(QStringLiteral("mavernix-theme-installer"));

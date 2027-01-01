@@ -6,6 +6,7 @@
 // for apps, the desktop config's [app_store].
 
 #include <QFile>
+#include <QFont>
 #include <QGuiApplication>
 #include <QIcon>
 #include <QJsonDocument>
@@ -77,7 +78,14 @@ int main(int argc, char** argv)
     QQuickWindow::setDefaultAlphaBuffer(true);
     if (qEnvironmentVariableIntValue("QML_DISABLE_DISTANCEFIELD") != 0)
     {
+        QFont font = QGuiApplication::font();
+        font.setHintingPreference(QFont::PreferNoHinting);
+        QGuiApplication::setFont(font);
+#if QT_VERSION >= QT_VERSION_CHECK(6, 7, 0)
+        QQuickWindow::setTextRenderType(QQuickWindow::CurveTextRendering);
+#else
         QQuickWindow::setTextRenderType(QQuickWindow::NativeTextRendering);
+#endif
     }
 
     const QVariantMap settings = read_settings();
