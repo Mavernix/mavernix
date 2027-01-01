@@ -34,6 +34,7 @@ Item {
         : folderGrid.shownIconSize
 
     FolderEntryVisual {
+        id: entryVisual
         anchors.horizontalCenter: parent.horizontalCenter
         y: (cell.folderGrid.shownIconSize - cell.pictureSize) / 2
         width: cell.pictureSize
@@ -87,10 +88,65 @@ Item {
         }
     }
 
+    property string dragPicture: ""
+    property string resolvedDragPath: ""
+    function resetDragProxy() {
+        dragProxy.x = Math.round((cell.width - cell.pictureSize) / 2)
+        dragProxy.y = Math.round((cell.folderGrid.shownIconSize - cell.pictureSize) / 2)
+    }
+
+    Item {
+        id: dragProxy
+        x: Math.round((cell.width - cell.pictureSize) / 2)
+        y: Math.round((cell.folderGrid.shownIconSize - cell.pictureSize) / 2)
+        width: cell.pictureSize
+        height: cell.pictureSize
+        readonly property string filePath: cell.resolvedDragPath
+        readonly property bool draggable: cell.file !== null && cell.file.entries === undefined
+        Drag.active: press.drag.active && filePath !== ""
+        Drag.dragType: Drag.Automatic
+        Drag.supportedActions: Qt.CopyAction | Qt.MoveAction | Qt.LinkAction
+        Drag.mimeData: filePath !== "" ? ({
+            "text/uri-list": "file://" + encodeURI(filePath).replace(/#/g, "%23").replace(/\?/g, "%3F") + "\r\n",
+            "text/plain": filePath
+        }) : ({})
+        Drag.imageSource: cell.dragPicture !== "" ? cell.dragPicture
+            : (entryVisual.isPicture ? entryVisual.encodedFileUrl : entryVisual.resolvedIcon)
+        Drag.imageSourceSize: Qt.size(Math.max(16, Math.round(width)), Math.max(16, Math.round(height)))
+        Drag.hotSpot: Qt.point(width / 2, height / 2)
+        Drag.onActiveChanged: {
+            if (Drag.active) {
+                cell.folderGrid.dragStarted()
+            }
+        }
+        Drag.onDragFinished: {
+            cell.resetDragProxy()
+            cell.folderGrid.dragFinished()
+        }
+    }
+
     MouseArea {
         id: press
         anchors.fill: parent
         hoverEnabled: true
+        preventStealing: dragProxy.draggable
+        drag.target: dragProxy.draggable ? dragProxy : null
+        drag.threshold: Qt.styleHints.startDragDistance
+        onPressed: {
+            cell.resetDragProxy()
+            cell.dragPicture = ""
+            if (dragProxy.draggable) {
+                const candidate = cell.folderGrid.resolveDragPath
+                    ? cell.folderGrid.resolveDragPath(cell.file)
+                    : (cell.file?.path ?? "")
+                cell.resolvedDragPath = candidate.startsWith("/") ? candidate : ""
+                if (cell.resolvedDragPath !== "") {
+                    entryVisual.grabToImage(result => { cell.dragPicture = result.url })
+                }
+            } else {
+                cell.resolvedDragPath = ""
+            }
+        }
         onClicked: cell.folderGrid.open(cell.index)
     }
 }

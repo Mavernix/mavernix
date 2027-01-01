@@ -27,25 +27,32 @@ Item {
         return icons.forFolderEntry(file)
     }
     readonly property real dpr: Screen.devicePixelRatio > 0 ? Screen.devicePixelRatio : 1
-    readonly property int decodeSide: Math.max(16, Math.ceil(Math.max(drawnSize, width, height) * dpr))
+    // Depend only on drawnSize so transient width/height layout steps do not
+    // trigger duplicate icon decodes (e.g. 16x16, 16x100, 100x100).
+    readonly property int decodeSide: drawnSize > 0 ? Math.max(16, Math.ceil(drawnSize * dpr)) : 0
 
     readonly property string encodedFileUrl: (file?.path ?? "") !== ""
         ? "file://" + encodeURI(file.path).replace(/#/g, "%23").replace(/\?/g, "%3F")
         : ""
 
-    FramedPicture {
-        id: photo
+    readonly property bool photoFailed: photoLoader.item?.failed ?? false
+
+    Loader {
+        id: photoLoader
         anchors.fill: parent
-        visible: visual.isPicture && !failed
-        source: visual.isPicture ? visual.encodedFileUrl : ""
-        frame: visual.previewFrame
+        active: visual.isPicture
+        visible: active && !visual.photoFailed
+        sourceComponent: FramedPicture {
+            source: visual.encodedFileUrl
+            frame: visual.previewFrame
+        }
     }
 
     Image {
         id: iconImage
         anchors.fill: parent
-        visible: !photo.visible
-        source: visual.resolvedIcon
+        visible: !photoLoader.visible
+        source: visual.decodeSide > 0 ? visual.resolvedIcon : ""
         sourceSize: Qt.size(visual.decodeSide, visual.decodeSide)
         fillMode: Image.PreserveAspectFit
         smooth: true

@@ -22,6 +22,7 @@ Item {
     // A full address used instead of `picture` (icon theme, tray icon).
     property string pictureSource: ""
     property real pictureHeight: 0
+    property real pictureScale: 1
     // Use only the picture's shape, painted in the text colour.
     property bool pictureTinted: false
     // Gap between text and picture; the text comes first.
@@ -29,11 +30,14 @@ Item {
 
     // The menu's items, in the form MenuBox.qml describes.
     property var menuItems: []
+    // True when a top-level DBusMenu item advertises children-display: "submenu"
+    // before its children are populated via AboutToShow.
+    property bool hasLazyMenu: false
     // Or a panel of its own, shown where the menu would be, in the menu's
     // box: an item that sets its implicitWidth and implicitHeight. It opens,
     // closes and is switched to by hovering like a menu (docs/extensions.md).
     property Component popover: null
-    readonly property bool opensMenu: menuItems.length > 0 || popover !== null
+    readonly property bool opensMenu: menuItems.length > 0 || hasLazyMenu || popover !== null
     signal opening()
     signal chosen(int id)
     // Value from 0 to 1.
@@ -44,6 +48,7 @@ Item {
     signal scrolled(real notches)
 
     readonly property bool open: panel.openTitle === title
+    readonly property bool hovered: titleArea.containsMouse
     // Set by a title that opened something other than a menu.
     property bool held: false
     // Its menu, open or still fading out, or something else it opened.
@@ -52,11 +57,14 @@ Item {
     // Each box reaches half a spacing beyond the title, so neighbours touch.
     property real boxOverhang: itemRow.spacing / 2
 
+    readonly property real dpr: (panel?.devicePixelRatio ?? 0) > 0 ? panel.devicePixelRatio : 1
+    function snap(value) { return Math.round(value * dpr) / dpr }
+
     readonly property bool showsPicture: picture !== "" || pictureSource !== ""
     readonly property bool showsText: text !== ""
     readonly property real textWidth: showsText ? label.implicitWidth : 0
     readonly property real pictureWidth: showsPicture ? image.width : 0
-    width: textWidth + (showsText && showsPicture ? textGap : 0) + pictureWidth
+    width: Math.ceil((textWidth + (showsText && showsPicture ? textGap : 0) + pictureWidth) * dpr) / dpr
     height: itemRow.height
 
     readonly property color inkColor: ThemeValues.color(
@@ -76,7 +84,7 @@ Item {
     Text {
         id: label
         visible: title.showsText
-        anchors.verticalCenter: parent.verticalCenter
+        y: title.snap((parent.height - height) / 2)
         text: title.text
         color: title.inkColor
         font.family: title.panel.font.family
@@ -100,10 +108,11 @@ Item {
             return "file://" + title.panel.themeDirectory + "/" + name
         }
         // A picture from elsewhere is sized as a square, so an icon theme can pick
-        // the right drawing; the theme's own pictures keep their size.
+        // the right drawing; the theme's own pictures keep their aspect ratio and
+        // honor an optional pictureScale from [panel.status].
         readonly property bool sized: title.pictureSource !== "" && title.pictureHeight > 0
-        height: sized ? title.pictureHeight : implicitHeight
-        width: sized ? title.pictureHeight : implicitWidth
+        height: sized ? title.pictureHeight : Math.round(implicitHeight * title.pictureScale * title.dpr) / title.dpr
+        width: sized ? title.pictureHeight : Math.round(implicitWidth * title.pictureScale * title.dpr) / title.dpr
         sourceSize: sized ? Qt.size(title.pictureHeight, title.pictureHeight) : undefined
 
         // Whitened, then colourised, so soft edges keep their alpha. (A mask would
@@ -117,6 +126,7 @@ Item {
     }
 
     MouseArea {
+        id: titleArea
         x: -title.boxOverhang
         width: title.width + 2 * title.boxOverhang
         y: -title.itemRow.y

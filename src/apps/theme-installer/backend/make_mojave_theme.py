@@ -42,9 +42,15 @@ DESKTOP_PICTURES_DIR = "Library/Desktop Pictures"
 FONTS_DIR = "System/Library/Fonts"
 
 ICNS_PNG_TYPES = {
+    b"icp4": 16,
+    b"icp5": 32,
+    b"icp6": 64,
     b"ic07": 128,
     b"ic08": 256,
     b"ic09": 512,
+    b"ic10": 1024,
+    b"ic11": 32,
+    b"ic12": 64,
     b"ic13": 256,
     b"ic14": 512,
 }
@@ -87,6 +93,12 @@ VARIANT_DEFAULTS = {
         "panel_fill": "#f4f4f6",
         "panel_separator": "#b4b4b8",
         "window_rim_top": "#00000026",
+        "window_rim_sides": "#00000042",
+        "window_rim_bottom": "#00000054",
+        "window_rim_inactive_top": "#0000001c",
+        "window_rim_inactive_sides": "#0000002b",
+        "window_rim_inactive_bottom": "#00000029",
+        "window_inner_rim_lines": "",
         "panel_highlight": "#ffffff59",
         "panel_text": "#000000",
         "menu_bg": "#f4f4f6cc",
@@ -166,14 +178,20 @@ VARIANT_DEFAULTS = {
         "panel_fill": "#1c1c1e",
         "panel_separator": "#0a0a0b",
         "window_rim_top": "#00000059",
+        "window_rim_sides": "#00000099",
+        "window_rim_bottom": "#000000b3",
+        "window_rim_inactive_top": "#00000073",
+        "window_rim_inactive_sides": "#00000066",
+        "window_rim_inactive_bottom": "#00000080",
+        "window_inner_rim_lines": 'inner_rim          = ["#ffffff38", "#ffffff2e", "#ffffff29"]\ninner_rim_inactive = ["#ffffff24", "#ffffff1c", "#ffffff18"]\n',
         "panel_highlight": "#ffffff18",
         "panel_text": "#ffffff",
-        "menu_bg": "#28282acc",
+        "menu_bg": "#2a2a2ea8",
         "menu_rim": "#ffffff26",
         "menu_sep": "#ffffff1c",
         "menu_arrow": "#cccccc",
-        "dock_bg": "#1e1e20a8",
-        "dock_border": "#ffffff29",
+        "dock_bg": "#36363b96",
+        "dock_border": "#ffffff1f",
         "dock_indicator": "#ffffffd9",
         "dock_separator": "#ffffff40",
         "dock_grid_bg": "#262629cc",
@@ -403,7 +421,21 @@ def extract_icns_image(icns_path, wanted_size=128):
     if best is not None:
         from io import BytesIO
         return Image.open(BytesIO(best)).convert("RGBA")
-    return None
+    if shutil.which("icns2png") is None:
+        return None
+    with tempfile.TemporaryDirectory() as td:
+        subprocess.run(["icns2png", "-x", "-o", td, str(icns_path)], capture_output=True, text=True)
+        candidates = []
+        for pic in Path(td).glob("*.png"):
+            m = re.search(r"_(\d+)x(\d+)x32\.png$", pic.name)
+            if m and m.group(1) == m.group(2):
+                candidates.append((int(m.group(1)), pic))
+        if not candidates:
+            return None
+        ge = [c for c in candidates if c[0] >= wanted_size]
+        chosen = min(ge, key=lambda c: c[0]) if ge else max(candidates, key=lambda c: c[0])
+        with Image.open(chosen[1]) as im:
+            return im.convert("RGBA")
 
 
 def find_icon_asset(root, names, size_1x):
@@ -428,6 +460,14 @@ def find_icon_asset(root, names, size_1x):
                     img = Image.open(out_base.with_suffix(".png")).convert("RGBA")
         elif suffix in (".png", ".tif", ".tiff"):
             img = Image.open(path).convert("RGBA")
+            hidpi_path = path.with_name(f"{path.stem}@2x{path.suffix}")
+            img2 = Image.open(hidpi_path).convert("RGBA") if hidpi_path.is_file() else None
+            if img2 is None:
+                img2 = img.resize((size_1x * 2, size_1x * 2), Image.LANCZOS)
+            elif img2.size != (size_1x * 2, size_1x * 2):
+                img2 = img2.resize((size_1x * 2, size_1x * 2), Image.LANCZOS)
+            img1 = img if img.size == (size_1x, size_1x) else img.resize((size_1x, size_1x), Image.LANCZOS)
+            return img1, img2
         if img is not None:
             img2 = img.resize((size_1x * 2, size_1x * 2), Image.LANCZOS)
             img1 = img.resize((size_1x, size_1x), Image.LANCZOS)
@@ -481,7 +521,7 @@ def make_circle_pair(size, fill_hex, rim_hex, glyph=None, glyph_hex=None):
 # A source is (catalog, name): the picture of that name in a decoded .car
 # ("assets" is the system's, the others are APP_CATALOGS), or a file of the
 # installed system (a .pdf, or an .icns whose largest picture is the 2x one).
-APP_CATALOGS = {"app-notes": "Notes", "app-preview": "Preview", "app-font-book": "Font Book", "app-mail": "Mail"}
+APP_CATALOGS = {"app-notes": "Notes", "app-preview": "Preview", "app-font-book": "Font Book", "app-mail": "Mail", "app-music": "iTunes"}
 APP_ACTIVITY_MONITOR = "Applications/Utilities/Activity Monitor.app/Contents/Resources"
 APP_MAIL = "Applications/Mail.app/Contents/Resources"
 MAIL_SIDEBAR = {
@@ -539,6 +579,24 @@ APP_PICTURES = {
         "moj-tb-junk": ("app-mail", "TB_Junk"),
         "moj-tb-move": ("app-mail", "TB_MoveTemplate"),
         **{name: f"{APP_MAIL}/{source}.icns" for name, source in MAIL_SIDEBAR.items()},
+    },
+    "music": {
+        "moj-prev": ("app-music", "TransportPrevTemplate"),
+        "moj-next": ("app-music", "TransportNextTemplate"),
+        "moj-play": ("app-music", "TransportPlayTemplate"),
+        "moj-pause": ("app-music", "TransportPauseTemplate"),
+        "moj-airplay": ("app-music", "AirPlayAudioIconTemplate"),
+        "moj-upnext": ("app-music", "UpNextIconTemplate"),
+        "moj-lcd-logo": ("app-music", "LCDAppleLogo"),
+        "moj-lcd-logo-dark": ("app-music", "LCDAppleLogo_dark"),
+        "moj-side-albums": ("app-music", "SidebarAlbums"),
+        "moj-side-artists": ("app-music", "SidebarArtists"),
+        "moj-side-genius": ("app-music", "SidebarGenius"),
+        "moj-side-genres": ("app-music", "SidebarGenres"),
+        "moj-side-playlist": ("app-music", "SidebarPlaylist"),
+        "moj-side-recent": ("app-music", "SidebarRecentlyAdded"),
+        "moj-side-smart": ("app-music", "SidebarSmartPlaylist"),
+        "moj-side-songs": ("app-music", "SidebarSongs"),
     },
 }
 
@@ -601,6 +659,8 @@ def ensure_catalogs(work, root):
         "assets": (f"{SYSTEM_APPEARANCE_RESOURCES}/Assets.car", artwork / "assets"),
         "corewlankit": ("System/Library/PrivateFrameworks/CoreWLANKit.framework/Versions/A/Resources/Assets.car",
                         artwork / "corewlankit"),
+        "notification-center": ("System/Library/CoreServices/NotificationCenter.app/Contents/Resources/Assets.car",
+                                artwork / "notification-center"),
         # The programs whose pictures the App Store's apps draw with (APP_PICTURES).
         **{catalog: (f"Applications/{program}.app/Contents/Resources/Assets.car", artwork / catalog)
            for catalog, program in APP_CATALOGS.items()},
@@ -677,13 +737,23 @@ def extract_traffic_lights(catalogs, palette, images_dir):
         else:
             pair_normal = make_circle_pair(size, fill_hex, rim_hex)
 
+        # The green button uses diagonal fullscreen arrows on hover/press
+        # rather than the '+' zoom glyph from WindowControlButtons dim1=2.
         pair_hover = (
-            primary.best_pair(patterns, state=1, presentation=0, dim1=dim1, max_size=24)
-            or make_circle_pair(size, fill_hex, rim_hex, btn_name, "#0000009e")
+            make_circle_pair(size, fill_hex, rim_hex, "maximize", "#0000009e")
+            if btn_name == "maximize"
+            else (
+                primary.best_pair(patterns, state=1, presentation=0, dim1=dim1, max_size=24)
+                or make_circle_pair(size, fill_hex, rim_hex, btn_name, "#0000009e")
+            )
         )
         pair_pressed = (
-            primary.best_pair(patterns, state=2, presentation=0, dim1=dim1, max_size=24)
-            or make_circle_pair(size, fill_hex, rim_hex, btn_name, "#000000d8")
+            make_circle_pair(size, fill_hex, rim_hex, "maximize", "#000000d8")
+            if btn_name == "maximize"
+            else (
+                primary.best_pair(patterns, state=2, presentation=0, dim1=dim1, max_size=24)
+                or make_circle_pair(size, fill_hex, rim_hex, btn_name, "#000000d8")
+            )
         )
         pair_inactive = (
             primary.best_pair(patterns, state=0, presentation=1, dim1=dim1, max_size=24)
@@ -827,6 +897,16 @@ def extract_status_and_dialog_icons(root, catalogs, palette, images_dir):
                 save_pair(pair[0], pair[1], dialog_dir / name)
                 dialog_icons[name] = f"images/dialog/{name}.png"
 
+    # Optional fingerprint prompt icon from TouchID.prefPane (user's generated theme only).
+    fp_pair = find_icon_asset(
+        root,
+        ["System/Library/PreferencePanes/TouchID.prefPane/Contents/Resources/touchid_icon.icns"],
+        64,
+    )
+    if fp_pair is not None:
+        save_pair(fp_pair[0], fp_pair[1], dialog_dir / "fingerprint")
+        dialog_icons["fingerprint"] = "images/dialog/fingerprint.png"
+
     # Panel status icons at native menu-extra point sizes (1x and @2x).
     battery_dir = root / "System/Library/PrivateFrameworks/BatteryUIKit.framework/Versions/A/Resources"
     pdf_status_sources = {
@@ -919,19 +999,25 @@ def extract_status_and_dialog_icons(root, catalogs, palette, images_dir):
     return status_icons, dialog_icons, has_volume_pictures
 
 
-def extract_dock_assets(root, catalogs, palette, images_dir):
+def extract_dock_assets(root, catalogs, palette, images_dir, variant="light"):
     """Writes Dock trash, poof strip, and Mojave grid box assets."""
     dock_dir = root / DOCK_RESOURCES
-    empty_pair = find_icon_asset(
-        root,
-        [f"{DOCK_RESOURCES}/trashempty.png", f"{CORETYPES_RESOURCES}/TrashIcon.icns"],
-        128,
-    )
-    full_pair = find_icon_asset(
-        root,
-        [f"{DOCK_RESOURCES}/trashfull.png", f"{CORETYPES_RESOURCES}/FullTrashIcon.icns"],
-        128,
-    )
+    if variant == "dark":
+        empty_candidates = [
+            f"{DOCK_RESOURCES}/trashempty2.png",
+            f"{DOCK_RESOURCES}/trashempty.png",
+            f"{CORETYPES_RESOURCES}/TrashIcon.icns",
+        ]
+        full_candidates = [
+            f"{DOCK_RESOURCES}/trashfull2.png",
+            f"{DOCK_RESOURCES}/trashfull.png",
+            f"{CORETYPES_RESOURCES}/FullTrashIcon.icns",
+        ]
+    else:
+        empty_candidates = [f"{DOCK_RESOURCES}/trashempty.png", f"{CORETYPES_RESOURCES}/TrashIcon.icns"]
+        full_candidates = [f"{DOCK_RESOURCES}/trashfull.png", f"{CORETYPES_RESOURCES}/FullTrashIcon.icns"]
+    empty_pair = find_icon_asset(root, empty_candidates, 128)
+    full_pair = find_icon_asset(root, full_candidates, 128)
     if empty_pair:
         save_pair(empty_pair[0], empty_pair[1], images_dir / "dock-trash-empty")
     if full_pair:
@@ -959,6 +1045,45 @@ def extract_dock_assets(root, catalogs, palette, images_dir):
         poof_pair = (strip1, strip2)
     save_pair(stacked_frames(poof_pair[0]), stacked_frames(poof_pair[1]), images_dir / "dock-poof")
 
+    # Open stack indicator (down arrow tile shown in the Dock while a stack is open).
+    arrow_pair = None
+    if (dock_dir / "pileArrow.png").is_file():
+        img1 = Image.open(dock_dir / "pileArrow.png").convert("RGBA")
+        p2 = dock_dir / "pileArrow@2x.png"
+        img2 = Image.open(p2).convert("RGBA") if p2.is_file() else img1.resize((img1.width * 2, img1.height * 2), Image.LANCZOS)
+        arrow_pair = (img1, img2)
+    elif "dock" in catalogs:
+        arrow_pair = catalogs["dock"].best_pair([r"pileArrow"])
+    if arrow_pair is None:
+        arrow_pair = make_stack_open_arrow_pair(variant)
+    save_pair(arrow_pair[0], arrow_pair[1], images_dir / "dock-folder-tile-open")
+
+
+def make_stack_open_arrow_pair(variant="light"):
+    """Draws a crisp open-stack down-arrow tile at 128 and 256 px."""
+    imgs = []
+    stroke = (255, 255, 255, 190) if variant == "dark" else (0, 0, 0, 110)
+    fill_bg = (40, 40, 44, 150) if variant == "dark" else (255, 255, 255, 190)
+    tri_fill = (255, 255, 255, 210) if variant == "dark" else (96, 96, 102, 200)
+    for size in (128, 256):
+        # Render at 2x then downsample for clean antialiased edges.
+        scale = 2
+        s = size * scale
+        canvas = Image.new("RGBA", (s, s), (0, 0, 0, 0))
+        d = ImageDraw.Draw(canvas)
+        pad = round(s * 0.06)
+        radius = round(s * 0.14)
+        border = max(2, round(s * 0.02))
+        d.rounded_rectangle((pad, pad, s - pad, s - pad), radius=radius,
+                            fill=fill_bg, outline=stroke, width=border)
+        cx = s / 2
+        top = round(s * 0.43)
+        bot = round(s * 0.65)
+        half_w = round(s * 0.21)
+        d.polygon([(cx - half_w, top), (cx + half_w, top), (cx, bot)], fill=tri_fill)
+        imgs.append(canvas.resize((size, size), Image.LANCZOS))
+    return (imgs[0], imgs[1])
+
 
 def poof_from_frames(root):
     """Apple's poof cloud from its five separate frames, one below the other,
@@ -983,6 +1108,28 @@ def stacked_frames(strip):
     for index in range(strip.width // size):
         stacked.paste(strip.crop((index * size, 0, (index + 1) * size, size)), (0, index * size))
     return stacked
+
+
+def extract_notification_center_assets(catalogs, images_dir):
+    """Extracts Mojave Notification Center DND moon and ON/OFF switch sprites."""
+    cat = catalogs.get("notification-center")
+    if cat is None:
+        return
+    target = images_dir / "notifications"
+    target.mkdir(parents=True, exist_ok=True)
+    mapping = {
+        "dnd-moon": "DNDMoon",
+        "switch-on": "switch_on",
+        "switch-off": "switch_off",
+        "switch-knob": "switch_knob",
+        "switch-knob-pressed": "switch_knob_pressed",
+    }
+    for out_name, car_name in mapping.items():
+        found = catalog_pictures(cat, car_name, "light")
+        for scale, suffix in ((1, ""), (2, "@2x")):
+            src = found.get(scale)
+            if src is not None and src.is_file():
+                shutil.copyfile(src, target / f"{out_name}{suffix}.png")
 
 
 def extract_controls(catalogs, palette, images_dir):
@@ -1262,6 +1409,7 @@ description = "{palette["description"]}"
 format = 0
 
 [fonts]
+exclude_font_dirs = ["sea-lion", "lucida-grande"]
 interface    = {{ family = "{font_family}", size = 13 }}
 window_title = {{ family = "{font_family}", size = 13 }}
 panel        = {{ family = "{font_family}", size = 14 }}
@@ -1293,7 +1441,7 @@ app_store_text    = {{ family = "{font_family}", size = 12 }}
 app_store_small   = {{ family = "{font_family}", size = 10 }}
 app_store_button  = {{ family = "{font_family}", size = 9, bold = true }}
 program_switcher = {{ family = "{font_family}", size = 12, bold = true }}
-desktop_icon = {{ family = "{font_family}", size = 12, bold = true }}
+desktop_icon = {{ family = "{font_family}", size = 12, bold = false }}
 banner_title = {{ family = "{font_family}", size = 13, bold = true }}
 banner_text  = {{ family = "{font_family}", size = 11 }}
 app_grid_label = {{ family = "{font_family}", size = 13, bold = true }}
@@ -1339,8 +1487,9 @@ resize_grip_in_title_bar = 3
 resize_corner = 15
 corner_radius = 6
 bottom_corner_radius = 5
-rim          = ["{palette["window_rim_top"]}", "#00000042", "#00000054"]
-rim_inactive = ["#ffffff14", "#00000028", "#00000028"]
+rim          = ["{palette["window_rim_top"]}", "{palette["window_rim_sides"]}", "{palette["window_rim_bottom"]}"]
+rim_inactive = ["{palette["window_rim_inactive_top"]}", "{palette["window_rim_inactive_sides"]}", "{palette["window_rim_inactive_bottom"]}"]
+{palette["window_inner_rim_lines"]}
 
 [window.snap_preview]
 color = "#0a60ff33"
@@ -1362,9 +1511,10 @@ separator = ["{palette["panel_separator"]}"]
 highlight = ["{palette["panel_highlight"]}"]
 logo = "images/panel-logo.png"
 text_color = "{panel_text}"
-edge_padding = 16
-logo_spacing = 16
-item_spacing = 18
+leave_full_screen_button = false
+edge_padding = 18
+logo_spacing = 18
+item_spacing = 20
 app_name_bold = true
 shadow = {{ color = "#00000060", blur = 12 }}
 title_highlight = {{ image = "images/panel-title-highlight.png" }}
@@ -1373,11 +1523,13 @@ logo_highlighted = "images/panel-logo-highlighted.png"
 logo_highlight_overhang = 7
 
 [panel.status]
-spacing = 14
+spacing = 16
 text_gap = 4
+icon_size = 14
+icon_scale = 0.92
 
 [panel.status.gaps]
-"preferences-system-notifications" = 9
+"preferences-system-notifications" = 11
 
 [panel.status.icons]
 {status_lines(status_icons)}
@@ -1395,17 +1547,17 @@ title_top = 20
 title_line_height = 17
 text_gap = 6
 text_line_height = 14
-button_gap_above = 10
-button_inset = [14, 14]
+button_gap_above = 16
+button_inset = [20, 18]
 button_padding = 18
-button_min_width = 88
-button_height = 26
+button_min_width = 78
+button_height = 22
 button = {{ image = "images/controls/button.png", slice = [5, 5, 5, 5] }}
 button_pressed = {{ image = "images/controls/button-pressed.png", slice = [5, 5, 5, 5] }}
 button_default = {{ image = "images/controls/button-default.png", slice = [5, 5, 5, 5] }}
 button_default_pressed = {{ image = "images/controls/button-default-pressed.png", slice = [5, 5, 5, 5] }}
 button_default_text_color = "{palette["accent_text"]}"
-button_text_baseline_row = 17
+button_text_baseline_row = 15
 top_share = 0.22
 
 [dialog.icons]
@@ -1451,27 +1603,47 @@ button_disabled = {{ image = "images/controls/button-small-disabled.png", slice 
 button_disabled_text_color = "{palette["disabled_text"]}"
 
 [app_store]
-width = 1000
-height = 650
+layout = "sidebar"
+width = 1040
+height = 680
 background = "{palette["window_bg"]}"
+sidebar_bg = "{"#26262ab8" if is_dark else "#ececefb8"}"
+sidebar_border = "{palette["border"]}"
+sidebar_selection = "{"#ffffff1e" if is_dark else "#00000016"}"
+card_bg = "{"#2a2a2e" if is_dark else "#f6f6f8"}"
+card_border = "{palette["border"]}"
+accent_color = "{accent}"
 text_color = "{palette["text"]}"
 heading_color = "{palette["secondary_text"]}"
 secondary_text_color = "{palette["secondary_text"]}"
 failure_text_color = "#c03030"
 separator_color = "{palette["border"]}"
-side_margin = 20
+side_margin = 24
 toolbar = {{ gradient = ["{palette["toolbar_top"]}", "{palette["toolbar_bottom"]}"] }}
 toolbar_inactive = {{ gradient = ["{palette["toolbar_inactive_top"]}", "{palette["toolbar_inactive_bottom"]}"] }}
 toolbar_border_color = "{palette["toolbar_line"]}"
 toolbar_border_color_inactive = "{palette["toolbar_line_inactive"]}"
 toolbar_margin = 8
+toolbar_height = 33
+toolbar_controls_top = 2
+tab_height = 22
+tab_padding = 10
+tab_selected_text_color = "{palette["text"]}"
+tab_selected = {{ color = "{"#ffffff1e" if is_dark else "#00000018"}", radius = 4 }}
 back_forward_size = [53, 23]
+back_forward = {{ color = "{palette["button_bg"]}", radius = 4, border = {{ color = "{palette["button_border"]}", width = 1 }} }}
+back_forward_pressed = {{ color = "{palette["button_pressed"]}", radius = 4, border = {{ color = "{palette["button_border"]}", width = 1 }} }}
+back_forward_inactive = {{ color = "{palette["control_fill"]}", radius = 4, border = {{ color = "{palette["border"]}", width = 1 }} }}
+back_forward_separator = {{ color = "{palette["button_border"]}" }}
+back_forward_separator_width = 1
+back_forward_separator_inset = [2, 2]
 arrow_color = "{palette["text"]}"
-search_field_size = [148, 23]
+search_field_size = [180, 26]
+search_field = {{ color = "{palette["control_fill"]}", radius = 6, border = {{ color = "{palette["button_border"]}", width = 1 }} }}
 search_text_color = "{palette["text"]}"
 tab_text_color = "{palette["text"]}"
-badge = {{ color = "#00000000" }}
-badge_text_color = "{accent}"
+badge = {{ color = "{accent}", radius = 9 }}
+badge_text_color = "#ffffff"
 heading_height = 30
 tile_width = 245
 tile_height = 108
@@ -1479,11 +1651,11 @@ tile_icon_size = 64
 page_icon_size = 128
 information_width = 190
 screenshot_height = 340
-row_height = 64
-row_icon_size = 40
-button_height = 22
-small_button_height = 15
-button_padding = 10
+row_height = 68
+row_icon_size = 44
+button_height = 24
+small_button_height = 22
+button_padding = 12
 button = {{ color = "{palette["button_bg"]}", radius = 4, border = {{ color = "{palette["button_border"]}", width = 1 }} }}
 button_pressed = {{ color = "{palette["button_pressed"]}", radius = 4 }}
 button_text_color = "{palette["text"]}"
@@ -1492,7 +1664,6 @@ button_confirm_pressed = {{ color = "{accent}", radius = 4 }}
 button_confirm_text_color = "{palette["accent_text"]}"
 progress_track = {{ color = "{palette["control_fill"]}", radius = 3 }}
 progress_bar = {{ color = "{accent}", radius = 3 }}
-{make_theme.APP_STORE_STAND_INS}
 
 [theme_installer]
 width = 640
@@ -1555,6 +1726,10 @@ stripe = "{palette["window_bg"]}"
 stripe_alternate = "{palette["installer_sidebar"]}"
 line_colors = ["{palette["overview_line"]}", "{palette["overview_line"]}"]
 light_line_colors = ["{palette["window_bg"]}", "{palette["installer_pane"]}"]
+unified_toolbar = true
+joined_nav = false
+show_all_icon = true
+capsule_search = false
 
 [animation.settings_page]
 kind = "resize"
@@ -1683,12 +1858,12 @@ background_blur = 20
 background_veil = "#00000028"
 columns = 7
 rows = 5
-column_pitch = 170
-row_pitch = 122
+column_pitch = 184
+row_pitch = 158
 first_row_top = 77
 columns_shift = -3
-icon_size = 64
-label_baseline = 82
+icon_size = 96
+label_baseline = 114
 label_color = "#ffffff"
 label_shadow_color = "#000000a0"
 
@@ -1792,8 +1967,8 @@ compact_icon_size = 52
 compact_up_to_height = 800
 tile_margin = 1
 headroom = 1
-base = [0.0, 5]
-end_padding = [0.0, 3]
+base = [0.0, 6]
+end_padding = [0.0, 4]
 row_shift = 0
 end_trim = 0
 fit_spare_tiles = 2
@@ -1810,7 +1985,7 @@ tile_appear_scale = 0.1
 [dock.shelf]
 shape = "box"
 flat_bottom = true
-height_above_base = [1.0, 1]
+height_above_base = [1.0, 2]
 background = {{ color = "{palette["dock_bg"]}", radius = 5 }}
 
 [dock.indicator]
@@ -1820,9 +1995,9 @@ height = 4
 center_height = 3
 
 [dock.separator]
-width = 0.5
-bottom = 5
-top_gap = 4
+width = 0.45
+bottom = 7
+top_gap = 7
 color = "{palette["dock_separator"]}"
 line_width = 1
 
@@ -1875,6 +2050,9 @@ icon_item_height = 21
 scroll_arrow_height = 19
 scroll_speed = 100
 top_margin = 5
+
+[dock.folder]
+open_image = "images/dock-folder-tile-open.png"
 
 [dock.folder.grid]
 side_padding = 16
@@ -2080,7 +2258,7 @@ duration_ms = 200
 curve = "ease-out"
 
 [animation.window_resize]
-kind = "blend"
+kind = "none"
 duration_ms = 260
 curve = "ease-in-out"
 
@@ -2109,8 +2287,8 @@ close_duration_ms = 220
 
 [animation.dock_folder]
 kind = "grow"
-duration_ms = 220
-close_duration_ms = 150
+duration_ms = 380
+close_duration_ms = 260
 
 [animation.dock_folder_fan]
 kind = "rise"
@@ -2139,7 +2317,7 @@ edge_to_icon_middle = 62
 bottom_room = 110
 picked = {{ color = "#0000004f", radius = 5, border = {{ color = "#ffffff3b", width = 2 }} }}
 picked_reach = 4
-name = {{ color = "#ffffff", shadow_color = "#000000a0", height = 18, padding = 7, gap = 5, most_width = 110, picked_background = {{ color = "{accent}", radius = 9 }} }}
+name = {{ color = "#ffffff", shadow_color = "#000000a0", height = 18, padding = 6, gap = 5, most_width = 110, picked_background = {{ color = "{accent}", radius = 4 }} }}
 preview_frame = {{ color = "#ffffff", width = 3, share = 0.86, shadow_color = "#00000080", shadow_blur = 4, shadow_drop = 1 }}
 band = {{ color = "#ffffff26", border_color = "#ffffff91", border_width = 1 }}
 """
@@ -2188,6 +2366,44 @@ def link_dark_shared_assets(light_dir, output_dir):
             sounds_link.symlink_to(Path("..") / ".." / light_dir.name / "share" / "sounds")
 
 
+def copy_user_pictures(root: Path, output: Path):
+    """Copies User Pictures categories if present in the installer."""
+    src = root / "Library/User Pictures"
+    if not src.is_dir():
+        return
+    dest = output / "user-pictures"
+    for pic in sorted(src.rglob("*")):
+        if not pic.is_file() or pic.suffix.lower() not in (".png", ".jpg", ".jpeg", ".tif", ".tiff"):
+            continue
+        rel = pic.relative_to(src)
+        out_path = (dest / rel).with_suffix(".png" if pic.suffix.lower() in (".tif", ".tiff") else pic.suffix.lower())
+        out_path.parent.mkdir(parents=True, exist_ok=True)
+        if pic.suffix.lower() in (".tif", ".tiff"):
+            Image.open(pic).convert("RGBA").save(out_path, "PNG")
+        else:
+            shutil.copyfile(pic, out_path)
+
+
+def extract_login_assets(root: Path, output: Path, images_dir: Path, wallpaper_name: str):
+    """Copies LoginUIKit sleep/restart/shutdown icons and links login-wallpaper."""
+    luik = root / "System/Library/PrivateFrameworks/LoginUIKit.framework"
+    if luik.is_dir():
+        all_pngs = sorted(luik.rglob("*.png"))
+        for keys, dest in (
+            (("sleep",), "login-sleep.png"),
+            (("restart",), "login-restart.png"),
+            (("shutdown", "shut_down", "power"), "login-shutdown.png"),
+        ):
+            cands = [p for p in all_pngs if any(k in p.name.lower() for k in keys)]
+            hi = [p for p in cands if "@2x" in p.name.lower()]
+            pick = hi[0] if hi else (cands[0] if cands else None)
+            if pick:
+                shutil.copyfile(pick, images_dir / dest)
+    wp = output / "wallpapers" / wallpaper_name
+    if wp.is_file():
+        shutil.copyfile(wp, images_dir / ("login-wallpaper" + wp.suffix))
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("work", type=Path, help="work folder with root/ and artwork/")
@@ -2220,8 +2436,11 @@ def main():
     button_size = extract_traffic_lights(catalogs, palette, images_dir)
     extract_panel_assets(root, catalogs, palette, images_dir)
     status_icons, dialog_icons, has_volume_pictures = extract_status_and_dialog_icons(root, catalogs, palette, images_dir)
-    extract_dock_assets(root, catalogs, palette, images_dir)
+    extract_dock_assets(root, catalogs, palette, images_dir, variant=variant)
     extract_controls(catalogs, palette, images_dir)
+    extract_notification_center_assets(catalogs, images_dir)
+    import make_theme
+    make_theme.extract_dashboard_assets(root, images_dir)
     make_app_pictures(root, catalogs, variant, images_dir)
 
     if variant == "light" or arguments.light_theme is None:
@@ -2241,6 +2460,15 @@ def main():
         else:
             font_family, display_font_family = detect_font_families(output / "fonts")
 
+    extract_login_assets(root, output, images_dir, wallpaper_name)
+    copy_user_pictures(root, output)
+    import make_app_assets
+    app_asset_count = make_app_assets.populate_app_assets(
+        root, images_dir, output,
+        design_prefix="moj",
+        is_dark=(variant == "dark"),
+    )
+    print(f"wrote {app_asset_count} app-assets into {output / 'app-assets'}")
     theme_text = build_theme_text(
         variant, palette, font_family, button_size, status_icons, dialog_icons, wallpaper_name,
         has_volume_pictures=has_volume_pictures, display_font_family=display_font_family,

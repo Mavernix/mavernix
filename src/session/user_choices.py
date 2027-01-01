@@ -32,12 +32,14 @@ SHARED_TABLES = {
 }
 SHARED_KEYS = {
     "app_grid": {"hidden", "order", "own_order"},
+    "authentication": {"fingerprint_unlock"},
     "desktop_files": {"places", "order", "show"},
     "desktops": {"count", "drag_to_edge_ms", "swipe_fingers"},
     "dock": {
         "autohide", "badges", "click_minimizes", "groups", "icon_size", "largest_icon_size", "magnification",
         "minimize_into_app_icon",
     },
+    "lock": {"fingerprint_unlock"},
     "notifications": {"banner_seconds"},
     "panel": {"clock_format", "hidden"},
     "sounds": {"enabled", "volume_feedback"},

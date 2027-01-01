@@ -2,6 +2,7 @@
 
 #include <QAbstractButton>
 #include <QColor>
+#include <QFile>
 #include <QIcon>
 #include <QPainter>
 #include <QStyle>
@@ -170,10 +171,85 @@ Overview::Overview(const QList<QList<Entry>>& groups, const QVariantMap& looks, 
         const int height = lines * line_pitch + group_bottom;
         stripes.append({top, height});
 
+        const bool dark = palette().window().color().lightness() < 128;
         for (int place = 0; place < group.size(); place++)
         {
             const Entry& entry = group[place];
-            const QIcon icon = QIcon::fromTheme(entry.icon, QIcon::fromTheme(QStringLiteral("preferences-system")));
+            QIcon icon = entry.icon.startsWith(QLatin1Char('/')) && QFile::exists(entry.icon)
+                             ? QIcon(entry.icon)
+                             : QIcon::fromTheme(entry.icon);
+            if (entry.name == QLatin1String("fingerprint") && (icon.isNull() || entry.icon.startsWith(QLatin1Char('/'))))
+            {
+                QPixmap pm(96, 96);
+                pm.fill(Qt::transparent);
+                QPainter p(&pm);
+                p.setRenderHint(QPainter::Antialiasing, true);
+                p.setRenderHint(QPainter::SmoothPixmapTransform, true);
+                p.setPen(Qt::NoPen);
+                p.setBrush(QColor(0, 0, 0, 32));
+                p.drawEllipse(QRectF(6, 7, 84, 84));
+                p.setBrush(QColor(246, 246, 248));
+                p.setPen(QPen(QColor(0, 0, 0, 38), 1.5));
+                p.drawEllipse(QRectF(6, 5, 84, 84));
+                if (!icon.isNull())
+                {
+                    p.drawPixmap(QRect(16, 15, 64, 64), icon.pixmap(QSize(64, 64)));
+                }
+                else
+                {
+                    QPen fp(QColor(235, 38, 92), 3.0, Qt::SolidLine, Qt::RoundCap);
+                    p.setPen(fp);
+                    p.setBrush(Qt::NoBrush);
+                    const QPointF c(48, 50);
+                    for (int r = 10; r <= 30; r += 6)
+                    {
+                        p.drawArc(QRectF(c.x() - r * 0.85, c.y() - r, r * 1.7, r * 2.0), -50 * 16, 260 * 16);
+                    }
+                    p.drawLine(QPointF(c.x(), c.y() - 4), QPointF(c.x(), c.y() + 14));
+                }
+                icon = QIcon(pm);
+            }
+            if (icon.isNull())
+            {
+                icon = QIcon::fromTheme(QStringLiteral("preferences-system"));
+            }
+            if (dark && (entry.name == QLatin1String("users") || entry.name == QLatin1String("startup")))
+            {
+                QIcon lightened;
+                for (const int sz : {32, 64, 128})
+                {
+                    QPixmap pm = icon.pixmap(sz, sz);
+                    if (!pm.isNull())
+                    {
+                        QImage img = pm.toImage().convertToFormat(QImage::Format_ARGB32_Premultiplied);
+                        for (int y = 0; y < img.height(); ++y)
+                        {
+                            QRgb* row = reinterpret_cast<QRgb*>(img.scanLine(y));
+                            for (int x = 0; x < img.width(); ++x)
+                            {
+                                const int a = qAlpha(row[x]);
+                                if (a > 0)
+                                {
+                                    // Lift dark silhouettes to light grey #9c9c9c while keeping alpha.
+                                    const int r = qRed(row[x]) * 255 / a;
+                                    const int g = qGreen(row[x]) * 255 / a;
+                                    const int b = qBlue(row[x]) * 255 / a;
+                                    if (r < 90 && g < 90 && b < 90)
+                                    {
+                                        const int nr = (156 * a) / 255;
+                                        row[x] = qRgba(nr, nr, nr, a);
+                                    }
+                                }
+                            }
+                        }
+                        lightened.addPixmap(QPixmap::fromImage(img));
+                    }
+                }
+                if (!lightened.isNull())
+                {
+                    icon = lightened;
+                }
+            }
             auto* button =
                 new OverviewCell(icon, in_lines(entry.title, QFontMetrics(label_font), widest_label), cell, this);
             button->setFont(label_font);

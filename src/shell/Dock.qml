@@ -34,21 +34,23 @@ PanelWindow {
     // With window reflections the glass is a surface of its own in the
     // overlay layer, and the icons must stay above it there.
     //
-    // In the top layer the compositor puts a fullscreen window above the
-    // dock; the overlay layer is above it. Where the dock may come out over
-    // such a window it waits there below the screen's edge; elsewhere it
-    // goes back to the top layer (and the glass away). Either way it keeps
-    // its space: when that changes, Wayfire's grid (0.11) fits maximized
-    // windows anew and, doing so, takes them out of full screen. A
-    // browser's video left full screen as soon as it got there.
-    readonly property bool inOverlay: raised || overWindow || (windowReflections && !fullscreenApplication)
+    // Keep the dock on the overlay layer so it can reveal above fullscreen
+    // windows on bottom-edge hover AND never calls set_layer() mid-switch
+    // (reparenting between layers would pull it out of still-surfaces' holder
+    // during desktop slides). exclusiveZone is unchanged so Wayfire's grid
+    // never takes fullscreen windows out of full screen.
+    readonly property bool inOverlay: true
     property var fullScreen: null
     readonly property bool overWindow: fullScreen?.edgesReveal ?? false
-    WlrLayershell.layer: inOverlay ? WlrLayer.Overlay : WlrLayer.Top
+    WlrLayershell.layer: WlrLayer.Overlay
     // Lets the compositor tell this surface from the shell's others.
     WlrLayershell.namespace: "mavernix-dock"
 
-    readonly property bool fullscreenApplication: fullScreen?.active ?? false
+    readonly property bool fullscreenApplication: dockDesktops.authoritativeFullscreen
+        ? dockDesktops.currentHasFullscreen
+        : ToplevelManager.toplevels.values.some(window =>
+            window.fullscreen && window.activated
+            && window.screens.some(screen => screen.name === dock.screen?.name))
     visible: keepShown.canShow
     KeepShown {
         id: keepShown
@@ -66,21 +68,57 @@ PanelWindow {
 
 
     // Publish shelf geometry as its size, screen or visibility changes.
+    // Pause reflection captures during swipes, hide/show animations, and
+    // fullscreen spaces so the compositor doesn't re-capture FBOs every frame.
     readonly property bool windowReflections: choices.value("dock", "window_reflections") ?? false
-    readonly property string reflectedShelf: JSON.stringify({
-        output: dock.screen?.name ?? "",
-        x: Math.round(dock.shelfEdges.left),
-        y: Math.round(dock.screen.height - dock.shelfHeight + dock.sunk * dock.restingHeight),
-        width: dock.visible && dock.shelfIsSlab ? Math.round(dock.shelfEdges.right - dock.shelfEdges.left) : 0,
-        height: dock.visible && dock.sunk < 1 ? Math.round(dock.shelfHeight) : 0,
-        opacity: dock.choices.value("dock", "window_reflection_opacity") ?? 0.35,
-        compression: dock.choices.value("dock", "window_reflection_compression") ?? 0.32,
-        slant: dock.shelfIsSlab
-            ? SlabGeometry.endSlant(dock.looks.shelf, dock.shelfEdges.right - dock.shelfEdges.left, dock.shelfHeight)
-            : 0.6,
-        // A whole number: the compositor reads it as one.
-        face: Math.round((dock.looks.shelf.face_height ?? 3) + (dock.looks.shelf.line_height ?? 1))
-    })
+    property bool reflectionsCooling: false
+    Timer {
+        id: reflectionsResume
+        interval: 200
+        onTriggered: dock.reflectionsCooling = false
+    }
+    readonly property bool reflectionsBusy: dockDesktops.swipeActive || dock.holdingSwipeTarget
+        || dock.fullscreenApplication || sunkAnim.running
+    onReflectionsBusyChanged: {
+        if (reflectionsBusy) {
+            reflectionsResume.stop()
+            reflectionsCooling = true
+        } else {
+            reflectionsResume.restart()
+        }
+    }
+    readonly property bool reflectionsPaused: reflectionsBusy || reflectionsCooling
+    readonly property string reflectedShelf: {
+        if (!windowReflections)
+            return ""
+        if (reflectionsPaused || !dock.visible || dock.sunk >= 1) {
+            return JSON.stringify({
+                output: dock.screen?.name ?? "",
+                x: 0,
+                y: 0,
+                width: 0,
+                height: 0,
+                opacity: 0,
+                compression: 0.32,
+                slant: 0.6,
+                face: 4
+            })
+        }
+        return JSON.stringify({
+            output: dock.screen?.name ?? "",
+            x: Math.round(dock.shelfEdges.left),
+            y: Math.round(dock.screen.height - dock.shelfHeight + dock.sunk * dock.hideDistance),
+            width: dock.visible && dock.shelfIsSlab ? Math.round(dock.shelfEdges.right - dock.shelfEdges.left) : 0,
+            height: dock.visible && dock.sunk < 1 ? Math.round(dock.shelfHeight) : 0,
+            opacity: dock.choices.value("dock", "window_reflection_opacity") ?? 0.35,
+            compression: dock.choices.value("dock", "window_reflection_compression") ?? 0.32,
+            slant: dock.shelfIsSlab
+                ? SlabGeometry.endSlant(dock.looks.shelf, dock.shelfEdges.right - dock.shelfEdges.left, dock.shelfHeight)
+                : 0.6,
+            // A whole number: the compositor reads it as one.
+            face: Math.round((dock.looks.shelf.face_height ?? 3) + (dock.looks.shelf.line_height ?? 1))
+        })
+    }
     // Settle related bindings once per event-loop turn, including during continuous resizing.
     function sendReflectedShelf() {
         if (reflectionBridge.running) reflectionBridge.write(dock.reflectedShelf + "\n")
@@ -291,8 +329,25 @@ PanelWindow {
         pointY: dock.dragScreenY
     }
 
+    // Snapshot of DesktopEntries.applications.values coalesced across one
+    // event-loop turn. When Quickshell rescans desktop directories and replaces
+    // a shadowed entry ("Replacing old entry"), it removes the old object and
+    // inserts the replacement in separate signals; binding `places` directly to
+    // `DesktopEntries.applications.values` transiently drops pinned tiles and
+    // re-runs their appear animation.
+    property var installedApplications: []
+    function refreshInstalledApplications() {
+        installedApplications = DesktopEntries.applications.values.slice()
+    }
+    Connections {
+        target: DesktopEntries.applications
+        function onValuesChanged() {
+            Qt.callLater(dock.refreshInstalledApplications)
+        }
+    }
+
     readonly property var places: {
-        const installed = DesktopEntries.applications.values
+        const installed = dock.installedApplications.filter(candidate => candidate !== null && candidate !== undefined)
 
         // `kept` tells a place kept in the dock from one there only while its
         // program runs; `listedAs` is how the groups name it.
@@ -328,7 +383,7 @@ PanelWindow {
         const listedAppIds = []
         for (const window of ToplevelManager.toplevels.values) {
             const entry = ApplicationEntry.of(DesktopEntries, window.appId)
-            if (entry !== null && !listed.includes(entry)) {
+            if (entry !== null && !listed.some(existing => existing.id === entry.id)) {
                 groups[0].push({ isSeparator: false, entry: entry, window: null, isTrash: false,
                                  kept: false, listedAs: entry.id })
                 listed.push(entry)
@@ -340,7 +395,7 @@ PanelWindow {
         }
         for (const id of Object.keys(launchingEntries)) {
             const entry = installed.find(candidate => candidate.id === id)
-            if (entry !== undefined && !listed.includes(entry)) {
+            if (entry !== undefined && !listed.some(existing => existing.id === entry.id)) {
                 groups[0].push({ isSeparator: false, entry: entry, window: null, isTrash: false,
                                  kept: false, listedAs: entry.id })
                 listed.push(entry)
@@ -429,6 +484,7 @@ PanelWindow {
     }
     onMinimizedWindowsChanged: keepMinimizeOrder()
     Component.onCompleted: {
+        refreshInstalledApplications()
         keepMinimizeOrder()
         StartProgram.onStarted(launchListener)
     }
@@ -862,7 +918,7 @@ PanelWindow {
     // magnification_ramp_ms and change the pointed tile's size change in px.
     property real magnificationRamp: 0
     readonly property real magnificationTarget:
-        (magnifies && draggedIconSize === 0 && (pointer.hovered || menuHoldsPointer)) ? 1 : 0
+        (magnifies && draggedIconSize === 0 && (pointerInside || menuHoldsPointer)) ? 1 : 0
     onMagnificationTargetChanged: {
         const sizeNow = tileSize + (largestTileSize - tileSize) * magnificationRamp
         const sizeThen = tileSize + (largestTileSize - tileSize) * magnificationTarget
@@ -982,21 +1038,76 @@ PanelWindow {
     // Windows keep clear of the resting dock only, and during a resize by
     // hand they keep the height from its start.
     readonly property real restingHeight: base + tileSize + looks.headroom
+    // Travel far enough to clear shelfHeight (which can exceed restingHeight
+    // by 1-2px due to borders/padding) and any subpixel rounding so zero pixels
+    // peek above the screen edge when sunk.
+    readonly property real hideDistance: Math.ceil(Math.max(restingHeight, shelfHeight)) + 2
     property real heldRestingHeight: 0
     exclusiveZone: hidesItself ? 0 : (draggedIconSize > 0 ? heldRestingHeight : restingHeight)
 
     // --- Hiding ----------------------------------------------------------------------
-    // With [dock] autohide the dock sinks below the screen's edge until the pointer
-    // reaches it; waits and motion are the theme's [animation.dock_hide].
+    // With [dock] autohide or a fullscreen window, the dock sinks below the
+    // screen's edge until the pointer reaches it; waits and motion are the
+    // theme's [animation.dock_hide].
+    property bool switchingScreen: false
+    property bool screenJustSwitched: false
+    onSwitchingScreenChanged: {
+        if (!switchingScreen) {
+            screenJustSwitched = true
+        }
+    }
+    onScreenChanged: {
+        if (switchingScreen) {
+            sunkAnim.stop()
+            dock.sunk = 1.0
+            dock.sunkTarget = 1.0
+        }
+    }
+
+    Desktops {
+        id: dockDesktops
+        screenName: dock.screen?.name ?? ""
+    }
 
     readonly property bool hidesItself: choices.value("dock", "autohide") ?? false
     readonly property var hideMotion: (settings.theme.animation ?? ({})).dock_hide ?? ({})
+    property bool wasFullscreen: false
+    property bool fullscreenTransitioning: false
+    onFullscreenApplicationChanged: {
+        wasFullscreen = !fullscreenApplication
+        if (dockDesktops.swipeActive || dock.holdingSwipeTarget) {
+            return
+        }
+        // keptInView has not re-evaluated yet inside this handler in Qt 6, so
+        // mark the transition so onKeptInViewChanged acts immediately instead
+        // of starting comingOrGoing (hide_delay_ms).
+        fullscreenTransitioning = true
+        Qt.callLater(() => {
+            dock.fullscreenTransitioning = false
+            if (!dockDesktops.swipeActive && !dock.holdingSwipeTarget) {
+                comingOrGoing.stop()
+                dock.inView = dock.keptInView
+            }
+        })
+    }
     // What keeps the dock in view: the pointer, a menu or folder, a drag, a
     // resize, or the shell raising it.
-    readonly property bool keptInView: (!hidesItself && !overWindow) || pointerInside || atScreenEdge.hovered
-        || menuIndex >= 0 || folderIndex >= 0 || dragged !== null || draggedIconSize > 0 || raised
+    readonly property bool keptInView: !switchingScreen && ((!hidesItself && !fullscreenApplication)
+        || pointerInside || atScreenEdge.hovered || edgeMouse.containsMouse
+        || menuIndex >= 0 || folderIndex >= 0 || dragged !== null || draggedIconSize > 0 || raised)
     property bool inView: true
     onKeptInViewChanged: {
+        if (dockDesktops.swipeActive || dock.holdingSwipeTarget) {
+            return
+        }
+        if (switchingScreen || screenJustSwitched || wasFullscreen || fullscreenTransitioning) {
+            comingOrGoing.stop()
+            dock.inView = dock.keptInView
+            screenJustSwitched = false
+            wasFullscreen = false
+            fullscreenTransitioning = false
+            return
+        }
         comingOrGoing.interval = keptInView ? (hideMotion.show_delay_ms ?? 0) : (hideMotion.hide_delay_ms ?? 0)
         comingOrGoing.restart()
     }
@@ -1004,12 +1115,127 @@ PanelWindow {
         id: comingOrGoing
         onTriggered: dock.inView = dock.keptInView
     }
-    // 0 in view, 1 out of sight.
-    property real sunk: inView ? 0 : 1
-    Behavior on sunk {
-        NumberAnimation {
-            duration: dock.hideMotion.duration_ms ?? 0
-            easing.type: ThemeValues.easing(dock.hideMotion.curve ?? "ease-in-out")
+    // 0 in view, 1 out of sight. Driven imperatively (never via a toggled
+    // Behavior binding) so it always starts from the exact current position
+    // and can never jump or pop up/down at the end of a swipe.
+    property real sunk: 0
+    property real sunkTarget: 0
+    property bool holdingSwipeTarget: false
+    property real swipeStartSunk: -1
+    property int swipeOriginDesktop: -1
+    property double swipeStartMs: 0
+    Timer {
+        id: postSwipeHold
+        interval: 600
+        onTriggered: {
+            dock.holdingSwipeTarget = false
+            comingOrGoing.stop()
+            dock.inView = dock.keptInView
+            dock.animateSunkTo(dock.inView ? 0.0 : 1.0, false)
+        }
+    }
+    NumberAnimation {
+        id: sunkAnim
+        target: dock
+        property: "sunk"
+        easing.type: Easing.OutCubic
+    }
+    function animateSunkTo(target, fromSwipe) {
+        if (Math.abs(dock.sunk - target) < 0.002) {
+            sunkAnim.stop()
+            dock.sunk = target
+            dock.sunkTarget = target
+            return
+        }
+        if (sunkAnim.running && Math.abs(dock.sunkTarget - target) < 0.002) {
+            return
+        }
+        dock.sunkTarget = target
+        sunkAnim.stop()
+        sunkAnim.from = dock.sunk
+        sunkAnim.to = target
+        sunkAnim.duration = fromSwipe
+            ? Math.max(dock.hideMotion.duration_ms ?? 220, 260)
+            : ((dock.fullscreenApplication || dock.wasFullscreen)
+                ? Math.max(dock.hideMotion.duration_ms ?? 220, 380)
+                : (dock.hideMotion.duration_ms ?? 220))
+        sunkAnim.easing.type = (fromSwipe || dock.fullscreenApplication || dock.wasFullscreen)
+            ? Easing.OutCubic
+            : ThemeValues.easing(dock.hideMotion.curve ?? "ease-in-out")
+        sunkAnim.start()
+    }
+    onInViewChanged: {
+        if (dockDesktops.swipeActive || dock.holdingSwipeTarget) {
+            return
+        }
+        dock.animateSunkTo(inView ? 0.0 : 1.0, false)
+    }
+    Connections {
+        target: dockDesktops
+        function onSwipeChanged() {
+            if (dockDesktops.swipeActive) {
+                if (dock.swipeStartSunk < 0) {
+                    dock.swipeStartSunk = dockDesktops.swipeDockSunk >= 0.5 ? 1.0 : 0.0
+                    dock.swipeOriginDesktop = dockDesktops.current
+                    dock.swipeStartMs = Date.now()
+                }
+                sunkAnim.stop()
+                postSwipeHold.stop()
+                comingOrGoing.stop()
+                dock.holdingSwipeTarget = false
+                dock.sunk = dockDesktops.swipeDockSunk
+                dock.sunkTarget = dockDesktops.swipeDockSunk
+            } else if (dockDesktops.swipeDockSunk >= 0.0) {
+                let target
+                if (dockDesktops.swipeDockTarget >= 0.0) {
+                    target = dockDesktops.swipeDockTarget
+                } else {
+                    const elapsed = Date.now() - dock.swipeStartMs
+                    const start = dock.swipeStartSunk >= 0 ? dock.swipeStartSunk : (dock.sunk >= 0.5 ? 1.0 : 0.0)
+                    const delta = dockDesktops.swipeDockSunk - start
+                    if (elapsed < 220 && Math.abs(delta) > 0.06) {
+                        target = delta > 0 ? 1.0 : 0.0
+                    } else {
+                        target = dockDesktops.swipeDockSunk >= 0.35 ? 1.0 : 0.0
+                    }
+                }
+                dock.swipeStartSunk = -1
+                dock.holdingSwipeTarget = true
+                dock.inView = (target < 0.5)
+                dock.animateSunkTo(target, true)
+                postSwipeHold.restart()
+            }
+        }
+        function onFullscreenStateChanged() {
+            if (!dockDesktops.swipeActive && dock.holdingSwipeTarget
+                    && dockDesktops.current !== dock.swipeOriginDesktop) {
+                const realTarget = dockDesktops.currentHasFullscreen ? 1.0 : 0.0
+                const currentTarget = dock.inView ? 0.0 : 1.0
+                if (Math.abs(currentTarget - realTarget) > 0.05) {
+                    postSwipeHold.stop()
+                    dock.holdingSwipeTarget = false
+                    comingOrGoing.stop()
+                    dock.inView = (realTarget < 0.5)
+                    dock.animateSunkTo(realTarget, true)
+                }
+            }
+        }
+        function onSwipeSettled() {
+            if (!dockDesktops.swipeActive && dock.holdingSwipeTarget) {
+                const realTarget = dockDesktops.currentHasFullscreen ? 1.0 : 0.0
+                const currentTarget = dock.inView ? 0.0 : 1.0
+                if (Math.abs(currentTarget - realTarget) > 0.05) {
+                    postSwipeHold.stop()
+                    dock.holdingSwipeTarget = false
+                    comingOrGoing.stop()
+                    dock.inView = (realTarget < 0.5)
+                    dock.animateSunkTo(realTarget, true)
+                } else if (!sunkAnim.running) {
+                    postSwipeHold.stop()
+                    dock.holdingSwipeTarget = false
+                    dock.inView = dock.keptInView
+                }
+            }
         }
     }
     // The contents move down, not the window: moving the window by a negative
@@ -1017,33 +1243,68 @@ PanelWindow {
     Binding {
         target: dock.contentItem
         property: "y"
-        value: dock.sunk * dock.restingHeight
+        value: dock.sunk * dock.hideDistance
     }
 
     Item {
         id: screenEdge
-        readonly property real rows: 2
+        readonly property real rows: 4
         width: parent.width
         height: rows
-        y: parent.height - dock.sunk * dock.restingHeight - rows
+        y: parent.height - dock.sunk * dock.hideDistance - rows
+
+        Rectangle {
+            anchors.fill: parent
+            color: "#01000000"
+        }
 
         HoverHandler {
             id: atScreenEdge
+        }
+        MouseArea {
+            id: edgeMouse
+            anchors.fill: parent
+            hoverEnabled: true
+            acceptedButtons: Qt.NoButton
         }
     }
 
     // The window spans the screen's width but is clear; only the shelf and icons
     // take the pointer, so whatever is behind the room above stays in reach.
     color: "transparent"
-    // A sunk dock takes the pointer only on the screen's last rows.
-    mask: Region {
-        item: dock.sunk > 0 ? screenEdge : pointerArea
+    // A sunk dock takes the pointer only on the screen's last rows. Once it
+    // starts rising, combine pointerArea with screenEdge so triggering from a
+    // bottom corner stays alive and moving up onto an icon never slips off.
+    Region {
+        id: edgeMask
+        x: 0
+        y: dock.height - screenEdge.rows
+        width: dock.width
+        height: screenEdge.rows
     }
+    Region {
+        id: activeMask
+        x: Math.floor(pointerArea.x)
+        y: Math.floor(dock.height - pointerArea.height)
+        width: Math.ceil(pointerArea.width)
+        height: Math.ceil(pointerArea.height)
+        Region {
+            x: 0
+            y: dock.height - screenEdge.rows
+            width: dock.width
+            height: screenEdge.rows
+            intersection: Intersection.Combine
+        }
+    }
+    mask: (!dock.inView && dock.sunk >= 0.99) ? edgeMask : activeMask
 
     // The pointer's x in window coordinates, not the watching item's: that item
     // moves with the shelf's end as icons grow.
-    readonly property bool pointerInside: pointer.hovered
-    readonly property real pointerX: pointer.point.scenePosition.x
+    property real trackedPointerX: 0
+    readonly property bool pointerInside: pointer.hovered || pointerFallback.containsMouse
+    readonly property real pointerX: pointer.hovered
+        ? pointer.point.scenePosition.x
+        : trackedPointerX
 
     // What a tile opens is got ready only once the pointer rests on it, not
     // as the pointer passes over it: getting the application grid or a
@@ -1070,6 +1331,23 @@ PanelWindow {
         return height - bottom - itemHeight
     }
 
+    // Passive hover fallback behind tiles and separators so Qt 6 Wayland still
+    // reports hover entry after mask/surface changes without stealing clicks or
+    // overriding separator cursors.
+    MouseArea {
+        id: pointerFallback
+        x: pointerArea.x
+        y: pointerArea.y
+        width: pointerArea.width
+        height: pointerArea.height
+        z: -1
+        hoverEnabled: true
+        acceptedButtons: Qt.NoButton
+        onPositionChanged: mouse => {
+            dock.trackedPointerX = pointerArea.x + mouse.x
+        }
+    }
+
     Item {
         id: pointerArea
         x: dock.shelfEdges.left
@@ -1081,6 +1359,11 @@ PanelWindow {
 
         HoverHandler {
             id: pointer
+            onPointChanged: {
+                if (hovered) {
+                    dock.trackedPointerX = point.scenePosition.x
+                }
+            }
         }
 
         // Follows and ends a tile's drag. The tile cannot: a non-running program's
@@ -1128,15 +1411,14 @@ PanelWindow {
         }
     }
 
+    readonly property real shelfOpacity: Math.max(0.15, Math.min(1, dock.choices.value("blur", "dock_opacity")
+        ?? dock.settings.theme.blur?.dock_opacity ?? 1))
+
     Loader {
         id: shelf
         visible: !dock.windowReflections
         // The shelf's finish is independent of the menu bar's translucency.
-        opacity: (dock.choices.value("blur", "dock_shelf") ?? false)
-                 && (dock.choices.value("blur", "dock")
-                  ?? dock.settings.theme.blur?.dock ?? false)
-                 ? Math.max(0, Math.min(1, dock.choices.value("blur", "dock_opacity")
-                    ?? dock.settings.theme.blur?.dock_opacity ?? 1)) : 1
+        opacity: dock.shelfIsSlab ? 1 : dock.shelfOpacity
         x: dock.shelfEdges.left
         width: dock.shelfEdges.right - dock.shelfEdges.left
         height: dock.shelfHeight
@@ -1156,13 +1438,13 @@ PanelWindow {
         WlrLayershell.layer: WlrLayer.Overlay
         color: "transparent"
         mask: Region {}
-        // With the dock: under a fullscreen window, unless the dock is raised above it.
+        // Keep mapped so still-surfaces holds the shelf alongside the icons during fullscreen swipes.
         visible: dock.visible && dock.windowReflections && dock.inOverlay && glassKeepShown.canShow
         KeepShown { id: glassKeepShown; target: glassWindow }
         Binding {
             target: glassWindow.contentItem
             property: "y"
-            value: dock.sunk * dock.restingHeight
+            value: dock.sunk * dock.hideDistance
         }
         Repeater {
             model: placeModel
@@ -1173,7 +1455,7 @@ PanelWindow {
                 readonly property var place: dock.placeOf(modelData)
                 readonly property var tile: dock.tileOf(modelData)
 
-                visible: !place.isSeparator && dock.looks.icon_shadow !== undefined
+                visible: !place.isSeparator && dock.looks.icon_shadow !== undefined && dock.sunk < 0.999
                 iconSource: tile?.iconSource ?? ""
                 stackEntries: tile?.shownStackEntries ?? []
                 icons: themeIcons
@@ -1189,6 +1471,7 @@ PanelWindow {
         }
 
         Loader {
+            visible: dock.sunk < 0.999
             x: dock.shelfEdges.left
             width: dock.shelfEdges.right - dock.shelfEdges.left
             height: dock.shelfHeight
@@ -1202,6 +1485,7 @@ PanelWindow {
         id: slabShelf
         SlabShelf {
             themeDirectory: dock.themeDirectory
+            surfaceOpacity: dock.shelfOpacity
             looks: Object.assign({}, dock.looks.shelf, {
                 back_outline: dock.choices.value("dock", "rear_outline") ?? dock.looks.shelf.back_outline ?? true
             })
@@ -1442,7 +1726,11 @@ PanelWindow {
             // frame (magnified, or resized by hand) and scaled from that:
             // read anew at each size, they kept the shell busy decoding
             // pictures through the whole of a resize.
-            drawnIconSize: dock.magnificationRamp > 0 || dock.draggedIconSize > 0 ? dock.largestIconSize : 0
+            drawnIconSize: (dock.magnifies && (dock.magnificationRamp > 0 || dock.magnificationTarget > 0))
+                           || dock.draggedIconSize > 0
+                ? dock.largestIconSize : 0
+            restingIconSize: dock.tileSize - 2 * dock.tileMargin
+            maxIconSize: dock.magnifies ? dock.largestIconSize : 0
             name: place.isTrash ? (dock.config.trash_label ?? "")
                 // Its own name now, not the one it had when it was put in the Dock.
                 : custom?.shell === "app_grid" ? (dock.settings.config.app_grid?.name ?? custom.name)
@@ -1815,6 +2103,8 @@ PanelWindow {
         entries: folders.listedEntries
         openLabel: folders.openWholeLabel(folders.listedFolder)
         moreLabel: dock.words.more_in_file_manager ?? "%1 more"
+        sharedIcons: themeIcons
+        resolveDragPath: file => folders.dragPathOf(folders.listedFolder, file)
 
         readonly property var tile: dock.folderIndex >= 0 ? tiles.itemAt(dock.folderIndex) : null
         // (The last place is kept while they go away.)

@@ -46,10 +46,25 @@ Item {
     // negative, or no `pointer` in the looks, for none.
     property real pointerX: -1
     readonly property var font: settings.theme.fonts.menu
+    property real dpr: (Window.window?.devicePixelRatio ?? 0) > 0 ? Window.window.devicePixelRatio : 1
+    function snap(value) { return Math.round(value * dpr) / dpr }
 
     // -1 for none.
     property int hoveredIndex: -1
     property int submenuIndex: -1
+    property int hoveredItemId: -1
+    property int submenuItemId: -1
+
+    function itemHasSubmenu(item) {
+        return item !== undefined && (Boolean(item.hasSubmenu ?? false) || (item.children?.length ?? 0) > 0)
+    }
+
+    onHoveredIndexChanged: {
+        hoveredItemId = (hoveredIndex >= 0 && hoveredIndex < items.length) ? (items[hoveredIndex]?.id ?? -1) : -1
+    }
+    onSubmenuIndexChanged: {
+        submenuItemId = (submenuIndex >= 0 && submenuIndex < items.length) ? (items[submenuIndex]?.id ?? -1) : -1
+    }
 
     // While the menu goes away (MenuOverlay.qml), it stays as it was: the
     // pointer no longer moves the mark, and `blinking` turns the marked
@@ -58,6 +73,17 @@ Item {
     property bool blinking: false
 
     onItemsChanged: {
+        // Keep an open submenu (and hover mark) anchored to its item id across
+        // live LayoutUpdated / AboutToShow refreshes so lazy submenus stay open.
+        if (submenuItemId >= 0) {
+            const keptSub = items.findIndex(item => item.id === submenuItemId)
+            submenuIndex = keptSub
+            if (keptSub >= 0) {
+                const keptHover = hoveredItemId >= 0 ? items.findIndex(item => item.id === hoveredItemId) : -1
+                hoveredIndex = keptHover
+                return
+            }
+        }
         hoveredIndex = -1
         submenuIndex = -1
         forgetCrossing()
@@ -113,7 +139,7 @@ Item {
 
     // Returns whether there was a submenu to open.
     function openMarkedSubmenu() {
-        if (!canBeMarked(hoveredIndex) || items[hoveredIndex].children.length === 0) {
+        if (!canBeMarked(hoveredIndex) || !itemHasSubmenu(items[hoveredIndex])) {
             return false
         }
         submenuWanted(items[hoveredIndex].id)
@@ -195,7 +221,7 @@ Item {
         }
         hoveredIndex = index
         const item = items[index]
-        if (item.children.length > 0 && item.enabled) {
+        if (itemHasSubmenu(item) && item.enabled) {
             submenuWanted(item.id)
             submenuIndex = index
         } else {
@@ -262,7 +288,7 @@ Item {
         widestRow = widest
     }
 
-    width: Math.ceil(widestRow)
+    width: Math.ceil(widestRow * dpr) / dpr
     height: scrolls ? mostHeight : fullHeight
 
     // --- Scrolling ---------------------------------------------------------------
@@ -354,14 +380,14 @@ Item {
     readonly property real bottomStrip: moreBelow ? arrowStripHeight : 0
     Item {
         id: rowsClip
-        y: menu.looks.padding + menu.topStrip
+        y: menu.snap(menu.looks.padding + menu.topStrip)
         width: parent.width
         height: menu.scrolls ? menu.viewHeight - menu.topStrip - menu.bottomStrip : rows.height
         clip: menu.scrolls
 
         Column {
             id: rows
-            y: -menu.scrollOffset - menu.topStrip
+            y: menu.snap(-menu.scrollOffset - menu.topStrip)
             width: parent.width
 
             Repeater {
@@ -376,7 +402,7 @@ Item {
                     required property var modelData
 
                     readonly property bool isSeparator: modelData.separator
-                    readonly property bool hasSubmenu: modelData.children.length > 0
+                    readonly property bool hasSubmenu: menu.itemHasSubmenu(modelData)
                     readonly property bool selected:
                         !isSeparator && modelData.enabled && !menu.blinking
                         && (menu.hoveredIndex === index || menu.submenuIndex === index)
@@ -396,10 +422,10 @@ Item {
                     onNeededWidthChanged: menu.measureRows()
 
                     width: rows.width
-                    height: isSeparator ? menu.looks.separator_height
+                    height: menu.snap(isSeparator ? menu.looks.separator_height
                                         : (isSlider ? (menu.looks.slider_row_height ?? menu.looks.item_height + 4)
                                                     : (hasIcon ? (menu.looks.icon_item_height ?? menu.looks.item_height)
-                                                               : menu.looks.item_height))
+                                                               : menu.looks.item_height)))
 
                     readonly property color textColor: ThemeValues.color(
                         selected ? menu.looks.highlight_text_color
@@ -427,7 +453,7 @@ Item {
                         font.family: menu.font.family
                         font.pixelSize: menu.font.size
                         // The theme's baseline row (counted from 1).
-                        y: menu.looks.text_baseline_row - baselineOffset
+                        y: menu.snap(menu.looks.text_baseline_row - baselineOffset)
                     }
 
                     // A tick drawn from check_mark_shape, else the theme's character.
@@ -435,7 +461,7 @@ Item {
                     RowText {
                         visible: !row.isSeparator && row.modelData.checked && row.tickShape === undefined
                         text: menu.looks.check_mark
-                        x: (menu.looks.text_inset - implicitWidth) / 2
+                        x: menu.snap((menu.looks.text_inset - implicitWidth) / 2)
                     }
                     Shape {
                         visible: !row.isSeparator && row.modelData.checked && row.tickShape !== undefined
@@ -476,14 +502,14 @@ Item {
 
                     RowText {
                         id: label
-                        x: menu.looks.text_inset + row.iconRoom
+                        x: menu.snap(menu.looks.text_inset + row.iconRoom)
                         text: row.modelData.label
                     }
 
                     RowText {
                         id: shortcut
                         text: menu.shortcutText(row.modelData.shortcut)
-                        x: parent.width - menu.looks.shortcut_end_inset - implicitWidth
+                        x: menu.snap(parent.width - menu.looks.shortcut_end_inset - implicitWidth)
                     }
 
                     Row {
@@ -517,7 +543,7 @@ Item {
                     RowText {
                         id: arrow
                         text: row.hasSubmenu && row.arrowShape === undefined ? menu.looks.submenu_arrow : ""
-                        x: parent.width - menu.looks.shortcut_end_inset - implicitWidth
+                        x: menu.snap(parent.width - menu.looks.shortcut_end_inset - implicitWidth)
                     }
                     Shape {
                         visible: row.hasSubmenu && row.arrowShape !== undefined
@@ -573,7 +599,13 @@ Item {
                             }
                         }
                         onClicked: {
-                            if (!row.isSeparator && row.modelData.enabled && !row.hasSubmenu) {
+                            if (row.isSeparator || !row.modelData.enabled) {
+                                return
+                            }
+                            if (row.hasSubmenu) {
+                                menu.submenuWanted(row.modelData.id)
+                                menu.submenuIndex = row.index
+                            } else {
                                 menu.chosen(row.modelData.id)
                             }
                         }
@@ -675,20 +707,33 @@ Item {
     Loader {
         id: submenu
         readonly property var row: menu.submenuIndex >= 0 ? rowItems.itemAt(menu.submenuIndex) : null
-        onRowChanged: {
-            if (row === null) {
+        readonly property var submenuItems: row?.modelData?.children ?? []
+        readonly property int submenuOwnerId: row?.modelData?.id ?? -1
+        property int loadedOwnerId: -1
+
+        function syncSubmenu() {
+            if (row === null || submenuItems.length === 0) {
                 menu.openSubmenu = null
+                loadedOwnerId = -1
                 source = ""
                 return
             }
+            if (item !== null && loadedOwnerId === submenuOwnerId) {
+                item.items = submenuItems
+                return
+            }
+            loadedOwnerId = submenuOwnerId
             setSource("MenuBox.qml", {
                 settings: menu.settings,
                 looks: menu.looks,
                 parentMenu: menu,
                 mostHeight: menu.mostHeight,
-                items: row.modelData.children
+                items: submenuItems
             })
         }
+
+        onRowChanged: syncSubmenu()
+        onSubmenuItemsChanged: syncSubmenu()
         // In window coordinates (`null`).
         readonly property bool fitsAfter: item === null
             || menu.mapToItem(null, menu.width, 0).x + item.width <= menu.Window.width
@@ -712,9 +757,10 @@ Item {
             // padding so its first item is level with its own. Bindings,
             // because the submenu only knows its width once its rows are
             // measured, and the row moves when the menu scrolls.
-            item.x = Qt.binding(() => submenu.fitsAfter ? menu.width : -item.width)
-            item.y = Qt.binding(() => submenu.row === null ? 0
-                : Math.min(rowsClip.y + rows.y + submenu.row.y - menu.looks.padding, submenu.lowestY()))
+            item.dpr = Qt.binding(() => menu.dpr)
+            item.x = Qt.binding(() => menu.snap(submenu.fitsAfter ? menu.width : -item.width))
+            item.y = Qt.binding(() => menu.snap(submenu.row === null ? 0
+                : Math.min(rowsClip.y + rows.y + submenu.row.y - menu.looks.padding, submenu.lowestY())))
             item.squareTopLeft = Qt.binding(() => submenu.fitsAfter)
             item.squareTopRight = Qt.binding(() => !submenu.fitsAfter)
             item.still = Qt.binding(() => menu.still)

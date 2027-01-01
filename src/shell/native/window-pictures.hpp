@@ -30,6 +30,8 @@ class WindowPictures : public QObject
     Q_PROPERTY(qreal badgeShare MEMBER badgeSideShare NOTIFY settingsChanged)
     // Wait until the minimise effect is over, so the capture does not stall it.
     Q_PROPERTY(int delayMs MEMBER delayAfterMinimizing NOTIFY settingsChanged)
+    // Output whose workspace state and views belong to the overview.
+    Q_PROPERTY(QString screenName MEMBER targetScreenName NOTIFY settingsChanged)
     // Counts up whenever a picture comes or goes.
     Q_PROPERTY(int revision READ revision NOTIFY revisionChanged)
 
@@ -99,10 +101,12 @@ class WindowPictures : public QObject
     QVariantList overviewWindows;
     QMap<int, QVariantMap> overviewScreens;
     QVariantMap overviewDesktops;
+    int overviewTargetOutputId = -1;
     int overviewPicturesAwaited = 0;
     // Gives each overview's pictures new addresses.
     int overviewNumber = 0;
 
+    QString targetScreenName;
     QString picturesFolder;
     int tileSide = 256;
     qreal badgeSideShare = 0;

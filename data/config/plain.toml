@@ -26,12 +26,19 @@ app_grid = "App Grid"
 window_overview = "All Windows"
 notifications = "Notifications"
 trash = "Wastebasket"
+fingerprint = "Fingerprint"
+search = "Search"
+background_pause = "Background Pause"
 
 [window]
 button_side = "right"
 button_order = ["minimize", "maximize", "close"]
 # Double click on a title bar: "maximize" (and back), "minimize" or "none".
 title_double_click = "maximize"
+# Open and close animations for windows.
+animations = true
+# Minimize animation: "genie" or "scale".
+minimize_effect = "genie"
 # Programs whose windows take another of the theme's window styles, if it
 # has one of that name:
 # style_apps = { metal = ["org.gnome.Nautilus"] }
@@ -281,6 +288,7 @@ programs = ["org.kde.elisa.desktop", "org.videolan.VLC.desktop", "vlc.desktop", 
 # Keys for shell actions, in Wayfire's key syntax.
 app_grid = "<super> KEY_A"
 window_overview = "<super> KEY_W"
+dashboard = "KEY_F12"
 show_desktop = "<super> KEY_D"
 close_window = "<alt> KEY_F4"
 # Closes every window of the front program; unbound by default:
@@ -333,6 +341,8 @@ drag_to_edge_ms = 900
 still = ["dock", "panel"]
 # Fingers for a sideways touchpad swipe between desktops; 0 for none.
 swipe_fingers = 3
+# Dragged window sizing in the overview: "off", "toward_strip", or "immediate".
+window_overview_drag = "off"
 
 [gestures]
 # Three- and four-finger swipes and pinches ("in", "out"): an action named
@@ -570,17 +580,32 @@ enabled = []
 # [extensions.NAME]
 # some_setting = false
 
+[window_overview]
+show_group_icons = true
+
 [settings]
 name = "{string:settings}"
-# The panes, grouped as on the first page.
+# The panes, grouped as on the first page (matching the 4-row layout).
 groups = [
-    ["theme", "desktop", "dock", "icons", "desktops", "windows", "defaults", "startup", "toolkits"],
-    ["display", "energy", "keyboard", "mouse", "trackpad", "sound"],
-    ["network", "bluetooth"],
-    ["extensions"],
+    ["theme", "desktop", "dock", "desktops", "locale", "security", "search", "notifications"],
+    ["display", "energy", "keyboard", "mouse", "trackpad", "printers", "sound", "startup"],
+    ["update", "network", "bluetooth", "extensions", "sharing", "defaults"],
+    ["fingerprint", "users", "datetime", "accessibility"],
 ]
 
 [settings.words]
+locale_title = "Language\n& Region"
+security_title = "Security\n& Privacy"
+search_title = "{string:search}"
+notifications_title = "{string:notifications}"
+printers_title = "Printers &\nScanners"
+update_title = "Software\nUpdate"
+sharing_title = "Sharing"
+defaults_title = "Default\nApps"
+fingerprint_title = "{string:fingerprint}"
+users_title = "Users &\nGroups"
+datetime_title = "Date &\nTime"
+accessibility_title = "Accessibility"
 icons_title = "App icons & names"
 icons_moved = "Each setup has its own icons and names for apps. You find them in Setups, under Icons."
 open_setups = "Open Setups…"
@@ -611,7 +636,7 @@ extensions_state_off = "Off"
 extensions_switch = "Turn on %1"
 extensions_version = "Version %1"
 extensions_open_folder = "Open extensions folder…"
-desktops_title = "Desktops"
+desktops_title = "{string:window_overview}"
 desktops_count = "Desktops:"
 desktops_swipe = "Swipe between desktops:"
 desktops_swipe_off = "Off"
@@ -653,7 +678,7 @@ menu_search = "Search"
 menu_window = "Window"
 menu_minimize = "Minimize"
 menu_close = "Close"
-dock_title = "Dock & Menu Bar"
+dock_title = "Dock"
 menu_bar_show = "Show in the menu bar:"
 menu_bar_24_hours = "Show the time with 24 hours"
 menu_bar_seconds = "Show seconds"
@@ -681,6 +706,9 @@ dock_magnification = "Enlarge under the pointer:"
 dock_autohide = "Hide the dock until the pointer is at the screen's edge"
 dock_click_minimizes = "Click the front program's icon to minimize its window"
 dock_minimize_into_app_icon = "Minimize windows into application icon"
+dock_minimize_effect = "Minimize windows using:"
+dock_minimize_genie = "Genie effect"
+dock_minimize_scale = "Scale effect"
 dock_window_reflections = "Reflect windows in the Dock's glass"
 dock_reflection_strength = "Reflections:"
 dock_reflection_faint = "Faint"
@@ -692,7 +720,7 @@ windows_double_click = "A double click on a title bar:"
 windows_double_click_none = "does nothing"
 windows_double_click_minimize = "minimises the window"
 windows_double_click_maximize = "enlarges the window"
-theme_title = "Theme"
+theme_title = "General"
 theme_choice = "Theme:"
 theme_more = "Get more themes…"
 theme_setups = "Setups…"
@@ -703,7 +731,7 @@ theme_night_from = "from"
 theme_night_until = "until"
 theme_night_note = "A banner says so a few minutes before. A theme you pick in between stays until the next change."
 theme_more_note = "The Theme Installer can make more themes, such as Sea Lion, the look of OS X 10.9, from Apple's installer files."
-desktop_title = "Desktop"
+desktop_title = "Desktop &\nScreen Saver"
 desktop_picture = "Picture:"
 desktop_name = "Name in the menu bar:"
 desktop_name_note = "Shown at the top left while no window is active."
@@ -782,7 +810,7 @@ mouse_shake_to_find_note = "Shaking the mouse quickly makes the pointer grow for
 mouse_shake_needed = "Shake needed:"
 mouse_shake_little = "Little"
 mouse_shake_lots = "Lots"
-display_title = "Display"
+display_title = "Displays"
 display_brightness = "Brightness:"
 display_arrangement_note = "Click a screen to change its settings below. Drag the screens to stand as they do on your desk, and drag the bar along the top of one to move the menu bar and dock to another screen."
 display_main_here = "Show the menu bar and dock on this screen"
@@ -821,7 +849,7 @@ startup_remove = "Remove"
 startup_none = "No programs open at login."
 startup_add_heading = "Open at Login"
 startup_search = "Search"
-energy_title = "Energy"
+energy_title = "Energy\nSaver"
 energy_screen_off = "Switch the screen off after:"
 energy_sleep = "Put the computer to sleep after:"
 energy_lid = "When the lid is closed:"
@@ -836,6 +864,14 @@ energy_minute = "%1 minute"
 energy_minutes = "%1 minutes"
 energy_hour = "%1 hour"
 energy_hours = "%1 hours"
+energy_background_pause = "Enable {string:background_pause}"
+energy_background_pause_note = "Reduce CPU and disk priority of idle background apps while keeping notifications and audio active."
+energy_background_pause_exempt = "Exempt from {string:background_pause}:"
+energy_background_pause_add = "Add an app to exempt from {string:background_pause}"
+energy_background_pause_remove = "Remove selected app"
+energy_background_pause_exempt_note = "Games, shell components, and apps using audio, mic, or camera are always exempt."
+energy_background_pause_add_title = "Add Exemption"
+energy_background_pause_filter = "Search or enter app ID…"
 sound_title = "Sound"
 sound_enabled = "Play the desktop's sounds"
 sound_pack = "Sound pack:"
@@ -918,6 +954,7 @@ all_x11 = false
 # service.
 pam_service = "login"
 password_placeholder = "Password"
+fingerprint_unlock = false
 
 [authentication]
 # Wording of the polkit password dialog.
@@ -925,6 +962,7 @@ password_placeholder = "Password"
 button = "OK"
 cancel = "Cancel"
 icon = "dialog-password"
+fingerprint_unlock = false
 
 [idle]
 # Idle times before locking, screen blanking and sleep; 0 means never. Idle
@@ -942,6 +980,8 @@ lid_closed = "sleep"
 # While the lid is closed and another screen is on, turn the built-in screen
 # off; it comes back when the lid opens.
 lid_turns_off_screen = false
+# Throttle idle background app units via cgroups v2.
+background_pause = false
 
 [session]
 # Reload the shell when its files change on disk (for development).
@@ -974,3 +1014,12 @@ end_session = { key = "<ctrl> <alt> KEY_BACKSPACE", run = ["sh", "-c", "kill \"$
 # part and `wl-clipboard` for the clipboard).
 screenshot = { key = "KEY_SYSRQ", run = ["sh", "-c", "f=\"$HOME/Desktop/Screenshot $(date +'%Y-%m-%d at %H.%M.%S').png\"; grim \"$f\" && { wl-copy --type image/png < \"$f\"; mavernix-sound screen-capture; }"] }
 screenshot_part = { key = "<shift> KEY_SYSRQ", run = ["sh", "-c", "f=\"$HOME/Desktop/Screenshot $(date +'%Y-%m-%d at %H.%M.%S').png\"; grim -g \"$(slurp)\" \"$f\" && { wl-copy --type image/png < \"$f\"; mavernix-sound screen-capture; }"] }
+
+[interface]
+scroll_bars = "when_scrolling"
+
+[fonts]
+rendering = "stock"
+
+[dashboard]
+backdrop = "blur"

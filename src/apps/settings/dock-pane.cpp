@@ -69,6 +69,15 @@ DockPane::DockPane(Choices& choices, QWidget* parent) : QWidget(parent), choices
         with_end_words(magnified_size, word("dock_magnification_min", "Min"), word("dock_magnification_max", "Max")));
     form->addRow(QString(), hides);
 
+    minimize_effect = new QComboBox;
+    minimize_effect->addItem(word("dock_minimize_genie", "Genie effect"), QStringLiteral("genie"));
+    minimize_effect->addItem(word("dock_minimize_scale", "Scale effect"), QStringLiteral("scale"));
+    connect(minimize_effect, &QComboBox::currentIndexChanged, this, [this]() {
+        this->choices.set(
+            QStringLiteral("window"), QStringLiteral("minimize_effect"), minimize_effect->currentData().toString());
+    });
+    form->addRow(word("dock_minimize_effect", "Minimize windows using:"), minimize_effect);
+
     click_minimizes =
         new QCheckBox(word("dock_click_minimizes", "Click the front program's icon to minimize its window"));
     connect(click_minimizes, &QCheckBox::toggled, this,
@@ -106,6 +115,16 @@ DockPane::DockPane(Choices& choices, QWidget* parent) : QWidget(parent), choices
     connect(dock_blur, &QCheckBox::toggled, this,
         [this](bool on) { this->choices.set(QStringLiteral("blur"), QStringLiteral("dock_shelf"), on); });
     form->addRow(QString(), dock_blur);
+
+    const QVariant chosen_dock_opacity = choices.value(QStringLiteral("blur"), QStringLiteral("dock_opacity"));
+    const double dock_opacity_val =
+        chosen_dock_opacity.isValid()
+            ? chosen_dock_opacity.toDouble()
+            : choices.themeTable(QStringLiteral("blur")).value(QStringLiteral("dock_opacity"), 1.0).toDouble();
+    auto* dock_opacity = stops_slider({0.25, 0.4, 0.55, 0.7, 0.85, 1.0}, dock_opacity_val,
+        [this](double value) { this->choices.set(QStringLiteral("blur"), QStringLiteral("dock_opacity"), value); });
+    form->addRow(word("dock_opacity", "Dock opacity:"),
+        with_end_words(dock_opacity, word("dock_opacity_clear", "Clear"), word("dock_opacity_solid", "Solid")));
 
     // The menu bar: which items show at its right end, and the clock's hours.
     // The shell follows at once.
@@ -241,6 +260,7 @@ void DockPane::showCurrent()
     const QSignalBlocker magnification_blocker(magnification);
     const QSignalBlocker magnified_size_blocker(magnified_size);
     const QSignalBlocker hides_blocker(hides);
+    const QSignalBlocker minimize_effect_blocker(minimize_effect);
     const QSignalBlocker click_minimizes_blocker(click_minimizes);
     const QSignalBlocker minimize_into_icon_blocker(minimize_into_icon);
 
@@ -253,6 +273,20 @@ void DockPane::showCurrent()
         magnified_size->setValue(chosen_largest.toInt());
     }
     hides->setChecked(choices.current(QStringLiteral("dock"), QStringLiteral("autohide")).toBool());
+    QString effect = choices.current(QStringLiteral("window"), QStringLiteral("minimize_effect")).toString();
+    if (effect.isEmpty())
+    {
+        effect = choices.themeTable(QStringLiteral("animation"))
+                     .value(QStringLiteral("minimize"))
+                     .toMap()
+                     .value(QStringLiteral("kind"), QStringLiteral("genie"))
+                     .toString();
+    }
+    const int effect_index = minimize_effect->findData(effect);
+    if (effect_index >= 0)
+    {
+        minimize_effect->setCurrentIndex(effect_index);
+    }
     click_minimizes->setChecked(choices.current(QStringLiteral("dock"), QStringLiteral("click_minimizes")).toBool());
     const QVariant min_into_icon = choices.current(QStringLiteral("dock"), QStringLiteral("minimize_into_app_icon"));
     minimize_into_icon->setChecked(min_into_icon.isValid() && min_into_icon.toBool());

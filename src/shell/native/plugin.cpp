@@ -3,10 +3,12 @@
 #include "plugin.hpp"
 
 #include <QFile>
+#include <QFont>
 #include <QIcon>
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QQmlEngine>
+#include <QQuickWindow>
 #include <qqml.h>
 
 #include "active-window.hpp"
@@ -56,6 +58,17 @@ static void use_shell_icon_theme()
 void ShellNativePlugin::registerTypes(const char* uri)
 {
     use_shell_icon_theme();
+    if (qEnvironmentVariableIntValue("QML_DISABLE_DISTANCEFIELD") != 0)
+    {
+        QFont font = QGuiApplication::font();
+        font.setHintingPreference(QFont::PreferNoHinting);
+        QGuiApplication::setFont(font);
+#if QT_VERSION >= QT_VERSION_CHECK(6, 7, 0)
+        QQuickWindow::setTextRenderType(QQuickWindow::CurveTextRendering);
+#else
+        QQuickWindow::setTextRenderType(QQuickWindow::NativeTextRendering);
+#endif
+    }
 
     const int major_version = 1;
     const int minor_version = 0;

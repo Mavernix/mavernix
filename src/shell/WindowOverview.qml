@@ -54,78 +54,90 @@ PanelWindow {
     property bool pendingScrub: false
     property bool pendingScrubEnded: false
     property bool pendingCommit: false
-    property bool waitingWarmup: false
+    property bool finishingGesture: false
     property real shown: 0
-    NumberAnimation {
+    FrameAnimation {
         id: catchupAnim
-        target: overview
-        property: "shown"
-        duration: 90
-        easing.type: Easing.OutCubic
-        onFinished: {
-            if (overview.catchingUp) {
+        running: overview.catchingUp && overview.scrubbing
+        onTriggered: {
+            const diff = overview.scrubProgress - overview.shown
+            if (Math.abs(diff) < 0.008) {
+                overview.shown = overview.scrubProgress
                 overview.catchingUp = false
-                if (overview.scrubbing) {
-                    overview.shown = overview.scrubProgress
-                }
+                return
+            }
+            const dt = Math.min(0.05, Math.max(0.001, frameTime))
+            const alpha = 1 - Math.exp(-dt * 26)
+            overview.shown += diff * alpha
+        }
+    }
+    FrameAnimation {
+        id: settleAnim
+        property real from: 0
+        property real to: 0
+        property real durationMs: 240
+        property real elapsedMs: 0
+        property string curve: "ease-in-out"
+        property bool active: false
+        property bool warmupFrame: false
+        running: active
+        function eased(t) {
+            if (curve === "out-cubic") return 1 - Math.pow(1 - t, 3)
+            if (curve === "ease-out") return 1 - Math.pow(1 - t, 2)
+            if (curve === "ease-in") return t * t
+            if (curve === "linear") return t
+            return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2
+        }
+        onTriggered: {
+            if (warmupFrame) {
+                warmupFrame = false
+                return
+            }
+            const dt = Math.min(20, Math.max(1, frameTime * 1000))
+            elapsedMs += dt
+            const t = durationMs > 0 ? Math.min(1, elapsedMs / durationMs) : 1
+            overview.shown = from + (to - from) * eased(t)
+            if (t >= 1) {
+                overview.shown = to
+                active = false
             }
         }
     }
-    NumberAnimation {
-        id: settleAnim
-        target: overview
-        property: "shown"
-        duration: overview.motion.duration_ms ?? 250
-        easing.type: ThemeValues.easing(overview.motion.curve ?? "ease-in-out")
-    }
-    function startPreparedSettle() {
-        if (!waitingWarmup) {
-            return
-        }
-        waitingWarmup = false
-        warmupTimer.stop()
-        settleAnim.start()
-    }
-    Timer {
-        id: warmupTimer
-        interval: 16
-        repeat: false
-        onTriggered: overview.startPreparedSettle()
-    }
     function settleTo(targetValue, fromGesture) {
-        catchupAnim.stop()
         catchingUp = false
-        waitingWarmup = false
-        warmupTimer.stop()
-        settleAnim.stop()
+        settleAnim.active = false
         const distance = Math.abs(shown - targetValue)
         if (distance < 0.001) {
             shown = targetValue
             return
         }
-        settleAnim.easing.type = fromGesture
-            ? Easing.OutCubic
-            : ThemeValues.easing(overview.motion.curve ?? "ease-in-out")
         const baseDuration = fromGesture ? 190 : (overview.motion.duration_ms ?? 250)
-        if (shown === 0 && targetValue > 0) {
+        if (!fromGesture && shown === 0 && targetValue > 0) {
             shown = 0.001
-            settleAnim.from = 0.001
-            settleAnim.to = targetValue
-            settleAnim.duration = Math.max(120, Math.round(baseDuration * (targetValue - 0.001)))
-            waitingWarmup = true
-            warmupTimer.restart()
-            return
+            settleAnim.warmupFrame = true
+        } else {
+            if (shown === 0 && targetValue > 0) {
+                shown = 0.001
+            }
+            settleAnim.warmupFrame = false
         }
         settleAnim.from = shown
         settleAnim.to = targetValue
-        settleAnim.duration = Math.max(120, Math.round(baseDuration * distance))
-        settleAnim.start()
+        settleAnim.curve = fromGesture ? "out-cubic" : (overview.motion.curve ?? "ease-in-out")
+        settleAnim.durationMs = Math.max(120, Math.round(baseDuration * Math.abs(targetValue - shown)))
+        settleAnim.elapsedMs = 0
+        settleAnim.active = true
     }
     function finishGesture(commit) {
-        if (open !== commit) {
-            open = commit
+        finishingGesture = true
+        if (commit && !open) {
+            open = true
         }
         scrubbing = false
+        if (!commit && open) {
+            open = false
+        }
+        finishingGesture = false
         settleTo(commit ? 1 : 0, true)
     }
     onOpenChanged: {
@@ -133,15 +145,18 @@ PanelWindow {
         if (!open) {
             pendingScrub = false
             pendingScrubEnded = false
+            draggedSpace = -1
+            draggedSpaceSlot = -1
+            removingDesktop = false
         }
-        if (!scrubbing) {
+        if (!scrubbing && !finishingGesture) {
             settleTo(open ? 1 : 0, false)
         }
     }
     // While true, the dock is kept in front of it.
     readonly property bool showing: open || scrubbing || shown > 0
     onShowingChanged: {
-        if (!showing) {
+        if (!showing && !pendingScrub && !pendingScrubEnded) {
             allWindows = []
         }
     }
@@ -149,9 +164,11 @@ PanelWindow {
     OverviewGesture {
         id: overviewGesture
         onGestureStarted: {
-            settleAnim.stop()
-            if (overview.pendingScrub) {
+            settleAnim.active = false
+            if (overview.pendingScrub || overview.pendingScrubEnded) {
+                overview.pendingScrub = true
                 overview.pendingScrubEnded = false
+                overview.scrubProgress = 0
                 return
             }
             if (!overview.open && overview.allWindows.length === 0) {
@@ -179,6 +196,16 @@ PanelWindow {
                 overview.pendingScrub = false
                 overview.pendingScrubEnded = true
                 overview.pendingCommit = commit
+                return
+            }
+            if (commit && !overview.open && overview.allWindows.length === 0) {
+                if (pictures.takeOverview === undefined) {
+                    return
+                }
+                overview.pendingScrubEnded = true
+                overview.pendingCommit = true
+                desktops.refresh()
+                pictures.takeOverview(overview.pictureSide)
                 return
             }
             overview.finishGesture(commit)
@@ -247,6 +274,7 @@ PanelWindow {
 
     WindowPictures {
         id: pictures
+        screenName: overview.screen?.name ?? ""
         folder: Quickshell.env("XDG_RUNTIME_DIR") + "/mavernix/window-pictures"
     }
     Connections {
@@ -259,17 +287,19 @@ PanelWindow {
             }
             overview.currentDesktop = shown?.current ?? desktops.current
             overview.desktopCount = shown?.count ?? desktops.count
+            overview.fullscreenSpaceIndices = desktops.fullscreenSpaces.map(v => Number(v))
             overview.screenWidth = shown?.screenWidth ?? desktops.screenWidth
             overview.allWindows = taken
             overview.hoveredId = -1
+            overview.removingDesktop = false
             if (overview.pendingScrub) {
                 overview.pendingScrub = false
                 overview.scrubbing = true
-                if (overview.scrubProgress > 0.03) {
+                if (Math.abs(overview.scrubProgress - overview.shown) > 0.02) {
+                    if (overview.shown === 0 && overview.scrubProgress > 0) {
+                        overview.shown = 0.001
+                    }
                     overview.catchingUp = true
-                    catchupAnim.from = overview.shown
-                    catchupAnim.to = overview.scrubProgress
-                    catchupAnim.restart()
                 } else {
                     overview.catchingUp = false
                     overview.shown = overview.scrubProgress
@@ -288,6 +318,7 @@ PanelWindow {
     Connections {
         target: desktops
         function onChanged() {
+            overview.fullscreenSpaceIndices = desktops.fullscreenSpaces.map(v => Number(v))
             if (overview.open && desktops.current !== overview.currentDesktop) {
                 overview.followDesktop(desktops.current)
             }
@@ -308,26 +339,57 @@ PanelWindow {
 
     Desktops {
         id: desktops
+        screenName: overview.screen?.name ?? ""
         // Its windows have been moved away, so the last one is now empty.
-        onGapClosed: overview.setDesktopCount(overview.ordinaryDesktops - 1)
+        onGapClosed: {
+            overview.setDesktopCount(overview.ordinaryDesktops - 1)
+            desktops.refresh()
+            if (overview.open) {
+                pictures.takeOverview(overview.pictureSide)
+            }
+        }
     }
 
-    // Those after the ordinary ones hold one full-screen window each and come
-    // and go with it (the compositor's plugin "fullscreen-desktops").
-    readonly property int ordinaryDesktops:
-        Math.max(1, Math.min(desktopCount, userChoices.value("desktops", "count")
-                             ?? settings.config.desktops?.count ?? desktopCount))
+    // Those holding one full-screen window each come and go with it
+    // (the compositor's plugin "fullscreen-desktops").
+    property bool dashboardEnabled: false
+    readonly property int firstMovableSpace: dashboardEnabled ? 1 : 0
+    property var fullscreenSpaceIndices: []
+    function isFullscreenSpace(index) {
+        return overview.fullscreenSpaceIndices.includes(index)
+    }
+    readonly property int ordinaryDesktops: {
+        let count = 0
+        for (let i = firstMovableSpace; i < desktopCount; i++) {
+            if (!fullscreenSpaceIndices.includes(i)) {
+                count += 1
+            }
+        }
+        return Math.max(1, count)
+    }
 
     function nameOfDesktop(index) {
-        if (index >= ordinaryDesktops) {
-            const window = windowsOn(index).find(window => window.fullscreen) ?? windowsOn(index)[0]
-            return window === undefined ? ""
-                : ApplicationName.of(ApplicationEntry.of(DesktopEntries, window.appId), userChoices)
-                  || window.title
+        if (overview.dashboardEnabled && index === 0) {
+            return words.dashboard_name ?? "Dashboard"
+        }
+        if (overview.isFullscreenSpace(index)) {
+            const wins = windowsOn(index)
+            const window = wins.find(w => w.fullscreen) ?? wins[0]
+            if (window !== undefined) {
+                return ApplicationName.of(ApplicationEntry.of(DesktopEntries, window.appId), userChoices)
+                    || window.title
+            }
+            return words.full_screen_name ?? "Full Screen"
+        }
+        let n = 0
+        for (let i = overview.firstMovableSpace; i <= index; i++) {
+            if (!overview.isFullscreenSpace(i)) {
+                n += 1
+            }
         }
         return ordinaryDesktops === 1
             ? (words.desktop_name ?? "Desktop")
-            : (words.desktop_numbered_name ?? "Desktop %1").replace("%1", index + 1)
+            : (words.desktop_numbered_name ?? "Desktop %1").replace("%1", Math.max(1, n))
     }
 
     readonly property int mostDesktops: userChoices.value("desktops", "most") ?? 16
@@ -357,10 +419,40 @@ PanelWindow {
         }
     }
 
+    property bool removingDesktop: false
     function removeDesktop(index) {
-        if (overview.ordinaryDesktops > 1 && index < overview.ordinaryDesktops) {
-            desktops.closeGap(index)
+        if (overview.removingDesktop) {
+            return
         }
+        if (!overview.isFullscreenSpace(index) && index >= overview.firstMovableSpace && overview.ordinaryDesktops > 1) {
+            overview.removingDesktop = true
+            desktops.closeGap(index, overview.firstMovableSpace)
+        }
+    }
+
+    function moveSpace(from, to) {
+        if (from === to || from < overview.firstMovableSpace || to < overview.firstMovableSpace ||
+            from >= overview.desktopCount || to >= overview.desktopCount) {
+            return
+        }
+        function mapIndex(i) {
+            if (i === from) return to
+            if (from < to && i > from && i <= to) return i - 1
+            if (from > to && i >= to && i < from) return i + 1
+            return i
+        }
+        const oldCurrent = overview.currentDesktop
+        const newCurrent = mapIndex(oldCurrent)
+        overview.allWindows = overview.allWindows.map(w => {
+            const oldD = overview.desktopOf(w)
+            const newD = mapIndex(oldD)
+            const shift = ((newD - newCurrent) - (oldD - oldCurrent)) * overview.screenWidth
+            return Object.assign({}, w, { desktop: newD, x: w.x + shift })
+        })
+        overview.fullscreenSpaceIndices = overview.fullscreenSpaceIndices.map(i => mapIndex(i))
+        overview.currentDesktop = newCurrent
+        desktops.moveSpace(from, to)
+        afterCountChange.restart()
     }
 
     function goToDesktop(index) {
@@ -375,8 +467,16 @@ PanelWindow {
     // -1 for none.
     property int draggedId: -1
     property point dragOffset: Qt.point(0, 0)
+    property point dragCursor: Qt.point(0, 0)
+    property point dragAnchor: Qt.point(0, 0)
+    property real dragStartY: 0
     property int dragTarget: -1
     property bool dragInStrip: false
+    readonly property string dragShrinkMode: userChoices.value("desktops", "window_overview_drag")
+        ?? (settings.config?.desktops?.window_overview_drag ?? "off")
+    property int draggedSpace: -1
+    property real draggedSpaceX: 0
+    property int draggedSpaceSlot: -1
 
     function stripPictureX(index) {
         return (stageWidth - stripPictureWidth) / 2 + (index - (overview.desktopCount - 1) / 2) * stripPitch
@@ -388,7 +488,10 @@ PanelWindow {
         if (looks.strip === undefined || y < top || y > top + stripPictureHeight) {
             return -1
         }
-        for (let index = 0; index < overview.ordinaryDesktops; index++) {
+        for (let index = overview.firstMovableSpace; index < overview.desktopCount; index++) {
+            if (overview.isFullscreenSpace(index)) {
+                continue
+            }
             const left = stripPictureX(index)
             if (x >= left && x <= left + stripPictureWidth) {
                 return index
@@ -433,7 +536,7 @@ PanelWindow {
     WlrLayershell.layer: fullScreen?.active ? WlrLayer.Overlay : WlrLayer.Top
     // By this name the compositor puts it below the dock there.
     WlrLayershell.namespace: "mavernix-window-overview"
-    WlrLayershell.keyboardFocus: open ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
+    WlrLayershell.keyboardFocus: showing ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
     color: "transparent"
 
     Item {
@@ -522,12 +625,15 @@ PanelWindow {
             }
         }
         MultiEffect {
+            readonly property real baseOffset: overview.theme.blur?.offset ?? 1.7
+            readonly property real chosenOffset: overview.userChoices.value("blur", "offset") ?? baseOffset
+            readonly property real blurScale: baseOffset > 0 ? chosenOffset / baseOffset : 1.0
             visible: (overview.looks.stage_blur ?? 0) > 0
             anchors.fill: parent
             source: blurredStageSource
             blurEnabled: visible
-            blur: 1.0
-            blurMax: Math.min(64, Math.round(3 * (overview.looks.stage_blur ?? 0)))
+            blurMax: 64
+            blur: Math.min(1, (3 * (overview.looks.stage_blur ?? 0) * blurScale) / 64)
             layer.enabled: visible
             layer.textureSize: Qt.size(Math.max(1, Math.round(overview.stageWidth / 2)),
                                        Math.max(1, Math.round(overview.stageHeight / 2)))
@@ -563,13 +669,43 @@ PanelWindow {
     // --- The strip of desktops --------------------------------------------------
 
     readonly property var stripLooks: looks.strip ?? ({})
-    readonly property real stripPictureWidth: stageWidth * (stripLooks.picture_scale ?? 0.1)
-    readonly property real stripPictureHeight: stageHeight * (stripLooks.picture_scale ?? 0.1)
-    readonly property real stripPitch: stripPictureWidth + (stripLooks.picture_gap ?? 40)
+    readonly property real stripBaseScale: stripLooks.picture_scale ?? 0.1
+    readonly property real stripBaseGap: stripLooks.picture_gap ?? 40
+    readonly property real stripSidePadding: Math.max(48, Math.min(80, stageWidth * 0.045))
+    readonly property real stripAvailableWidth: Math.max(1, stageWidth - 2 * stripSidePadding)
+    readonly property real stripMinGap: Math.min(stripBaseGap, 20)
+    readonly property real stripPictureGap: {
+        const n = Math.max(1, desktopCount)
+        if (n <= 1 || stageWidth <= 0) {
+            return stripBaseGap
+        }
+        const baseW = stageWidth * stripBaseScale
+        if (n * baseW + (n - 1) * stripBaseGap <= stripAvailableWidth) {
+            return stripBaseGap
+        }
+        if (n * baseW + (n - 1) * stripMinGap <= stripAvailableWidth) {
+            return (stripAvailableWidth - n * baseW) / (n - 1)
+        }
+        return Math.min(stripMinGap, (stripAvailableWidth * 0.18) / (n - 1))
+    }
+    readonly property real stripScale: {
+        const n = Math.max(1, desktopCount)
+        if (n <= 1 || stageWidth <= 0) {
+            return stripBaseScale
+        }
+        const needed = n * stageWidth * stripBaseScale + (n - 1) * stripPictureGap
+        if (needed <= stripAvailableWidth) {
+            return stripBaseScale
+        }
+        return Math.max(0.02, (stripAvailableWidth - (n - 1) * stripPictureGap) / (n * stageWidth))
+    }
+    readonly property real stripPictureWidth: stageWidth * stripScale
+    readonly property real stripPictureHeight: stageHeight * stripScale
+    readonly property real stripPitch: stripPictureWidth + stripPictureGap
     readonly property bool stripCollapses: stripLooks.collapse_on_idle ?? false
     readonly property real stripCollapsedHeight: stripLooks.collapsed_height ?? 34
     readonly property real stripExpandedHeight: (stripLooks.top ?? 22) + stripPictureHeight + (stripLooks.bottom_padding ?? 38)
-    readonly property bool stripWanted: !stripCollapses || (open && (stripHover.hovered || dragInStrip))
+    readonly property bool stripWanted: !stripCollapses || (open && (stripHover.hovered || dragInStrip || draggedSpace !== -1))
     property real stripExpand: stripWanted ? 1 : 0
     Behavior on stripExpand {
         enabled: overview.stripCollapses
@@ -582,25 +718,39 @@ PanelWindow {
         ? (stripCollapsedHeight + stripExpand * (stripExpandedHeight - stripCollapsedHeight))
         : stripExpandedHeight
 
-    // `mipmap`: shrunk to a tenth, it would otherwise shimmer.
-    // `live: false`: wallpaper only needs re-capturing on change or open, not per animation frame.
+    // `live: false`: wallpaper only needs re-capturing on change, never per open
+    // or animation frame; render straight at thumbnail size to avoid 8 full-res FBOs.
     component SmallDesktop: ShaderEffectSource {
         id: smallDesktopSource
         sourceItem: desktopFill
-        mipmap: true
+        textureSize: Qt.size(
+            Math.max(1, Math.round(overview.stripPictureWidth * (overview.screen?.devicePixelRatio ?? 1))),
+            Math.max(1, Math.round(overview.stripPictureHeight * (overview.screen?.devicePixelRatio ?? 1))))
+        mipmap: false
         smooth: true
         live: false
-        Component.onCompleted: scheduleUpdate()
+        property bool sizedOnce: false
+        function refresh() {
+            if (overview.stripPictureWidth > 0 && overview.stripPictureHeight > 0) {
+                sizedOnce = true
+                smallDesktopSource.scheduleUpdate()
+            }
+        }
+        Component.onCompleted: refresh()
         Connections {
             target: desktopFill
-            function onFillChanged() { smallDesktopSource.scheduleUpdate() }
-            function onReadyChanged() { if (desktopFill.ready) smallDesktopSource.scheduleUpdate() }
-            function onWidthChanged() { smallDesktopSource.scheduleUpdate() }
-            function onHeightChanged() { smallDesktopSource.scheduleUpdate() }
+            function onFillChanged() { smallDesktopSource.refresh() }
+            function onReadyChanged() { if (desktopFill.ready) smallDesktopSource.refresh() }
+            function onWidthChanged() { smallDesktopSource.refresh() }
+            function onHeightChanged() { smallDesktopSource.refresh() }
         }
         Connections {
             target: overview
-            function onOpenChanged() { if (overview.open) smallDesktopSource.scheduleUpdate() }
+            function onStripPictureWidthChanged() {
+                if (overview.stripPictureWidth > 0 && (!smallDesktopSource.sizedOnce || overview.open)) {
+                    smallDesktopSource.refresh()
+                }
+            }
         }
     }
 
@@ -641,7 +791,7 @@ PanelWindow {
 
             Row {
                 anchors.centerIn: parent
-                spacing: 20
+                spacing: Math.min(20, Math.max(4, Math.floor((parent.width - 120) / Math.max(1, overview.desktopCount) - 80)))
 
                 Repeater {
                     model: overview.desktopCount
@@ -662,6 +812,7 @@ PanelWindow {
                         OverviewLabel {
                             id: collapsedLabel
                             anchors.centerIn: parent
+                            maxWidth: Math.max(40, Math.floor((strip.width - 110) / Math.max(1, overview.desktopCount)) - 22)
                             text: overview.nameOfDesktop(index)
                         }
                         MouseArea {
@@ -700,12 +851,40 @@ PanelWindow {
                 id: desktopItem
                 required property int index
 
+                readonly property int displaySlot: {
+                    if (overview.draggedSpace === -1 || desktopItem.index < overview.firstMovableSpace) {
+                        return desktopItem.index
+                    }
+                    if (desktopItem.index === overview.draggedSpace) {
+                        return overview.draggedSpaceSlot
+                    }
+                    if (overview.draggedSpace < overview.draggedSpaceSlot &&
+                        desktopItem.index > overview.draggedSpace && desktopItem.index <= overview.draggedSpaceSlot) {
+                        return desktopItem.index - 1
+                    }
+                    if (overview.draggedSpace > overview.draggedSpaceSlot &&
+                        desktopItem.index >= overview.draggedSpaceSlot && desktopItem.index < overview.draggedSpace) {
+                        return desktopItem.index + 1
+                    }
+                    return desktopItem.index
+                }
+
                 visible: !overview.stripCollapses || overview.stripExpand > 0
                 opacity: overview.stripCollapses ? overview.stripExpand : 1
+                z: overview.draggedSpace === desktopItem.index ? 10 : 0
                 width: overview.stripPictureWidth
                 height: overview.stripPictureHeight
-                x: overview.stripPictureX(index)
+                x: overview.draggedSpace === desktopItem.index
+                    ? overview.draggedSpaceX
+                    : overview.stripPictureX(desktopItem.displaySlot)
                 y: overview.stripLooks.top ?? 22
+                Behavior on x {
+                    enabled: overview.draggedSpace !== -1 && overview.draggedSpace !== desktopItem.index
+                    NumberAnimation {
+                        duration: 180
+                        easing.type: Easing.OutCubic
+                    }
+                }
 
                 SmallDesktop {
                     anchors.fill: parent
@@ -719,7 +898,7 @@ PanelWindow {
 
                         Image {
                             required property var modelData
-                            readonly property real scaleDown: overview.stripLooks.picture_scale ?? 0.1
+                            readonly property real scaleDown: overview.stripScale
                             // Positions are relative to the shown desktop; here, to its own.
                             x: (modelData.x - (desktopItem.index - overview.currentDesktop) * overview.screenWidth) * scaleDown
                             y: modelData.y * scaleDown
@@ -744,6 +923,7 @@ PanelWindow {
                 OverviewLabel {
                     anchors.horizontalCenter: parent.horizontalCenter
                     y: parent.height + (overview.stripLooks.name_gap ?? 12)
+                    maxWidth: Math.max(desktopItem.width, desktopItem.width + overview.stripPictureGap - 8)
                     text: overview.nameOfDesktop(desktopItem.index)
                 }
 
@@ -751,42 +931,105 @@ PanelWindow {
                     id: desktopArea
                     anchors.fill: parent
                     hoverEnabled: true
-                    onClicked: overview.goToDesktop(desktopItem.index)
+                    property real pressedStripX: 0
+                    property real itemStartX: 0
+                    property bool wasDragged: false
+
+                    readonly property bool canReorder:
+                        desktopItem.index >= overview.firstMovableSpace
+                        && (overview.desktopCount - overview.firstMovableSpace) > 1
+
+                    onPressed: mouse => {
+                        pressedStripX = mapToItem(strip, mouse.x, mouse.y).x
+                        itemStartX = desktopItem.x
+                        wasDragged = false
+                    }
+                    onPositionChanged: mouse => {
+                        if (!pressed || !canReorder) {
+                            return
+                        }
+                        const nowStripX = mapToItem(strip, mouse.x, mouse.y).x
+                        const dx = nowStripX - pressedStripX
+                        if (!wasDragged && Math.abs(dx) < 8) {
+                            return
+                        }
+                        wasDragged = true
+                        const minX = overview.stripPictureX(overview.firstMovableSpace)
+                        const maxX = overview.stripPictureX(overview.desktopCount - 1)
+                        const newX = Math.max(minX, Math.min(maxX, itemStartX + dx))
+                        overview.draggedSpace = desktopItem.index
+                        overview.draggedSpaceX = newX
+                        const rawSlot = Math.round((newX - overview.stripPictureX(0)) / overview.stripPitch)
+                        overview.draggedSpaceSlot = Math.max(overview.firstMovableSpace,
+                            Math.min(overview.desktopCount - 1, rawSlot))
+                    }
+                    onReleased: {
+                        if (wasDragged) {
+                            const to = overview.draggedSpaceSlot
+                            overview.draggedSpace = -1
+                            overview.draggedSpaceSlot = -1
+                            if (to >= overview.firstMovableSpace && to !== desktopItem.index) {
+                                overview.moveSpace(desktopItem.index, to)
+                            }
+                        } else {
+                            overview.goToDesktop(desktopItem.index)
+                        }
+                        wasDragged = false
+                    }
+                    onCanceled: {
+                        overview.draggedSpace = -1
+                        overview.draggedSpaceSlot = -1
+                        wasDragged = false
+                    }
                 }
 
                 // The remove button, on the picture's corner after the pointer rests a
                 // while. The only desktop cannot be removed.
                 readonly property var closeButton: overview.stripLooks.close_button ?? ({})
+                readonly property real closeSize: desktopItem.closeButton.size ?? 24
                 readonly property bool removable:
-                    overview.ordinaryDesktops > 1 && index < overview.ordinaryDesktops
+                    !overview.isFullscreenSpace(desktopItem.index)
+                    && desktopItem.index >= overview.firstMovableSpace
+                    && overview.ordinaryDesktops > 1
                 property bool rested: false
+                readonly property bool closeShown: desktopItem.removable && desktopItem.rested && overview.draggedSpace === -1
                 HoverHandler {
                     id: pointerOver
                     // The button overhangs the corner; the pointer there is still "on".
-                    margin: (desktopItem.closeButton.size ?? 0) / 2
-                    onHoveredChanged: {
+                    margin: desktopItem.closeSize / 2 + 4
+                }
+                readonly property bool desktopHovered: pointerOver.hovered || desktopArea.containsMouse
+                    || closeCircle.hovered || closeArea.containsMouse
+                onDesktopHoveredChanged: {
+                    if (desktopHovered) {
+                        restingOnPicture.restart()
+                    } else {
+                        restingOnPicture.stop()
                         desktopItem.rested = false
-                        if (hovered) {
-                            restingOnPicture.restart()
-                        } else {
-                            restingOnPicture.stop()
-                        }
                     }
                 }
                 Timer {
                     id: restingOnPicture
-                    interval: overview.stripLooks.close_delay_ms ?? 300
+                    interval: Math.min(overview.stripLooks.close_delay_ms ?? 150, 150)
                     onTriggered: desktopItem.rested = true
                 }
                 // Without the theme's picture, a plain round button.
                 CloseCircle {
-                    visible: overview.stripLooks.close_button === undefined && desktopItem.removable && desktopItem.rested
+                    id: closeCircle
+                    z: 5
+                    opacity: (overview.stripLooks.close_button === undefined && desktopItem.closeShown) ? 1 : 0
+                    visible: opacity > 0
+                    Behavior on opacity { NumberAnimation { duration: 120 } }
                     x: -width / 2
                     y: -height / 2
                     onClicked: overview.removeDesktop(desktopItem.index)
                 }
                 Image {
-                    visible: overview.stripLooks.close_button !== undefined && desktopItem.removable && desktopItem.rested
+                    id: closeImage
+                    z: 5
+                    opacity: (overview.stripLooks.close_button !== undefined && desktopItem.closeShown) ? 1 : 0
+                    visible: opacity > 0
+                    Behavior on opacity { NumberAnimation { duration: 120 } }
                     source: overview.stripLooks.close_button !== undefined
                         ? "file://" + overview.themeDirectory + "/"
                             + (closeArea.pressed ? (desktopItem.closeButton.pressed ?? desktopItem.closeButton.image)
@@ -800,6 +1043,7 @@ PanelWindow {
                     MouseArea {
                         id: closeArea
                         anchors.fill: parent
+                        hoverEnabled: true
                         onClicked: overview.removeDesktop(desktopItem.index)
                     }
                 }
@@ -865,19 +1109,26 @@ PanelWindow {
     component OverviewLabel: Item {
         id: label
         property string text: ""
+        property real maxWidth: 0
         readonly property var face: overview.theme.fonts.window_overview_label ?? overview.theme.fonts.interface
-        width: front.implicitWidth
+        width: maxWidth > 0 ? Math.min(front.implicitWidth, maxWidth) : front.implicitWidth
         height: front.implicitHeight
 
         Text {
             visible: overview.looks.label_shadow_color !== undefined
             y: 1
+            width: label.width
+            elide: label.maxWidth > 0 ? Text.ElideRight : Text.ElideNone
+            horizontalAlignment: Text.AlignHCenter
             text: label.text
             color: ThemeValues.color(overview.looks.label_shadow_color ?? "#00000000")
             font: front.font
         }
         Text {
             id: front
+            width: label.width
+            elide: label.maxWidth > 0 ? Text.ElideRight : Text.ElideNone
+            horizontalAlignment: Text.AlignHCenter
             text: label.text
             color: ThemeValues.color(overview.looks.label_color ?? "#ffffff")
             font.family: label.face.family
@@ -906,13 +1157,62 @@ PanelWindow {
                 || (ApplicationName.of(ApplicationEntry.of(DesktopEntries, modelData.appId), overview.userChoices)
                     ?? modelData.appId)
             readonly property real startScale: place.width > 0 ? modelData.width / place.width : 1
-            x: overview.between(modelData.x, place.x) + (dragged ? overview.dragOffset.x : 0)
-            y: overview.between(modelData.y, place.y) + (dragged ? overview.dragOffset.y : 0)
+            readonly property real thumbScale: overview.stageWidth > 0 && place.width > 0
+                ? Math.min(1, Math.max(0.08, overview.stripScale * startScale))
+                : 1
+            readonly property real dragProgress: {
+                if (!dragged) {
+                    return 0
+                }
+                const targetY = (overview.stripLooks.top ?? 22) + overview.stripPictureHeight / 2
+                const startY = Math.max(targetY + 1, overview.dragStartY)
+                return Math.max(0, Math.min(1, (startY - overview.dragCursor.y) / (startY - targetY)))
+            }
+            readonly property real grabScale: 1
+            readonly property real targetScale: dragged
+                ? (overview.dragShrinkMode === "toward_strip"
+                    ? (grabScale + (thumbScale - grabScale) * dragProgress)
+                    : (overview.dragShrinkMode === "immediate" ? thumbScale : 1))
+                : overview.between(startScale, 1)
+            property real shownDragScale: 1
+            NumberAnimation {
+                id: dragScaleAnim
+                target: windowItem
+                property: "shownDragScale"
+                easing.type: Easing.OutCubic
+            }
+            onDraggedChanged: {
+                dragScaleAnim.stop()
+                if (dragged) {
+                    shownDragScale = 1
+                    if (overview.dragShrinkMode !== "off") {
+                        dragScaleAnim.from = 1
+                        dragScaleAnim.to = overview.dragShrinkMode === "toward_strip" ? grabScale : thumbScale
+                        dragScaleAnim.duration = overview.dragShrinkMode === "toward_strip" ? 75 : 220
+                        dragScaleAnim.start()
+                    }
+                }
+            }
+            onTargetScaleChanged: {
+                if (dragged && overview.dragShrinkMode === "toward_strip") {
+                    dragScaleAnim.stop()
+                    dragScaleAnim.from = shownDragScale
+                    dragScaleAnim.to = grabScale + (thumbScale - grabScale) * dragProgress
+                    dragScaleAnim.duration = 75
+                    dragScaleAnim.start()
+                }
+            }
+            x: dragged && overview.dragShrinkMode !== "off"
+                ? overview.dragCursor.x - overview.dragAnchor.x * shownDragScale
+                : overview.between(modelData.x, place.x) + (dragged ? overview.dragOffset.x : 0)
+            y: dragged && overview.dragShrinkMode !== "off"
+                ? overview.dragCursor.y - overview.dragAnchor.y * shownDragScale
+                : overview.between(modelData.y, place.y) + (dragged ? overview.dragOffset.y : 0)
             width: place.width
             height: place.height
             transformOrigin: Item.TopLeft
-            scale: overview.between(startScale, 1)
-            z: dragged ? 2 : (hovered ? 1 : 0)
+            scale: dragged ? shownDragScale : targetScale
+            z: dragged ? 10 : (hovered ? 1 : 0)
 
             Fill {
                 readonly property real reach: overview.looks.selection_reach ?? 4
@@ -958,9 +1258,14 @@ PanelWindow {
                     if (!wasDragged && Math.hypot(moved.x, moved.y) < dragStart) {
                         return
                     }
+                    if (!wasDragged) {
+                        overview.dragAnchor = Qt.point(mouse.x, mouse.y)
+                        overview.dragStartY = pressedAt.y
+                    }
                     wasDragged = true
                     overview.draggedId = windowItem.modelData.id
                     overview.dragOffset = moved
+                    overview.dragCursor = now
                     overview.dragInStrip = now.y <= overview.stripExpandedHeight
                     overview.dragTarget = overview.desktopPictureAt(now.x, now.y)
                 }
@@ -1031,11 +1336,12 @@ PanelWindow {
     component CloseCircle: Rectangle {
         id: circle
         signal clicked()
+        readonly property bool hovered: circleArea.containsMouse
         width: 24
         height: 24
         radius: width / 2
-        color: circleArea.pressed ? "#303030" : "#505050"
-        border.color: "#e0e0e0"
+        color: circleArea.pressed ? "#303030" : (circleArea.containsMouse ? "#666666" : "#4a4a4a")
+        border.color: "#ffffffcc"
         border.width: 2
         Text {
             anchors.centerIn: parent
@@ -1049,6 +1355,7 @@ PanelWindow {
         MouseArea {
             id: circleArea
             anchors.fill: parent
+            hoverEnabled: true
             onClicked: circle.clicked()
         }
     }

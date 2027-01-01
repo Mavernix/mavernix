@@ -65,6 +65,10 @@ resize_corner = 16
 # above, beside and below the window.
 rim          = ["#00000026", "#00000042", "#00000054"]
 rim_inactive = ["#0000001c", "#0000002b", "#00000029"]
+# Optional: a one-pixel hairline drawn just inside the window edge, on top of
+# the title bar and window contents. Three colours: top, sides, bottom.
+inner_rim          = ["#ffffff38", "#ffffff2e", "#ffffff29"]
+inner_rim_inactive = ["#ffffff24", "#ffffff1c", "#ffffff18"]
 
 [window.snap_preview]             # optional: the outline that shows where a window dragged to the
 color = "#3a6ea540"               # side of the screen will go (if the config has windows snap there)

@@ -14,6 +14,9 @@ description = "The desktop of OS X 10.9, with its Notification Center beside the
 order = 10
 first_choices = "plain"
 
+[features]
+window_overview_drag = "toward_strip"
+
 [strings]
 about_computer = "About This PC"
 settings = "System Preferences"
@@ -465,10 +468,10 @@ more = "More Info…"
 [blur]
 panel = true
 dock = true
-panel_opacity = 0.72
+panel_opacity = 0.84
 dock_opacity = 1.0
 method = "gaussian"
 iterations = 2
 degrade = 1
 offset = 1.85
-saturation = 1.0
+saturation = 0.85

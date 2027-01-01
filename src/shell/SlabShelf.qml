@@ -11,6 +11,7 @@ Canvas {
     id: shelf
 
     required property var looks
+    property real surfaceOpacity: 1.0
     property string themeDirectory: ""
 
     readonly property bool inPerspective: looks.perspective !== undefined
@@ -70,19 +71,24 @@ Canvas {
     }
 
     // On whole rows, down to `bottom`; the outline cuts a part of a row off.
-    function drawPicture(context, picture, chain, bottom) {
+    function drawPicture(context, picture, chain, bottom, alpha) {
         const rows = Math.ceil(picture.shownHeight)
         context.save()
         context.beginPath()
         addMirroredOutline(context, chain)
         context.clip()
+        if (alpha !== undefined) {
+            context.globalAlpha = alpha
+        }
         context.drawImage(picture.ready, 0, bottom - rows, width, rows)
+        context.globalAlpha = 1.0
         context.restore()
     }
 
     // No devicePixelRatio scaling here: the canvas already paints at the
     // screen's resolution, and scaling again doubles the shelf's size.
     onLooksChanged: requestPaint()
+    onSurfaceOpacityChanged: requestPaint()
     onWidthChanged: requestPaint()
     onHeightChanged: requestPaint()
 
@@ -128,10 +134,18 @@ Canvas {
     }
 
     // The theme lists the colours from the front (bottom) to the back.
-    function frontToBackGradient(context, colors) {
+    function frontToBackGradient(context, colors, alphaScale) {
         const gradient = context.createLinearGradient(0, height, 0, 0)
         for (let index = 0; index < colors.length; index++) {
-            gradient.addColorStop(index / (colors.length - 1), ThemeValues.color(colors[index]))
+            let css = ThemeValues.color(colors[index])
+            if (alphaScale !== undefined && typeof css === "string" && css.startsWith("#")) {
+                const hex = css.slice(1)
+                const r = parseInt(hex.length === 8 ? hex.slice(2, 4) : hex.slice(0, 2), 16)
+                const g = parseInt(hex.length === 8 ? hex.slice(4, 6) : hex.slice(2, 4), 16)
+                const b = parseInt(hex.length === 8 ? hex.slice(6, 8) : hex.slice(4, 6), 16)
+                css = `rgba(${r}, ${g}, ${b}, ${alphaScale})`
+            }
+            gradient.addColorStop(index / (colors.length - 1), css)
         }
         return gradient
     }
@@ -165,22 +179,22 @@ Canvas {
         }
 
         if (surfacePicture.ready !== "") {
-            drawPicture(context, surfacePicture, end.surface, inPerspective ? height : height - frontHeight)
+            drawPicture(context, surfacePicture, end.surface, inPerspective ? height : height - frontHeight, surfaceOpacity)
         } else {
             context.beginPath()
             addMirroredOutline(context, end.surface)
-            context.fillStyle = frontToBackGradient(context, looks.surface)
+            context.fillStyle = frontToBackGradient(context, looks.surface, surfaceOpacity)
             context.fill()
         }
 
         if (end.front !== undefined && frontPicture.ready !== "") {
-            drawPicture(context, frontPicture, end.front, height)
+            drawPicture(context, frontPicture, end.front, height, Math.max(0.5, surfaceOpacity))
             return
         }
 
         context.beginPath()
         addMirroredOutline(context, end.face)
-        context.fillStyle = frontToBackGradient(context, looks.face)
+        context.fillStyle = frontToBackGradient(context, looks.face, Math.max(0.5, surfaceOpacity))
         context.fill()
 
         context.beginPath()

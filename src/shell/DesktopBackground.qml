@@ -13,8 +13,10 @@ PanelWindow {
     // The fill names a picture that cannot be read.
     signal pictureFailed()
     property bool showsFiles: false
+    property bool concealed: false
     // The shell's UserChoices, which keep the order of the desktop's files.
     property var choices: null
+    property var sounds: null
 
     WlrLayershell.layer: WlrLayer.Background
     exclusionMode: ExclusionMode.Ignore
@@ -47,11 +49,13 @@ PanelWindow {
     Loader {
         id: iconsLoader
         anchors.fill: parent
+        visible: !background.concealed
         active: background.showsFiles && background.choices !== null
         sourceComponent: DesktopIcons {
             settings: background.settings
             userChoices: background.choices
             screen: background.screen
+            sounds: background.sounds
         }
     }
 }

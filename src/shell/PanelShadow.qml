@@ -30,14 +30,14 @@ PanelWindow {
 
     // Placed past the panel by a margin, ignoring the room the panel reserves.
     exclusionMode: ExclusionMode.Ignore
-    margins.top: forPanel.atBottom ? 0 : forPanel.height
-    margins.bottom: forPanel.atBottom ? forPanel.height : 0
-    WlrLayershell.layer: WlrLayer.Top
+    margins.top: forPanel.atBottom ? 0 : Math.round(forPanel.height * (1 - forPanel.sunk))
+    margins.bottom: forPanel.atBottom ? Math.round(forPanel.height * (1 - forPanel.sunk)) : 0
+    WlrLayershell.layer: forPanel.inOverlay ? WlrLayer.Overlay : WlrLayer.Top
 
     color: "transparent"
     mask: Region {}
 
-    visible: keepShown.canShow
+    visible: keepShown.canShow && !forPanel.concealed && forPanel.sunk < 1
     KeepShown {
         id: keepShown
         target: strip
@@ -47,6 +47,7 @@ PanelWindow {
         width: parent.width
         height: strip.forPanel.height
         y: strip.forPanel.atBottom ? strip.reach : -height
+        opacity: 1 - strip.forPanel.sunk
         color: ThemeValues.color(strip.looks.color)
         blur: strip.looks.blur
         cached: false

@@ -5,12 +5,15 @@
 #include <QLineEdit>
 #include <QDir>
 #include <QEvent>
+#include <QFile>
 #include <QGraphicsOpacityEffect>
 #include <QLabel>
 #include <QMenu>
 #include <QMenuBar>
 #include <QMessageBox>
+#include <QMouseEvent>
 #include <QPainter>
+#include <QPainterPath>
 #include <QPixmap>
 #include <QStackedWidget>
 #include <QPropertyAnimation>
@@ -23,6 +26,7 @@
 #include <QToolBar>
 #include <QToolButton>
 #include <QVBoxLayout>
+#include <QWindow>
 
 #include <algorithm>
 #include <cstdio>
@@ -49,6 +53,17 @@
 #include "network-pane.hpp"
 #include "trackpad-pane.hpp"
 #include "windows-pane.hpp"
+#include "accessibility-pane.hpp"
+#include "datetime-pane.hpp"
+#include "fingerprint-pane.hpp"
+#include "locale-pane.hpp"
+#include "notifications-pane.hpp"
+#include "printers-pane.hpp"
+#include "security-pane.hpp"
+#include "sharing-pane.hpp"
+#include "search-pane.hpp"
+#include "update-pane.hpp"
+#include "users-pane.hpp"
 
 // A small magnifying glass in one colour, for the search field: icon themes'
 // own are often large and coloured.
@@ -70,6 +85,225 @@ static QIcon magnifyingGlass(const QColor& colour)
         painter.drawLine(QPointF(9.5, 9.5), QPointF(12.5, 12.5));
         painter.end();
         icon.addPixmap(glass);
+    }
+    return icon;
+}
+
+class TrafficLightsWidget : public QWidget
+{
+  public:
+    TrafficLightsWidget(const QString& imagesDir, QWidget* window)
+        : QWidget(window), m_imagesDir(imagesDir), m_window(window)
+    {
+        setFixedSize(62, 28);
+        setMouseTracking(true);
+        setAttribute(Qt::WA_Hover);
+        if (m_window)
+        {
+            m_window->installEventFilter(this);
+        }
+    }
+
+  protected:
+    bool eventFilter(QObject* watched, QEvent* event) override
+    {
+        if (watched == m_window && event->type() == QEvent::ActivationChange)
+        {
+            update();
+        }
+        return QWidget::eventFilter(watched, event);
+    }
+
+    void paintEvent(QPaintEvent*) override
+    {
+        QPainter p(this);
+        p.setRenderHint(QPainter::Antialiasing);
+        p.setRenderHint(QPainter::SmoothPixmapTransform);
+        const bool active = m_window && m_window->isActiveWindow();
+        const int d = 16;
+        const int y = (height() - d) / 2;
+        const int xs[3] = {10, 30, 50};
+        const char* names[3] = {"close", "minimize", "maximize"};
+        const QColor fills[3] = {QColor(255, 95, 86), QColor(255, 189, 46), QColor(120, 120, 125)};
+        const QColor inactiveFill = m_window && m_window->palette().window().color().lightness() < 128
+                                        ? QColor(78, 78, 82)
+                                        : QColor(200, 200, 204);
+        const bool hiDpi = devicePixelRatioF() > 1.25;
+        for (int i = 0; i < 3; ++i)
+        {
+            const QRect r(xs[i] - d / 2, y, d, d);
+            QString state = QStringLiteral("normal");
+            if (i == 2)
+            {
+                state = QStringLiteral("disabled");
+            }
+            else if (!active)
+            {
+                state = QStringLiteral("inactive");
+            }
+            else if (m_pressed == i)
+            {
+                state = QStringLiteral("pressed");
+            }
+            else if (m_hovered)
+            {
+                state = QStringLiteral("hover");
+            }
+
+            const QString hiPath = QStringLiteral("%1/%2-%3@2x.png").arg(m_imagesDir, QLatin1String(names[i]), state);
+            const QString loPath = QStringLiteral("%1/%2-%3.png").arg(m_imagesDir, QLatin1String(names[i]), state);
+            if (hiDpi && QFile::exists(hiPath))
+            {
+                QPixmap pm(hiPath);
+                if (!pm.isNull())
+                {
+                    pm.setDevicePixelRatio(2.0);
+                    p.drawPixmap(r, pm);
+                    continue;
+                }
+            }
+            if (QFile::exists(loPath))
+            {
+                QPixmap pm(loPath);
+                if (!pm.isNull())
+                {
+                    p.drawPixmap(r, pm);
+                    continue;
+                }
+            }
+            p.setPen(Qt::NoPen);
+            p.setBrush((!active || i == 2) ? inactiveFill : fills[i]);
+            p.drawEllipse(r.adjusted(2, 2, -2, -2));
+        }
+    }
+
+    int hit(const QPoint& pt) const
+    {
+        const int xs[3] = {10, 30, 50};
+        const int cy = height() / 2;
+        for (int i = 0; i < 2; ++i)
+        {
+            if (QRect(xs[i] - 8, cy - 8, 16, 16).contains(pt))
+            {
+                return i;
+            }
+        }
+        return -1;
+    }
+
+    void enterEvent(QEnterEvent*) override
+    {
+        m_hovered = true;
+        update();
+    }
+
+    void leaveEvent(QEvent*) override
+    {
+        m_hovered = false;
+        m_pressed = -1;
+        update();
+    }
+
+    void mousePressEvent(QMouseEvent* e) override
+    {
+        if (e->button() == Qt::LeftButton)
+        {
+            m_pressed = hit(e->pos());
+            update();
+            if (m_pressed >= 0)
+            {
+                return;
+            }
+        }
+        QWidget::mousePressEvent(e);
+    }
+
+    void mouseReleaseEvent(QMouseEvent* e) override
+    {
+        const int idx = m_pressed;
+        m_pressed = -1;
+        update();
+        if (e->button() == Qt::LeftButton && idx >= 0 && hit(e->pos()) == idx && m_window)
+        {
+            if (idx == 0)
+            {
+                m_window->close();
+            }
+            else if (idx == 1)
+            {
+                m_window->showMinimized();
+            }
+            return;
+        }
+        QWidget::mouseReleaseEvent(e);
+    }
+
+  private:
+    QString m_imagesDir;
+    QWidget* m_window;
+    bool m_hovered = false;
+    int m_pressed = -1;
+};
+
+static QIcon navArrowIcon(bool forward, bool joined, const QColor& active, const QColor& disabled)
+{
+    const int side = 16;
+    QIcon icon;
+    auto render = [&](const QColor& colour, QIcon::Mode mode) {
+        for (const int scale : {1, 2})
+        {
+            QPixmap pm(side * scale, side * scale);
+            pm.setDevicePixelRatio(scale);
+            pm.fill(Qt::transparent);
+            QPainter painter(&pm);
+            painter.setRenderHint(QPainter::Antialiasing);
+            if (joined)
+            {
+                painter.setPen(Qt::NoPen);
+                painter.setBrush(colour);
+                const QPolygonF poly = forward
+                                           ? QPolygonF({QPointF(11.5, 8.0), QPointF(5.0, 3.5), QPointF(5.0, 12.5)})
+                                           : QPolygonF({QPointF(4.5, 8.0), QPointF(11.0, 3.5), QPointF(11.0, 12.5)});
+                painter.drawPolygon(poly);
+            }
+            else
+            {
+                painter.setPen(QPen(colour, 1.4, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
+                const QPolygonF poly = forward
+                                           ? QPolygonF({QPointF(5.5, 2.8), QPointF(10.8, 8.0), QPointF(5.5, 13.2)})
+                                           : QPolygonF({QPointF(10.5, 2.8), QPointF(5.2, 8.0), QPointF(10.5, 13.2)});
+                painter.drawPolyline(poly);
+            }
+            painter.end();
+            icon.addPixmap(pm, mode);
+        }
+    };
+    render(active, QIcon::Normal);
+    render(disabled, QIcon::Disabled);
+    return icon;
+}
+
+static QIcon showAllGridIcon(const QColor& colour)
+{
+    QIcon icon;
+    for (const int scale : {1, 2})
+    {
+        QPixmap pm(16 * scale, 14 * scale);
+        pm.setDevicePixelRatio(scale);
+        pm.fill(Qt::transparent);
+        QPainter painter(&pm);
+        painter.setRenderHint(QPainter::Antialiasing);
+        painter.setPen(Qt::NoPen);
+        painter.setBrush(colour);
+        for (int r = 0; r < 3; ++r)
+        {
+            for (int c = 0; c < 4; ++c)
+            {
+                painter.drawRoundedRect(QRectF(1.5 + c * 3.5, 2.0 + r * 3.8, 2.2, 2.2), 0.5, 0.5);
+            }
+        }
+        painter.end();
+        icon.addPixmap(pm);
     }
     return icon;
 }
@@ -109,6 +343,20 @@ static const KnownPane known_panes[] = {
     {"keyboard", "input-keyboard", "Keyboard", "shortcuts keys hotkeys layout language input sources typing repeat"},
     {"defaults", "applications-other", "Default Apps", "default programs browser mail open with"},
     {"startup", "preferences-system-startup", "Startup", "login autostart start programs items"},
+    {"locale", "preferences-desktop-locale", "Language & Region", "language region locale celsius fahrenheit week"},
+    {"security", "preferences-system-privacy", "Security & Privacy",
+        "security privacy password lock firewall ufw"},
+    {"fingerprint", "auth-fingerprint", "Fingerprint",
+        "fingerprint biometric unlock lock sddm sudo polkit enroll"},
+    {"search", "preferences-system-search", "Search", "search categories exclude privacy"},
+    {"notifications", "preferences-desktop-notification", "Notifications", "notification center alerts banners"},
+    {"printers", "preferences-devices-printer", "Printers & Scanners",
+        "printer print scanner scan queue cups pdf default add remove"},
+    {"update", "system-software-update", "Software Update", "software update packages pacman system"},
+    {"sharing", "preferences-system-sharing", "Sharing", "sharing hostname ssh samba remote login"},
+    {"users", "preferences-system-users", "Users & Groups", "users groups account password picture avatar"},
+    {"datetime", "preferences-system-time", "Date & Time", "date time clock timezone ntp 24 hour"},
+    {"accessibility", "preferences-desktop-accessibility", "Accessibility", "accessibility transparency cursor shake"},
 };
 
 // The icon themes the user picked for programs and for the Dock and menu bar
@@ -132,9 +380,31 @@ SettingsWindow::SettingsWindow(Choices& choices) : choices(choices)
     connect(resizing, &QVariantAnimation::valueChanged, this,
         [this](const QVariant& height) { setFixedHeight(height.toInt()); });
 
+    const QVariantMap overview_looks =
+        choices.themeTable(QStringLiteral("settings")).value(QStringLiteral("overview")).toMap();
+    const bool unified_toolbar = overview_looks.value(QStringLiteral("unified_toolbar"), false).toBool();
+    const bool joined_nav = overview_looks.value(QStringLiteral("joined_nav"), false).toBool();
+    const bool show_all_icon = overview_looks.value(QStringLiteral("show_all_icon"), false).toBool();
+    const bool capsule_search = overview_looks.value(QStringLiteral("capsule_search"), false).toBool();
+    const bool dark = palette().window().color().lightness() < 128;
+
+    if (unified_toolbar)
+    {
+        setWindowFlags(Qt::Window | Qt::FramelessWindowHint);
+        setAttribute(Qt::WA_TranslucentBackground);
+        setContentsMargins(1, 0, 1, 1);
+    }
+
     auto* tool_bar = addToolBar(QStringLiteral("navigation"));
     tool_bar->setMovable(false);
     tool_bar->setContextMenuPolicy(Qt::PreventContextMenu);
+    if (unified_toolbar)
+    {
+        tool_bar->setFixedHeight(38);
+        tool_bar->setObjectName(QStringLiteral("unifiedToolbar"));
+        tool_bar->setStyleSheet(QStringLiteral("QToolBar { background: transparent; border: none; }"));
+        tool_bar->installEventFilter(this);
+    }
 
     // Room between the window's sides and the controls at its ends, as on a
     // Mac (the style adds a little of its own).
@@ -146,14 +416,71 @@ SettingsWindow::SettingsWindow(Choices& choices) : choices(choices)
     };
     add_end_room();
 
+    if (unified_toolbar)
+    {
+        tool_bar->addWidget(new TrafficLightsWidget(choices.themeDirectory() + QStringLiteral("/images"), this));
+        auto* gapLights = new QWidget;
+        gapLights->setFixedWidth(6);
+        tool_bar->addWidget(gapLights);
+    }
+
     back_button = new QToolButton;
-    back_button->setArrowType(Qt::LeftArrow);
     forward_button = new QToolButton;
-    forward_button->setArrowType(Qt::RightArrow);
+    const QColor navActive = back_button->palette().color(QPalette::ButtonText);
+    const QColor navDisabled = back_button->palette().color(QPalette::Disabled, QPalette::ButtonText);
+    back_button->setIcon(navArrowIcon(false, joined_nav, navActive, navDisabled));
+    forward_button->setIcon(navArrowIcon(true, joined_nav, navActive, navDisabled));
+    back_button->setIconSize(QSize(16, 16));
+    forward_button->setIconSize(QSize(16, 16));
     connect(back_button, &QToolButton::clicked, this, [this]() { stepInHistory(-1); });
     connect(forward_button, &QToolButton::clicked, this, [this]() { stepInHistory(1); });
-    tool_bar->addWidget(back_button);
-    tool_bar->addWidget(forward_button);
+    if (joined_nav)
+    {
+        auto* nav_pair = new QWidget;
+        auto* nav_layout = new QHBoxLayout(nav_pair);
+        nav_layout->setContentsMargins(0, 0, 0, 0);
+        nav_layout->setSpacing(0);
+        const QString base =
+            dark ? QStringLiteral(
+                       "QToolButton { background: qlineargradient(x1:0,y1:0,x2:0,y2:1, stop:0 #555558, stop:1 #3a3a3d);"
+                       " border: 1px solid #232325; margin: 0; padding: 0; }"
+                       "QToolButton:pressed { background: qlineargradient(x1:0,y1:0,x2:0,y2:1, stop:0 #2d2d30,"
+                       " stop:1 #444447); }")
+                 : QStringLiteral(
+                       "QToolButton { background: qlineargradient(x1:0,y1:0,x2:0,y2:1, stop:0 #f9f9f9, stop:1 #d7d7d7);"
+                       " border: 1px solid #969696; margin: 0; padding: 0; }"
+                       "QToolButton:pressed { background: qlineargradient(x1:0,y1:0,x2:0,y2:1, stop:0 #b9b9b9,"
+                       " stop:1 #d8d8d8); }");
+        const QString divider = dark ? QStringLiteral("#2a2a2d") : QStringLiteral("#a8a8a8");
+        back_button->setFixedSize(27, 22);
+        forward_button->setFixedSize(27, 22);
+        back_button->setStyleSheet(
+            base + QStringLiteral("QToolButton { border-top-left-radius: 4px;"
+                                  " border-bottom-left-radius: 4px; border-top-right-radius: 0px;"
+                                  " border-bottom-right-radius: 0px; border-right: 1px solid %1; }")
+                       .arg(divider));
+        forward_button->setStyleSheet(
+            base + QStringLiteral("QToolButton { border-top-left-radius: 0px;"
+                                  " border-bottom-left-radius: 0px; border-top-right-radius: 4px;"
+                                  " border-bottom-right-radius: 4px; border-left: none; }"));
+        nav_layout->addWidget(back_button);
+        nav_layout->addWidget(forward_button);
+        nav_pair->setFixedSize(54, 22);
+        tool_bar->addWidget(nav_pair);
+    }
+    else
+    {
+        const int edgePad = dark ? 2 : 1;
+        const int overlap = 2 * edgePad - 1;
+        const QSize btnSize = back_button->sizeHint().expandedTo(forward_button->sizeHint());
+        auto* nav_pair = new QWidget;
+        back_button->setParent(nav_pair);
+        forward_button->setParent(nav_pair);
+        back_button->setGeometry(0, 0, btnSize.width(), btnSize.height());
+        forward_button->setGeometry(btnSize.width() - overlap, 0, btnSize.width(), btnSize.height());
+        nav_pair->setFixedSize(btnSize.width() * 2 - overlap, btnSize.height());
+        tool_bar->addWidget(nav_pair);
+    }
 
     // A gap between the pair and "Show All", so that a style which joins
     // neighbouring tool buttons into one control joins only the pair.
@@ -165,7 +492,19 @@ SettingsWindow::SettingsWindow(Choices& choices) : choices(choices)
     // A tool button: themes draw tool bar buttons differently
     // (`[controls.tool_button]`).
     auto* show_all = new QToolButton;
-    show_all->setText(words.value(QStringLiteral("show_all"), QStringLiteral("Show all")).toString());
+    const QString showAllLabel = words.value(QStringLiteral("show_all"), QStringLiteral("Show All")).toString();
+    if (show_all_icon)
+    {
+        show_all->setIcon(showAllGridIcon(show_all->palette().color(QPalette::ButtonText)));
+        show_all->setIconSize(QSize(16, 14));
+        show_all->setToolTip(showAllLabel);
+        show_all->setAccessibleName(showAllLabel);
+        show_all->setFixedSize(34, 22);
+    }
+    else
+    {
+        show_all->setText(showAllLabel);
+    }
     show_all->setAutoRaise(false);
     show_all->setFocusPolicy(Qt::TabFocus);
     connect(show_all, &QToolButton::clicked, this, &SettingsWindow::showOverview);
@@ -175,19 +514,32 @@ SettingsWindow::SettingsWindow(Choices& choices) : choices(choices)
     spring->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Preferred);
     tool_bar->addWidget(spring);
 
-    // Round at the ends with a magnifying glass, as a search field in a
-    // Mac's tool bar is, in the colours the style gives any text field.
     search = new QLineEdit;
     search->setPlaceholderText(words.value(QStringLiteral("search"), QStringLiteral("Search")).toString());
     search->setClearButtonEnabled(true);
-    search->addAction(magnifyingGlass(search->palette().color(QPalette::PlaceholderText)), QLineEdit::LeadingPosition);
+    const QColor phColor =
+        capsule_search ? QColor(125, 125, 130) : (dark ? QColor(154, 154, 158) : QColor(115, 115, 120));
+    QPalette sp = search->palette();
+    sp.setColor(QPalette::PlaceholderText, phColor);
+    search->setPalette(sp);
+    search->addAction(magnifyingGlass(phColor), QLineEdit::LeadingPosition);
     const int search_width = 164;
     const int search_height = 22;
     search->setFixedSize(search_width, search_height);
-    search->setStyleSheet(QStringLiteral("QLineEdit { background: palette(base); color: palette(text);"
-                                         " border: 1px solid palette(mid); border-radius: %1px; padding: 0 2px; }"
-                                         "QLineEdit:focus { border-color: palette(highlight); }")
-            .arg(search_height / 2));
+    if (capsule_search)
+    {
+        search->setStyleSheet(QStringLiteral("QLineEdit { background: #ffffff; border: 1px solid #9a9a9e;"
+                                             " border-top-color: #7c7c80; border-radius: 11px; padding: 0 4px; }"
+                                             "QLineEdit:focus { border-color: #4a90d9; }"));
+    }
+    else
+    {
+        search->setStyleSheet(QStringLiteral("QLineEdit { background: %1; border: 1px solid %2;"
+                                             " border-radius: 5px; padding: 0 4px; }"
+                                             "QLineEdit:focus { border-color: palette(highlight); }")
+                .arg(dark ? QStringLiteral("#262628") : QStringLiteral("#ffffff"),
+                    dark ? QStringLiteral("#48484a") : QStringLiteral("#c2c2c6")));
+    }
     tool_bar->addWidget(search);
     add_end_room();
 
@@ -261,7 +613,18 @@ SettingsWindow::SettingsWindow(Choices& choices) : choices(choices)
             pane_titles.insert(name, QString(title).replace(QLatin1Char('\n'), QLatin1Char(' ')));
             const QString keywords =
                 words.value(name + QStringLiteral("_keywords"), QLatin1String(known->keywords)).toString();
-            group.append({name, title, QLatin1String(known->icon), keywords});
+            QString iconName = QLatin1String(known->icon);
+            if (name == QLatin1String("fingerprint"))
+            {
+                const QString themeDir = choices.themeDirectory();
+                const QString hi = themeDir + QStringLiteral("/images/dialog/fingerprint@2x.png");
+                const QString lo = themeDir + QStringLiteral("/images/dialog/fingerprint.png");
+                if (!themeDir.isEmpty() && QFile::exists(hi))
+                    iconName = hi;
+                else if (!themeDir.isEmpty() && QFile::exists(lo))
+                    iconName = lo;
+            }
+            group.append({name, title, iconName, keywords});
         }
         groups.append(group);
     }
@@ -515,6 +878,50 @@ QWidget* SettingsWindow::makePane(const QString& name)
     {
         return new StartupPane(choices);
     }
+    if (name == QLatin1String("locale"))
+    {
+        return new LocalePane(choices);
+    }
+    if (name == QLatin1String("security"))
+    {
+        return new SecurityPane(choices);
+    }
+    if (name == QLatin1String("fingerprint"))
+    {
+        return new FingerprintPane(choices);
+    }
+    if (name == QLatin1String("search"))
+    {
+        return new SearchPane(choices);
+    }
+    if (name == QLatin1String("notifications"))
+    {
+        return new NotificationsPane(choices);
+    }
+    if (name == QLatin1String("printers"))
+    {
+        return new PrintersPane(choices);
+    }
+    if (name == QLatin1String("update"))
+    {
+        return new UpdatePane(choices);
+    }
+    if (name == QLatin1String("sharing"))
+    {
+        return new SharingPane(choices);
+    }
+    if (name == QLatin1String("users"))
+    {
+        return new UsersPane(choices);
+    }
+    if (name == QLatin1String("datetime"))
+    {
+        return new DateTimePane(choices);
+    }
+    if (name == QLatin1String("accessibility"))
+    {
+        return new AccessibilityPane(choices);
+    }
 
     return nullptr;
 }
@@ -705,10 +1112,57 @@ void SettingsWindow::endTransition()
 
 bool SettingsWindow::eventFilter(QObject* watched, QEvent* event)
 {
+    if (watched && watched->objectName() == QLatin1String("unifiedToolbar"))
+    {
+        auto* tb = qobject_cast<QToolBar*>(watched);
+        if (event->type() == QEvent::Paint && tb)
+        {
+            const bool handled = QMainWindow::eventFilter(watched, event);
+            QPainter p(tb);
+            const bool dark = tb->palette().window().color().lightness() < 128;
+            p.fillRect(0, tb->height() - 1, tb->width(), 1, dark ? QColor(0, 0, 0, 110) : QColor(0, 0, 0, 45));
+            QFont f = font();
+            f.setPixelSize(13);
+            f.setWeight(QFont::Medium);
+            p.setFont(f);
+            const QColor titleCol =
+                tb->palette().color(isActiveWindow() ? QPalette::Active : QPalette::Disabled, QPalette::WindowText);
+            p.setPen(titleCol);
+            p.drawText(tb->rect(), Qt::AlignCenter, windowTitle());
+            return handled;
+        }
+        if (event->type() == QEvent::MouseButtonPress && tb)
+        {
+            auto* me = static_cast<QMouseEvent*>(event);
+            if (me->button() == Qt::LeftButton && tb->childAt(me->pos()) == nullptr && windowHandle())
+            {
+                windowHandle()->startSystemMove();
+                return true;
+            }
+        }
+    }
     if (event->type() == QEvent::LayoutRequest && watched == pages->currentWidget())
     {
         // After the page has laid itself out anew.
         QTimer::singleShot(0, this, &SettingsWindow::fitHeight);
     }
     return QMainWindow::eventFilter(watched, event);
+}
+
+void SettingsWindow::paintEvent(QPaintEvent* event)
+{
+    if (!testAttribute(Qt::WA_TranslucentBackground))
+    {
+        QMainWindow::paintEvent(event);
+        return;
+    }
+    QPainter p(this);
+    p.setRenderHint(QPainter::Antialiasing);
+    const QRectF r = QRectF(rect()).adjusted(0.5, 0.5, -0.5, -0.5);
+    QPainterPath path;
+    path.addRoundedRect(r, 6.0, 6.0);
+    p.fillPath(path, palette().window());
+    const bool dark = palette().window().color().lightness() < 128;
+    p.setPen(QPen(dark ? QColor(0, 0, 0, 180) : QColor(0, 0, 0, 60), 1.0));
+    p.drawPath(path);
 }

@@ -47,7 +47,16 @@ Row {
     // The active window's application name, from its desktop entry if any.
     readonly property string activeApplicationName: {
         if (showsDesktopMenus) {
-            return panel.shell?.desktopName ?? desktopMenus.name ?? ""
+            const customDesktop = panel.shell?.desktopName ?? ""
+            const defaultDesktop = panel.settings?.default_config?.desktop_menus?.name ?? "Desktop"
+            if (showsFinderDesktopMenus && (customDesktop === "" || customDesktop === defaultDesktop)) {
+                const fmEntry = ApplicationEntry.of(DesktopEntries, "mavernix-finder")
+                const fmName = ApplicationName.of(fmEntry, panel.choices)
+                if (fmName) {
+                    return fmName
+                }
+            }
+            return customDesktop || desktopMenus?.name || (showsFinderDesktopMenus ? "Files" : "")
         }
         const window = ToplevelManager.activeToplevel
         if (window === null) {
@@ -56,13 +65,16 @@ Row {
         return ApplicationName.of(activeEntry, panel.choices) ?? window.appId
     }
 
-    // While no window is active, the panel shows the desktop's own menus, from
-    // the config's [desktop_menus] (docs/configuration.md). An entry runs a
-    // command, asking first if it has a `confirm` table, or one of the shell's
-    // actions (shell.qml, run()); one with neither is shown disabled.
-    readonly property var desktopMenus: panel.settings.config.desktop_menus ?? null
+    // While no window is active, prefer Finder's exported DesktopMenu over
+    // D-Bus (File, Edit, View, Go, Window, Help) and fall back to the config's
+    // [desktop_menus] (docs/configuration.md) if Finder is not available.
+    readonly property var desktopMenus: panel.settings?.config?.desktop_menus ?? null
+    readonly property bool showsFinderDesktopMenus:
+        ToplevelManager.activeToplevel === null && (panel.applicationMenu?.items ?? []).length > 0
+    readonly property bool showsConfigDesktopMenus:
+        desktopMenus !== null && ToplevelManager.activeToplevel === null && !showsFinderDesktopMenus
     readonly property bool showsDesktopMenus:
-        desktopMenus !== null && ToplevelManager.activeToplevel === null
+        showsFinderDesktopMenus || showsConfigDesktopMenus
 
     // Entry ids start at a multiple of this per menu, so an id tells its menu.
     readonly property int entriesPerMenu: 1000
@@ -101,14 +113,14 @@ Row {
     }
 
     function chooseMenuEntry(id) {
-        if (showsDesktopMenus) {
+        if (showsConfigDesktopMenus) {
             runDesktopEntry(id)
         } else {
             panel.applicationMenu.activate(id)
         }
     }
     function menuAboutToShow(id) {
-        if (!showsDesktopMenus) {
+        if (!showsConfigDesktopMenus) {
             panel.applicationMenu.aboutToShow(id)
         }
     }
@@ -119,12 +131,12 @@ Row {
     // The desktop's first menu is always its own, whatever it is called, so
     // that renaming the desktop (Settings, Desktop) keeps it under the name.
     readonly property var applicationMenus:
-        showsDesktopMenus ? desktopMenuItems : (panel.applicationMenu?.items ?? [])
+        showsConfigDesktopMenus ? desktopMenuItems : (panel.applicationMenu?.items ?? [])
     readonly property var ownMenu: {
         if (applicationMenus.length === 0 || activeApplicationName === "") {
             return null
         }
-        const label = applicationMenus[0].label
+        const label = String(applicationMenus[0].label ?? "").replace(/&/g, "")
         if (showsDesktopMenus || label === activeApplicationName || label === activeEntry?.name) {
             return applicationMenus[0]
         }
@@ -463,7 +475,12 @@ Row {
                         itemRow: row
                         text: topMenu?.label ?? ""
                         menuItems: topMenu?.children ?? []
-                        onOpening: row.menuAboutToShow(topMenu.id)
+                        hasLazyMenu: Boolean(topMenu?.hasSubmenu ?? false)
+                        onOpening: {
+                            if (topMenu !== undefined) {
+                                row.menuAboutToShow(topMenu.id)
+                            }
+                        }
                         onChosen: id => row.chooseMenuEntry(id)
                     }
                 }

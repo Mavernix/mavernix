@@ -3,6 +3,7 @@
 // says what happens to it; what that means is for the grid or folder to say.
 
 import QtQuick
+import QtQuick.Effects
 import "ApplicationName.js" as ApplicationName
 import "ThemeValues.js" as ThemeValues
 
@@ -22,6 +23,8 @@ Item {
     property bool takesIn: false
 
     readonly property real iconSize: host.scaledIconSize
+    readonly property var iconShadow: host.looks.icon_shadow ?? null
+    readonly property bool hasIconShadow: iconShadow !== null && (iconShadow.color ?? "") !== ""
     readonly property real labelBaseline:
         Math.round((host.looks.label_baseline ?? ((host.looks.icon_size ?? 64) + 18)) * host.gridScale)
 
@@ -75,6 +78,15 @@ Item {
         width: cell.iconSize
         height: cell.iconSize
         sourceSize: Qt.size(width, height)
+        layer.enabled: cell.hasIconShadow
+        layer.effect: MultiEffect {
+            blurMax: 24
+            shadowEnabled: true
+            shadowColor: ThemeValues.color(cell.iconShadow?.color ?? "#00000000")
+            shadowBlur: cell.iconShadow?.blur ?? 0.42
+            shadowVerticalOffset: Math.round((cell.iconShadow?.offset_y ?? 4) * Math.max(0.8, cell.host.gridScale))
+            shadowHorizontalOffset: 0
+        }
         // Off the main thread: there is one for every program.
         // (Not Quickshell's stand-ins; see FolderGridCell.)
         function loadsAside(address) {

@@ -147,7 +147,9 @@ export DCONF_PROFILE="$dconf_profile"
 } > "$state_dir/current"
 
 # Keep the values from before the session, for desktops that set none.
-for name in GTK_THEME QT_STYLE_OVERRIDE QT_QPA_SYSTEM_ICON_THEME XCURSOR_THEME XCURSOR_SIZE; do
+for name in GTK_THEME QT_STYLE_OVERRIDE QT_QPA_SYSTEM_ICON_THEME XCURSOR_THEME XCURSOR_SIZE \
+    FONTCONFIG_FILE FREETYPE_PROPERTIES CLEARSTEM_MODE CLEARSTEM_DARKEN CLEARSTEM_FT_GAMMA \
+    CLEARSTEM_CAIRO_GAMMA CLEARSTEM_GTK_GAMMA QML_DISABLE_DISTANCEFIELD QT_SCALE_FACTOR_ROUNDING_POLICY; do
     if [[ -v $name ]]; then
         export "DESKTOP_BEFORE_$name=${!name}"
     fi
@@ -184,8 +186,9 @@ add_config_dir "$state_dir/app-theme/xdg"
 # they are.
 session_settings="$state_dir/settings"
 rm -rf "$session_settings"
-mkdir -p "$session_settings/xdg-desktop-portal"
+mkdir -p "$session_settings/xdg-desktop-portal" "$session_settings/xdg-desktop-portal-wlr"
 ln -s "$session_dir/portals/mavernix-portals.conf" "$session_settings/xdg-desktop-portal/mavernix-portals.conf"
+printf '[screencast]\nforce_mod_linear=1\n' > "$session_settings/xdg-desktop-portal-wlr/config"
 ln -s "$session_dir/kded6rc" "$session_settings/kded6rc"
 # KDE programs list the installed programs from this file (Dolphin's "Open
 # With"); without Plasma there is none, and the list stays empty.

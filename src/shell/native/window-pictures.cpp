@@ -235,19 +235,28 @@ void WindowPictures::takeOverview(int largestSide, const QString& appId)
     compositor.request("window-rules/list-outputs", {}, [this](const QJsonObject& answer) {
         overviewScreens.clear();
         overviewDesktops = QVariantMap();
+        overviewTargetOutputId = -1;
         for (const QJsonValue& value : answer.value("list").toArray())
         {
             const QJsonObject screen = value.toObject();
+            const int id = screen.value("id").toInt(-1);
+            const QString name = screen.value("name").toString();
             const QJsonObject shown = screen.value("workspace").toObject();
             const QVariantMap facts{
                 {"current", shown.value("x").toInt()},
                 {"count", shown.value("grid_width").toInt(1)},
                 {"screenWidth", screen.value("geometry").toObject().value("width").toDouble()},
             };
-            overviewScreens.insert(screen.value("id").toInt(), facts);
-            if (overviewDesktops.isEmpty())
+            overviewScreens.insert(id, facts);
+            if (!targetScreenName.isEmpty() && name == targetScreenName)
             {
                 overviewDesktops = facts;
+                overviewTargetOutputId = id;
+            }
+            else if (overviewDesktops.isEmpty())
+            {
+                overviewDesktops = facts;
+                overviewTargetOutputId = id;
             }
         }
     });
@@ -267,6 +276,11 @@ void WindowPictures::takeOverview(int largestSide, const QString& appId)
             // Panels and menus are "views" too.
             if ((window.value("role").toString() != "toplevel") || !window.value("mapped").toBool() ||
                 window.value("minimized").toBool())
+            {
+                continue;
+            }
+            if (!targetScreenName.isEmpty() && overviewTargetOutputId != -1 &&
+                window.value("output-id").toInt(-1) != overviewTargetOutputId)
             {
                 continue;
             }

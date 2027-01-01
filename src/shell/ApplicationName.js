@@ -12,5 +12,10 @@ function of(entry, choices) {
     }
     // String(): a name typed into the config by hand may be a number.
     const chosen = choices ? String(choices.value("app_names", entry.id) ?? "").trim() : ""
-    return chosen !== "" ? chosen : entry.name
+    if (chosen !== "") {
+        return chosen
+    }
+    const themeNames = choices?.settings?.theme?.apps?.names ?? null
+    const themed = themeNames ? String(themeNames[entry.id] ?? "").trim() : ""
+    return themed !== "" ? themed : entry.name
 }

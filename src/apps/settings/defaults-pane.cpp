@@ -36,6 +36,9 @@ static const QList<KindGroup>& kind_groups()
         {"video", "Video:",
             {"video/mp4", "video/x-matroska", "video/webm", "video/quicktime", "video/x-msvideo", "video/mpeg"}},
         {"music", "Music:", {"audio/mpeg", "audio/flac", "audio/ogg", "audio/x-wav", "audio/mp4", "audio/opus"}},
+        {"packages", "Packages:",
+            {"application/vnd.debian.binary-package", "application/x-deb", "application/x-alpm-package",
+                "application/x-zstd-compressed-tar"}},
     };
     return groups;
 }

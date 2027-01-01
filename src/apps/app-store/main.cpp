@@ -6,6 +6,7 @@
 // for apps, the desktop config's [app_store].
 
 #include <QFile>
+#include <QFont>
 #include <QGuiApplication>
 #include <QIcon>
 #include <QJsonDocument>
@@ -13,6 +14,7 @@
 #include <QQmlApplicationEngine>
 #include <QQmlContext>
 #include <QQuickImageProvider>
+#include <QQuickWindow>
 
 #include <cstdio>
 #include <cstdlib>
@@ -72,6 +74,19 @@ int main(int argc, char** argv)
     QGuiApplication app(argc, argv);
     // The dock and the panel recognise the window by its desktop entry.
     QGuiApplication::setDesktopFileName(QStringLiteral("mavernix-app-store"));
+    // Enable an alpha buffer so the sidebar can show compositor vibrancy blur.
+    QQuickWindow::setDefaultAlphaBuffer(true);
+    if (qEnvironmentVariableIntValue("QML_DISABLE_DISTANCEFIELD") != 0)
+    {
+        QFont font = QGuiApplication::font();
+        font.setHintingPreference(QFont::PreferNoHinting);
+        QGuiApplication::setFont(font);
+#if QT_VERSION >= QT_VERSION_CHECK(6, 7, 0)
+        QQuickWindow::setTextRenderType(QQuickWindow::CurveTextRendering);
+#else
+        QQuickWindow::setTextRenderType(QQuickWindow::NativeTextRendering);
+#endif
+    }
 
     const QVariantMap settings = read_settings();
     const QVariantMap wishes =

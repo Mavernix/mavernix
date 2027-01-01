@@ -434,6 +434,7 @@ SIDE_BAR_ICONS = {
     "user-desktop": ("places", "SidebarDesktopFolder.icns"),
     "folder": ("places", "SidebarGenericFolder.icns"),
     "folder-documents": ("places", "SidebarDocumentsFolder.icns"),
+    "folder-applications": ("places", "SidebarApplicationsFolder.icns"),
     "folder-download": ("places", "SidebarDownloadsFolder.icns"),
     "folder-downloads": ("places", "SidebarDownloadsFolder.icns"),
     "folder-music": ("places", "SidebarMusicFolder.icns"),
@@ -532,6 +533,7 @@ SOURCE_FALLBACKS = {
     "Applications/DVD Player.app": ["System/Library/CoreServices/Applications/DVD Player.app"],
     "Applications/Utilities/DigitalColor Meter.app": ["Applications/Utilities/Digital Color Meter.app"],
     "System/Library/CoreServices/Archive Utility.app": ["System/Library/CoreServices/Applications/Archive Utility.app"],
+    "SidebarApplicationsFolder.icns": ["SidebarAppsFolder.icns"],
     "System/Library/CoreServices/Screen Sharing.app": ["System/Library/CoreServices/Applications/Screen Sharing.app"],
     "System/Library/CoreServices/Directory Utility.app": ["System/Library/CoreServices/Applications/Directory Utility.app"],
     "System/Library/CoreServices/Folder Actions Setup.app": ["System/Library/CoreServices/Applications/Folder Actions Setup.app"],
@@ -555,6 +557,7 @@ OPTIONAL_ICONS = {
     "preferences-plugin": ("apps", "System/Library/PreferencePanes/Extensions.prefPane"),
     "preferences-system-windows": ("apps", "GenericWindowIcon.icns"),
     "drive-harddisk": ("devices", "System/Library/Extensions/IOStorageFamily.kext/Contents/Resources/Internal.icns"),
+    "mavernix-ical-blank": ("apps", "Applications/Calendar.app/Contents/Resources/App-empty.icns"),
     "drive-harddisk-root": ("devices", "System/Library/Extensions/IOStorageFamily.kext/Contents/Resources/Internal.icns"),
 }
 
@@ -835,8 +838,10 @@ def main():
             if wrote_any:
                 written += 1
 
+        full_color_written = set()
         for icon_name, (context, source) in ICONS.items():
             write_icon(icon_name, context, source)
+            full_color_written.add(icon_name)
         for icon_name, (context, source) in OPTIONAL_ICONS.items():
             resolved = resolve_source(root, source)
             exists = (root / resolved / "Contents" / "Info.plist").is_file() if not resolved.endswith(".icns") else (
@@ -844,6 +849,7 @@ def main():
             ).is_file()
             if exists:
                 write_icon(icon_name, context, source)
+                full_color_written.add(icon_name)
         for bundle in BUNDLES:
             resolved = resolve_source(root, bundle)
             plist_path = root / resolved / "Contents" / "Info.plist"
@@ -852,11 +858,16 @@ def main():
             bundle_id = bundle_info(root / resolved).get("CFBundleIdentifier")
             if bundle_id:
                 write_icon(bundle_id, "apps", resolved)
+                full_color_written.add(bundle_id)
 
         for icon_name, (context, source) in SIDE_BAR_ICONS.items():
-            whole_file = icns_file_for(root, source, allow_missing=arguments.allow_missing)
+            # Keep full-color device icons instead of replacing them with a 22px glyph.
+            if context == "devices" and icon_name in full_color_written:
+                continue
+            optional_sb = arguments.allow_missing or icon_name == "folder-applications"
+            whole_file = icns_file_for(root, source, allow_missing=optional_sb)
             if whole_file is None or not whole_file.is_file():
-                if arguments.allow_missing:
+                if optional_sb:
                     continue
                 fail(f"{whole_file} is missing (wanted for the side-bar icon \"{icon_name}\")")
             side_bar_file = Path(scratch) / "side-bar" / source

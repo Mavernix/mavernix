@@ -46,6 +46,7 @@ import tomllib
 from pathlib import Path
 
 from features import changes_for, chosen_variant, load_features, unmet_need
+from font_rendering import missing_clearstem_packages
 from settle_choices import joined, read_table, state_path, write_table
 from share_setups import (Problem, one_line, own_pictures, read_icons, read_shared, try_out, write_icons, write_shared)
 from themes import PARTS, find_theme, read_theme, table_at
@@ -270,7 +271,16 @@ def describe(setup, desktops, features, neutral, lenders):
     appearances = []
     for desktop in desktops:
         own = read_config_file(find_desktop_config(desktop))
-        appearances.append({"name": desktop, "title": own.get("appearance", "Light" if desktop == setup else "Dark")})
+        member_cfg = laid_over(load_desktop_config(find_desktop_config(desktop)), held or {})
+        member_theme = member_cfg.get("theme", "")
+        member_theme_dir = str(find_theme(member_theme) or "") if member_theme else ""
+        appearances.append({
+            "name": desktop,
+            "title": own.get("appearance", "Light" if desktop == setup else "Dark"),
+            "theme": member_theme,
+            "theme_dir": member_theme_dir,
+            "picture": member_cfg.get("desktop", {}).get("picture", ""),
+        })
     # The picture is of the appearance in use.
     running = running_desktop()
     if running in desktops:
@@ -300,6 +310,11 @@ def describe(setup, desktops, features, neutral, lenders):
         "own_pictures": len(own_pictures(chosen_texts(config, "app_icons"))),
         "icon_themes": {key: config.get("icons", {}).get(key, "") for key in ICON_THEME_KEYS},
         "own_icon_theme": theme.get("icons", {}).get("theme", ""),
+        "font": config.get("fonts", {}).get("family", "") if isinstance(config.get("fonts", {}), dict) else "",
+        "original_font": (original.get("fonts", {}).get("family", "")
+                          if isinstance(original.get("fonts", {}), dict) else ""),
+        "clearstem_missing": missing_clearstem_packages(),
+        "theme_dir": str(find_theme(config["theme"], borrowed_parts(config)) or "") if config.get("theme") else "",
     }
 
 
@@ -483,6 +498,22 @@ def set_app_name(setup, app, name):
 def set_app_shown(setup, app, shown):
     hidden = [one for one in hidden_apps() if one != app] + ([] if shown == "yes" else [app])
     change(known(setup), {"app_grid": {"hidden": hidden}})
+
+
+def set_font(setup, family):
+    """Sets [fonts].family for a setup; empty string restores the theme default."""
+    family = " ".join(family.split())[:LONGEST_STRING]
+    held = held_choices(known(setup))
+    original_fonts = load_desktop_config(find_desktop_config(setup)).get("fonts", {})
+    original_family = original_fonts.get("family", "") if isinstance(original_fonts, dict) else ""
+    fonts = dict(held["fonts"]) if isinstance(held.get("fonts"), dict) else {}
+    fonts.pop("family", None)
+    if family and family != original_family:
+        fonts["family"] = family
+    held.pop("fonts", None)
+    if fonts:
+        held["fonts"] = fonts
+    write_table(choices_path(find_desktop_config(setup)), held)
 
 
 def set_icon_theme(setup, key, name):
@@ -725,11 +756,12 @@ COMMANDS = {"list": (listed, 0), "pick": (pick, 3), "strings": (set_strings, 2),
             "save-strings": (save_strings, 2), "reset": (reset, 1), "create": (create, 2, 3),
             "copy": (copy, 2), "remove": (remove, 1), "app-icon": (set_app_icon, 3), "app-name": (set_app_name, 3),
             "app-shown": (set_app_shown, 3), "icon-theme": (set_icon_theme, 3), "part": (set_part, 3),
-            "icons-from": (icons_from, 2),
+            "icons-from": (icons_from, 2), "font": (set_font, 2),
             "export": (export, 2, 3), "inspect": (inspect, 1), "import": (import_setup, 2),
             "export-icons": (export_icons, 2, 3), "import-icons": (import_icons, 2)}
 # Read only as the shell starts: the config's texts, and a setup's own values.
-NEED_RESTART = {"strings", "load-strings", "reset", "icon-theme", "part"}
+NEED_RESTART = {"strings", "load-strings", "reset", "icon-theme", "part", "font"}
+PICK_NEED_RESTART = {"font_rendering"}
 
 
 def main(arguments):
@@ -743,7 +775,10 @@ def main(arguments):
             result.update(done)
         elif done is not None:
             result["created"] = done
-        result["restart"] = arguments[0] in NEED_RESTART
+        result["restart"] = (
+            arguments[0] in NEED_RESTART
+            or (arguments[0] == "pick" and len(arguments) >= 3 and arguments[2] in PICK_NEED_RESTART)
+        )
     except (Problem, OSError) as problem:
         result = {"problem": str(problem)}
     print(json.dumps(result))

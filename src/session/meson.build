@@ -25,6 +25,7 @@ install_data(
     'at_login.py',
     'check_theme.py',
     'features.py',
+    'font_rendering.py',
     'log_guard.py',
     'make_app_theme.py',
     'make_default_programs.py',
@@ -49,6 +50,7 @@ install_data(
 )
 install_data('bin/mavernix-dock-geometry', 'bin/mavernix-switch', 'bin/mavernix-reconfigure', 'bin/mavernix-file-action',
     'bin/mavernix-check-theme', 'bin/mavernix-extensions-changed', 'bin/mavernix-start-program',
+    'bin/mavernix-background-pause', 'bin/mavernix-restart-shell',
     install_dir: session_dir / 'bin', install_mode: 'rwxr-xr-x')
 install_data('notice/shell.qml', install_dir: session_dir / 'notice')
 install_data('portals/mavernix-portals.conf', install_dir: session_dir / 'portals')

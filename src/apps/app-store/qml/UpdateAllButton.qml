@@ -31,9 +31,8 @@ Item {
         id: area
         anchors.fill: parent
         onClicked: {
-            for (const app of button.apps) {
-                store.install(app.name)
-            }
+            const names = button.apps.map(app => app.name)
+            store.updateAll(names)
         }
     }
 }

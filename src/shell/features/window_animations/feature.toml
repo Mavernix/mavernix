@@ -1,0 +1,15 @@
+api = 1
+title = "Window Animations"
+summary = "Animate windows when they open and close."
+area = "Windows"
+
+[variants.on]
+title = "On"
+summary = "Windows animate when opening and closing."
+usual_from = "10.0"
+set = { window = { animations = true } }
+
+[variants.off]
+title = "Off"
+summary = "Windows appear and disappear instantly."
+set = { window = { animations = false } }

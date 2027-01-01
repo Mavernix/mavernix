@@ -71,6 +71,17 @@ OVERLAY_BLUR_SURFACES = (
     "desktop-program-switcher",
 )
 
+SIDEBAR_BLUR_SURFACES = (
+    "mavernix-finder",
+    "mavernix-mail",
+    "mavernix-notes",
+    "mavernix-itunes",
+    "mavernix-preview",
+    "mavernix-font-book",
+    "mavernix-ical",
+    "mavernix-app-store",
+)
+
 
 def blur_section(config, theme):
     """Opt-in background blur for named shell surfaces, never normal windows."""
@@ -87,6 +98,8 @@ def blur_section(config, theme):
                 if looks.get(key, False) and wanted[key]]
     if looks.get("overlays", False):
         surfaces.extend(OVERLAY_BLUR_SURFACES)
+    if looks.get("sidebars", looks.get("overlays", False)):
+        surfaces.extend(SIDEBAR_BLUR_SURFACES)
     if not surfaces:
         return [], []
     matcher = " | ".join(f'app_id is "{name}"' for name in surfaces)
@@ -94,7 +107,8 @@ def blur_section(config, theme):
     if method not in ("kawase", "gaussian", "box", "bokeh"):
         fail("blur.method must be kawase, gaussian, box or bokeh")
     ranges = {"iterations": (0, 10, 2), "degrade": (1, 10, 3), "offset": (0, 25, 1.7),
-              "saturation": (0, 3, 1.0), "alpha_threshold": (0.01, 1, 0.5)}
+              "saturation": (0, 3, 1.0), "alpha_threshold": (0.01, 1, 0.5),
+              "alpha_exponent": (0.1, 10, 1.0)}
     values = {}
     for key, (smallest, largest, fallback) in ranges.items():
         value = looks.get(key, fallback)
@@ -106,7 +120,8 @@ def blur_section(config, theme):
     return ["[blur]", f"blur_by_default = {matcher}", "toggle = none", f"method = {method}",
             f"{method}_iterations = {values['iterations']}", f"{method}_degrade = {values['degrade']}",
             f"{method}_offset = {values['offset']}", f"saturation = {values['saturation']}",
-            f"alpha_threshold = {values['alpha_threshold']}"], ["blur"]
+            f"alpha_threshold = {values['alpha_threshold']}",
+            f"alpha_exponent = {values['alpha_exponent']}"], ["blur"]
 
 
 def fail(message):
@@ -179,43 +194,55 @@ WAYFIRE_CURVES = {
 # Minimise effects from our plugin; open/close effects from Wayfire's animate,
 # and one ("pop") from our plugin.
 OUR_MINIMIZE_KINDS = ("genie", "scale")
+DEFAULT_MINIMIZE_DURATION_MS = {"genie": 500, "scale": 200}
 WAYFIRE_WINDOW_KINDS = ("fade", "zoom")
 OUR_WINDOW_KINDS = ("pop",)
 # Theme name -> Wayfire grid plugin name, for maximise and tiling.
 WAYFIRE_RESIZE_KINDS = {"blend": "crossfade", "none": "none"}
 
 
-def animation_sections(theme):
+def animation_sections(theme, enabled=True, minimize_effect=None):
     """Sections for window animations, and the plugins they need.
 
     Returns (sections, plugins). An animation the theme does not mention is
-    switched off: a theme never gets an effect it did not ask for.
+    switched off: a theme never gets an effect it did not ask for. When
+    ``enabled`` is false ([window] animations = false), only window open and
+    close animations are switched off; minimize and resize animations remain
+    controlled separately.
     """
-    animations = theme.get("animation", {})
+    theme_animations = theme.get("animation", {})
     # Windows only. Wayfire's default also takes X11 menus ("x-or"), which
     # then pop in and out like windows while Wayland menus simply appear.
     animate = ["[animate]", 'enabled_for = type equals "toplevel"']
     sections = [animate]
     plugins = []
 
-    minimize = animations.get("minimize", {"kind": "none"})
-    kind = minimize.get("kind", "none")
+    minimize = theme_animations.get("minimize", {"kind": "none"})
+    theme_kind = minimize.get("kind", "none")
+    kind = minimize_effect if minimize_effect is not None else theme_kind
     if kind in OUR_MINIMIZE_KINDS:
         plugins.append("themed-minimize")
+        duration_ms = (
+            minimize["duration_ms"]
+            if kind == theme_kind and "duration_ms" in minimize
+            else minimize.get(f"{kind}_duration_ms", DEFAULT_MINIMIZE_DURATION_MS[kind])
+        )
         # These effects ease themselves, so their clock must run linearly.
         sections.append([
             "[themed-minimize]",
-            f"{kind}_duration = {minimize['duration_ms']}ms linear",
+            f"{kind}_duration = {duration_ms}ms linear",
         ])
     elif kind != "none":
         fail(f'animation.minimize.kind is "{kind}"; it must be one of '
              f'{", ".join(OUR_MINIMIZE_KINDS)} or "none"')
     animate.append(f"minimize_animation = {kind}")
 
+    # Open/close animations are toggled by [window] animations.
+    open_close = theme_animations if enabled else {}
     # Wayfire has one duration per kind of effect, shared by opening and closing.
     durations = {}
     for name, option in (("window_open", "open_animation"), ("window_close", "close_animation")):
-        animation = animations.get(name, {"kind": "none"})
+        animation = open_close.get(name, {"kind": "none"})
         kind = animation.get("kind", "none")
         if kind not in WAYFIRE_WINDOW_KINDS + OUR_WINDOW_KINDS + ("none",):
             fail(f'animation.{name}.kind is "{kind}"; it must be one of '
@@ -240,7 +267,7 @@ def animation_sections(theme):
         plugins.append("themed-open-close")
         sections.append(ours)
 
-    sections.append(resize_animation_section(animations))
+    sections.append(resize_animation_section(theme_animations))
     return sections, plugins
 
 
@@ -279,7 +306,7 @@ def resize_animation_section(animations):
 # Actions of the shell's run() (shell.qml).
 SHELL_ACTIONS = ["app_grid", "volume_up", "volume_down", "volume_mute", "brightness_up", "brightness_down",
                  "media_play_pause", "media_next", "media_previous", "lock", "notification_list", "search",
-                 "switch_program", "switch_program_back", "quit_app", "force_quit"]
+                 "dashboard", "switch_program", "switch_program_back", "quit_app", "force_quit"]
 # Repeated while the key is held.
 REPEATING_ACTIONS = ["volume_up", "volume_down", "brightness_up", "brightness_down"]
 
@@ -1124,6 +1151,11 @@ def desktop_count(config):
     return count
 
 
+def dashboard_enabled(config):
+    """Whether the Dashboard widget space feature is switched on."""
+    return config.get("features", {}).get("dashboard") == "on"
+
+
 def desktop_sections(config, theme, key_lines):
     """Desktops as one row of Wayfire workspaces, switched by vswitch
     (keys) and vswipe (touchpad). Returns (lines for [core], sections, plugins).
@@ -1132,7 +1164,8 @@ def desktop_sections(config, theme, key_lines):
     looks = theme.get("desktops", {})
     motion = theme.get("animation", {}).get("desktop_switch", {})
 
-    core = [f"vwidth = {desktop_count(config)}", "vheight = 1"]
+    total = desktop_count(config) + (1 if dashboard_enabled(config) else 0)
+    core = [f"vwidth = {total}", "vheight = 1"]
 
     gap = looks.get("gap", 0)
     gap_color = wayfire_color(looks.get("gap_color", "#000000"))
@@ -1185,7 +1218,7 @@ def desktop_sections(config, theme, key_lines):
             "enable_horizontal = true",
             # Vertical swipes belong to [gestures].
             "enable_vertical = false",
-            "enable_free_movement = true",
+            "enable_free_movement = false",
             "enable_smooth_transition = true",
             "speed_factor = 420.0",
             "duration = 170ms",
@@ -1304,7 +1337,10 @@ def main():
         sections.append(blur)
     plugins += blur_plugins
 
-    animations, animation_plugins = animation_sections(theme)
+    animations, animation_plugins = animation_sections(
+        theme,
+        enabled=config.get("window", {}).get("animations", True),
+        minimize_effect=config.get("window", {}).get("minimize_effect"))
     quick_open_close_ms = config.get("window", {}).get("quick_open_close_ms")
     if quick_open_close_ms is not None:
         shorten_open_and_close(animations, quick_open_close_ms)

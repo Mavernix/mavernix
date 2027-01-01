@@ -36,6 +36,9 @@ optdepends=(
   "hwdata: the graphics card's name in About This Computer"
   'xdg-desktop-portal-gtk: file choosers for sandboxed programs'
   'xdg-desktop-portal-wlr: screen sharing'
+  'freetype2-clearstem: Clearstem TrueType stem darkening for font rendering'
+  'cairo-clearstem: Clearstem linear-light and OLED glyph compositing for Cairo'
+  'gtk4-clearstem: Clearstem linear-light and OLED glyph compositing for GTK4'
 )
 source=("$pkgname-$pkgver.tar.gz::$url/archive/refs/tags/v$pkgver.tar.gz")
 sha256sums=('d27ee4089a59bec405930def01968ad47102c58912d262663356c5cc5fb5f13f')

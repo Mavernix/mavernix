@@ -23,6 +23,7 @@ item_spacing = 12                     # gap between neighbouring items
 edge_padding = 10                     # gap between the screen edge and the first item
 logo = "images/logo.png"              # optional picture for the "logo" item
 logo_spacing = 8                      # optional: gap after the logo, if it should differ from item_spacing
+leave_full_screen_button = true       # optional: show the exit-fullscreen button at the bar's end over fullscreen windows
 ```
 
 If the fill's opacity is below 1 (a translucent picture, say), the desktop shows through the panel.
@@ -37,6 +38,7 @@ spacing = 12        # gap between neighbouring status items and after the clock;
                     # (an open item's highlight reaches half of it past the item on each side)
 text_gap = 4        # gap between an item's text and its icon
 icon_size = 16      # the size icons from the icon theme are shown at
+icon_scale = 1.0    # optional: scale applied to the theme's own status pictures (keeps aspect ratio)
 
 [panel.status.gaps]             # any names; optional: a different gap than `spacing` before the item showing this icon
 "preferences-system-notifications" = 9
@@ -60,6 +62,7 @@ Background blur is configured by the desktop's `[blur]` table (see
 panel = false
 dock = false
 overlays = false   # also blur menus, Spotlight, volume display, notifications, folders and program switcher
+sidebars = false   # blur translucent app sidebars (defaults to overlays when unset)
 panel_opacity = 1.0
 dock_opacity = 1.0
 method = "kawase"

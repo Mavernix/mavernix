@@ -1,0 +1,34 @@
+api = 1
+title = "Font Rendering"
+summary = "Text smoothing, hinting, and Clearstem linear-light compositing."
+area = "Appearance"
+
+[variants.stock]
+title = "Stock"
+summary = "System default hinting and subpixel smoothing."
+usual_from = "10.0"
+set = { fonts = { rendering = "stock" } }
+
+[variants.clearstem]
+title = "Clearstem (Linear-light)"
+summary = "Hintless grayscale smoothing, linear-light compositing, stem darkening, and native Qt Quick text."
+needs = { system = "clearstem" }
+set = { fonts = { rendering = "clearstem" } }
+
+[variants.oled]
+title = "Clearstem (OLED)"
+summary = "Perceptual contrast with anti-bloom for OLED panels, stem darkening, and native Qt Quick text."
+needs = { system = "clearstem" }
+set = { fonts = { rendering = "oled" } }
+
+[variants.accurate]
+title = "Clearstem (Linear only)"
+summary = "Physical sRGB linear-light coverage without stem darkening."
+needs = { system = "clearstem" }
+set = { fonts = { rendering = "accurate" } }
+
+[variants.hidpi]
+title = "Clearstem (2× HiDPI)"
+summary = "Lighter stem darkening tuned for 2× integer high-DPI displays."
+needs = { system = "clearstem" }
+set = { fonts = { rendering = "hidpi" } }

@@ -1,0 +1,17 @@
+api = 1
+title = "Dashboard"
+summary = "A widget space beside the ordinary desktops."
+area = "Desktop"
+since = "10.4"
+default = "off"
+brings = { actions = ["dashboard"] }
+
+[variants.off]
+title = "Off"
+summary = "No widget space is loaded."
+off = true
+
+[variants.on]
+title = "On"
+summary = "Show clock, calendar, calculator, weather, stickies, and monitor widgets."
+file = "DashboardSlot.qml"

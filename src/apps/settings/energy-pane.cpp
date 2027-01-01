@@ -7,10 +7,19 @@
 #include <QDBusPendingCallWatcher>
 #include <QDBusPendingReply>
 #include <QDBusVariant>
+#include <QDialog>
+#include <QDialogButtonBox>
+#include <QDirIterator>
 #include <QFormLayout>
 #include <QHBoxLayout>
+#include <QIcon>
 #include <QLabel>
+#include <QLineEdit>
+#include <QListWidget>
+#include <QPushButton>
+#include <QSettings>
 #include <QSlider>
+#include <QStandardPaths>
 #include <QTimer>
 #include <QVBoxLayout>
 
@@ -103,6 +112,67 @@ EnergyPane::EnergyPane(Choices& choices, QWidget* parent) : QWidget(parent), cho
     connect(sleep, &QSlider::valueChanged, this, &EnergyPane::showLockNote);
     connect(locks, &QCheckBox::toggled, this, &EnergyPane::showLockNote);
 
+    auto* bg_pause = new QCheckBox(word("energy_background_pause", "Enable Background Pause"));
+    const QVariant pauseVal = choices.value(QStringLiteral("power"), QStringLiteral("background_pause"));
+    bg_pause->setChecked(pauseVal.isValid() && pauseVal.toBool());
+
+    auto* exempt_group = new QWidget;
+    auto* exempt_layout = new QVBoxLayout(exempt_group);
+    exempt_layout->setContentsMargins(0, 0, 0, 0);
+    exempt_layout->setSpacing(4);
+
+    exempt_list = new QListWidget;
+    exempt_list->setFixedWidth(slider_width_px + 60);
+    exempt_list->setFixedHeight(104);
+    const QVariant raw_exclude = choices.value(QStringLiteral("power"), QStringLiteral("background_pause_exclude"));
+    for (const QString& app : raw_exclude.toStringList())
+    {
+        const QString trimmed = app.trimmed();
+        if (!trimmed.isEmpty())
+        {
+            exempt_list->addItem(trimmed);
+        }
+    }
+    exempt_layout->addWidget(exempt_list);
+
+    auto* btn_row = new QHBoxLayout;
+    btn_row->setContentsMargins(0, 0, 0, 0);
+    btn_row->setSpacing(6);
+    exempt_add = new QPushButton(QStringLiteral("+"));
+    exempt_add->setFixedWidth(30);
+    exempt_add->setToolTip(word("energy_background_pause_add", "Add an app to exempt from Background Pause"));
+    exempt_remove = new QPushButton(QStringLiteral("−"));
+    exempt_remove->setFixedWidth(30);
+    exempt_remove->setToolTip(word("energy_background_pause_remove", "Remove selected app"));
+    exempt_remove->setEnabled(false);
+    btn_row->addWidget(exempt_add);
+    btn_row->addWidget(exempt_remove);
+    btn_row->addStretch();
+    exempt_layout->addLayout(btn_row);
+
+    auto* exempt_note = new QLabel;
+    exempt_note->setFont(scaled_font(exempt_note->font(), small_words_scale));
+    exempt_note->setEnabled(false);
+    exempt_note->setText(
+        in_lines_of(word("energy_background_pause_exempt_note",
+                        "Games, shell components, and apps using audio, mic, or camera are always exempt."),
+            exempt_note->fontMetrics(), lock_note_width_px));
+    exempt_layout->addWidget(exempt_note);
+
+    connect(
+        exempt_list, &QListWidget::currentRowChanged, this, [this](int row) { exempt_remove->setEnabled(row >= 0); });
+    connect(exempt_add, &QPushButton::clicked, this, &EnergyPane::addExemption);
+    connect(exempt_remove, &QPushButton::clicked, this, [this]() {
+        delete exempt_list->takeItem(exempt_list->currentRow());
+        saveExemptions();
+    });
+
+    exempt_group->setEnabled(bg_pause->isChecked());
+    connect(bg_pause, &QCheckBox::toggled, this, [&choices, exempt_group](bool on) {
+        choices.set(QStringLiteral("power"), QStringLiteral("background_pause"), on);
+        exempt_group->setEnabled(on);
+    });
+
     auto* form = new QFormLayout(this);
     form->setLabelAlignment(Qt::AlignRight | Qt::AlignTop);
     form->setFormAlignment(Qt::AlignHCenter | Qt::AlignTop);
@@ -110,6 +180,11 @@ EnergyPane::EnergyPane(Choices& choices, QWidget* parent) : QWidget(parent), cho
     form->addRow(word("energy_screen_off", "Switch the screen off after:"), screen_off_row);
     form->addRow(word("energy_sleep", "Put the computer to sleep after:"), sleep_row);
     form->addRow(QString(), lock_group);
+    form->addRow(QString(),
+        with_note(bg_pause,
+            word("energy_background_pause_note",
+                "Reduce CPU and disk priority of idle background apps while keeping notifications and audio active.")));
+    form->addRow(word("energy_background_pause_exempt", "Exempt from Background Pause:"), exempt_group);
     showLockNote();
 
     // What the shell does with it (src/shell/Idle.qml); "sleep" is the
@@ -283,4 +358,134 @@ void EnergyPane::showLockNote()
                     "Lock it any time from the menu bar."))
             .toString();
     lock_note->setText(in_lines_of(warning, lock_note->fontMetrics(), lock_note_width_px));
+}
+
+void EnergyPane::saveExemptions()
+{
+    QStringList items;
+    for (int i = 0; i < exempt_list->count(); ++i)
+    {
+        const QString text = exempt_list->item(i)->text().trimmed();
+        if (!text.isEmpty() && !items.contains(text, Qt::CaseInsensitive))
+        {
+            items.append(text);
+        }
+    }
+    choices.set(QStringLiteral("power"), QStringLiteral("background_pause_exclude"), items);
+}
+
+void EnergyPane::addExemption()
+{
+    const auto word = [this](const char* key, const char* fallback) {
+        return words.value(QLatin1String(key), QString::fromUtf8(fallback)).toString();
+    };
+
+    QDialog dialog(this);
+    dialog.setWindowTitle(word("energy_background_pause_add_title", "Add Exemption"));
+    dialog.resize(360, 420);
+
+    auto* layout = new QVBoxLayout(&dialog);
+    auto* filter = new QLineEdit;
+    filter->setPlaceholderText(word("energy_background_pause_filter", "Search or enter app ID..."));
+    layout->addWidget(filter);
+
+    auto* picker = new QListWidget;
+    picker->setIconSize(QSize(24, 24));
+    layout->addWidget(picker);
+
+    QMap<QString, QPair<QString, QString>> found;
+    QMap<QString, QString> icons;
+    for (const QString& dir : QStandardPaths::standardLocations(QStandardPaths::ApplicationsLocation))
+    {
+        QDirIterator it(dir, {QStringLiteral("*.desktop")}, QDir::Files, QDirIterator::Subdirectories);
+        while (it.hasNext())
+        {
+            const QString path = it.next();
+            QSettings desktop(path, QSettings::IniFormat);
+            desktop.beginGroup(QStringLiteral("Desktop Entry"));
+            if (desktop.value(QStringLiteral("Type")).toString() != QLatin1String("Application") ||
+                desktop.value(QStringLiteral("NoDisplay")).toBool() || desktop.value(QStringLiteral("Hidden")).toBool())
+            {
+                continue;
+            }
+            const QString name = desktop.value(QStringLiteral("Name")).toString().trimmed();
+            const QString icon = desktop.value(QStringLiteral("Icon")).toString().trimmed();
+            const QString id = QFileInfo(path).completeBaseName();
+            if (name.isEmpty() || id.isEmpty())
+            {
+                continue;
+            }
+            const QString sortKey = name.toLower() + QLatin1Char('\0') + id.toLower();
+            if (!found.contains(sortKey))
+            {
+                found.insert(sortKey, {name, id});
+                if (!icon.isEmpty())
+                {
+                    icons.insert(id, icon);
+                }
+            }
+        }
+    }
+
+    for (auto it = found.constBegin(); it != found.constEnd(); ++it)
+    {
+        const QString& display = it.value().first;
+        const QString& id = it.value().second;
+        auto* item = new QListWidgetItem(display + QStringLiteral("  (") + id + QStringLiteral(")"), picker);
+        item->setData(Qt::UserRole, id);
+        if (icons.contains(id))
+        {
+            const QIcon ic = QIcon::fromTheme(icons.value(id));
+            if (!ic.isNull())
+            {
+                item->setIcon(ic);
+            }
+        }
+    }
+
+    connect(filter, &QLineEdit::textChanged, picker, [picker](const QString& text) {
+        const QString needle = text.trimmed().toLower();
+        for (int i = 0; i < picker->count(); ++i)
+        {
+            auto* item = picker->item(i);
+            item->setHidden(!needle.isEmpty() && !item->text().toLower().contains(needle));
+        }
+    });
+    connect(picker, &QListWidget::itemDoubleClicked, &dialog, &QDialog::accept);
+
+    auto* buttons = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel);
+    connect(buttons, &QDialogButtonBox::accepted, &dialog, &QDialog::accept);
+    connect(buttons, &QDialogButtonBox::rejected, &dialog, &QDialog::reject);
+    layout->addWidget(buttons);
+
+    if (dialog.exec() != QDialog::Accepted)
+    {
+        return;
+    }
+
+    QString chosen;
+    if (auto* item = picker->currentItem(); item && !item->isHidden())
+    {
+        chosen = item->data(Qt::UserRole).toString();
+    }
+    else
+    {
+        chosen = filter->text().trimmed();
+    }
+
+    if (chosen.isEmpty())
+    {
+        return;
+    }
+    for (int i = 0; i < exempt_list->count(); ++i)
+    {
+        if (exempt_list->item(i)->text().compare(chosen, Qt::CaseInsensitive) == 0)
+        {
+            exempt_list->setCurrentRow(i);
+            return;
+        }
+    }
+    exempt_list->addItem(chosen);
+    exempt_list->setCurrentRow(exempt_list->count() - 1);
+    saveExemptions();
 }

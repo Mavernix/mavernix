@@ -155,18 +155,69 @@ class plugin_t : public wf::plugin_interface_t
 
     wf::output_t* asked_screen(wayfire_toplevel_view view, const wf::geometry_t& asked)
     {
+        wf::output_t* current = view->get_output();
+        const bool default_origin = (asked.x == 0.0) && (asked.y == 0.0);
+        // Many X11 games (SDL2, Source, Wine) use (0, 0) as a default origin
+        // when asking for fullscreen or changing resolution rather than naming
+        // a specific monitor by coordinates. Never let that drag a window away
+        // from the screen it is already on.
+        if (default_origin && (current != nullptr) && view->pending_fullscreen())
+        {
+            return current;
+        }
+
+        const wf::pointf_t middle{asked.x + asked.width / 2, asked.y + asked.height / 2};
+        const auto outputs = wf::get_core().output_layout->get_outputs();
         if (!sharp_x11)
         {
-            const wf::pointf_t middle{asked.x + asked.width / 2, asked.y + asked.height / 2};
-            for (wf::output_t* output : wf::get_core().output_layout->get_outputs())
+            if (!default_origin || (current == nullptr))
             {
-                if (output->get_layout_geometry() & middle)
+                for (wf::output_t* output : outputs)
                 {
-                    return output;
+                    if (output->get_layout_geometry() & middle)
+                    {
+                        return output;
+                    }
                 }
             }
+            return current;
         }
-        return view->get_output();
+
+        // With force_xwayland_scaling, XWayland places outputs in device pixels.
+        // Match the requested geometry's center against pixel-packed layout boxes,
+        // and fall back to a unique pixel-size match when the game requests a
+        // fullscreen size for a specific output (e.g. 3840x2160 on a secondary 4K).
+        std::vector<wf::output_t*> sorted = outputs;
+        std::sort(sorted.begin(), sorted.end(), [](wf::output_t* a, wf::output_t* b) {
+            const auto ga = a->get_layout_geometry();
+            const auto gb = b->get_layout_geometry();
+            return (ga.x != gb.x) ? (ga.x < gb.x) : (ga.y < gb.y);
+        });
+        double cursor_x = 0.0;
+        wf::output_t* size_match = nullptr;
+        int size_matches = 0;
+        for (wf::output_t* output : sorted)
+        {
+            const wf::geometry_t g = output->get_layout_geometry();
+            const double w = std::round(g.width * output->handle->scale);
+            const double h = std::round(g.height * output->handle->scale);
+            const wf::geometry_t px_box{cursor_x, 0.0, w, h};
+            cursor_x += w;
+            if ((!default_origin || (current == nullptr)) && (px_box & middle))
+            {
+                return output;
+            }
+            if ((std::abs(asked.width - w) <= 2.0) && (std::abs(asked.height - h) <= 2.0))
+            {
+                size_match = output;
+                size_matches++;
+            }
+        }
+        if ((size_matches == 1) && (size_match != nullptr) && !view->pending_fullscreen())
+        {
+            return size_match;
+        }
+        return current;
     }
 
     // Whether the size asked for is at least the screen's, in X11's units.

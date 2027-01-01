@@ -5,6 +5,7 @@
 import QtQuick
 import Quickshell
 import Quickshell.Wayland
+import Shell.Native
 import "ThemeValues.js" as ThemeValues
 
 PanelWindow {
@@ -24,6 +25,7 @@ PanelWindow {
     property var features: null
     // The shell's UserChoices, for what the user changes from the panel; may be null.
     property var choices: null
+    property bool isActiveDisplay: true
     // A panel end's items: the config's, with extensions' items added on the
     // inner side; an item the config lists itself stays where it is.
     // Items the person hid in the settings (Dock & Menu Bar) are left out.
@@ -73,7 +75,21 @@ PanelWindow {
     Region {
         id: nothing
     }
-    mask: concealed ? nothing : sunk > 0 ? edgeOnly : null
+    Region {
+        id: edgeOnly
+        x: 0
+        y: panel.atBottom ? panel.height - screenEdge.rows : 0
+        width: panel.width
+        height: screenEdge.rows
+    }
+    Region {
+        id: panelOnly
+        x: 0
+        y: 0
+        width: panel.width
+        height: panel.height
+    }
+    mask: concealed ? nothing : (sunk > 0 ? edgeOnly : panelOnly)
 
     // --- Over a full-screen window ---------------------------------------------
     // The panel waits beyond the screen's edge until the pointer reaches it.
@@ -82,156 +98,268 @@ PanelWindow {
 
     property var fullScreen: null
     readonly property bool overWindow: fullScreen?.edgesReveal ?? false
-    WlrLayershell.layer: overWindow ? WlrLayer.Overlay : WlrLayer.Top
+
+    Desktops {
+        id: desktops
+        screenName: panel.screen?.name ?? ""
+        onChanged: {
+            panel.updateFullscreenLatch()
+            panel.syncFullscreenTitlebar()
+        }
+    }
+
+    readonly property bool allowEdgeReveal:
+        fullScreen?.active ? (fullScreen?.edgesReveal ?? false)
+        : (choices?.value("desktops", "full_screen_edges") ?? settings.config.desktops?.full_screen_edges ?? true)
+    readonly property bool anyActiveFullscreen: ToplevelManager.toplevels.values.some(window =>
+        window.fullscreen && window.activated
+        && (window.screens.length === 0 || window.screens.some(s => s.name === panel.screen?.name)))
+    property var latchedFullscreenWindow: null
+    function updateFullscreenLatch() {
+        const found = ToplevelManager.toplevels.values.find(window =>
+            window.fullscreen && window.activated
+            && (window.screens.length === 0 || window.screens.some(s => s.name === panel.screen?.name))) ?? null
+        if (found !== null) {
+            latchedFullscreenWindow = found
+        } else if (latchedFullscreenWindow !== null) {
+            const keep = (panel.menuShowing || panel.openTitle !== null)
+                && ToplevelManager.toplevels.values.includes(latchedFullscreenWindow)
+                && latchedFullscreenWindow.fullscreen
+            if (!keep) {
+                latchedFullscreenWindow = null
+            }
+        }
+    }
+    onAnyActiveFullscreenChanged: updateFullscreenLatch()
+
+    readonly property bool hidesInFullscreen:
+        allowEdgeReveal && (desktops.currentHasFullscreen || overWindow || latchedFullscreenWindow !== null)
+    readonly property bool inOverlay: hidesInFullscreen
+    WlrLayershell.layer: inOverlay ? WlrLayer.Overlay : WlrLayer.Top
 
     readonly property var hideMotion: (settings.theme.animation ?? ({})).dock_hide ?? ({})
-    readonly property bool wantedInView: !overWindow || pointerOnPanel.hovered || openTitle !== null
-    property bool inView: true
-    onWantedInViewChanged: {
-        comingOrGoing.interval = !overWindow ? 0
-            : wantedInView ? (hideMotion.show_delay_ms ?? 0) : (hideMotion.hide_delay_ms ?? 0)
+    readonly property bool anyTitleHovered: titles.some(t => t.hovered)
+    readonly property bool keptInView: !hidesInFullscreen
+        || (!concealed && (panelHover.hovered || anyTitleHovered || atScreenEdge.hovered
+            || edgeMouse.containsMouse || desktops.titlebarHovered || menuShowing || openTitle !== null))
+    property bool inView: !hidesInFullscreen
+    onVisibleChanged: {
+        if (visible && hidesInFullscreen) {
+            comingOrGoing.stop()
+            inView = false
+            syncFullscreenTitlebar()
+        }
+    }
+    onHidesInFullscreenChanged: {
+        comingOrGoing.stop()
+        if (hidesInFullscreen) {
+            closeMenu()
+            inView = false
+        } else {
+            inView = true
+        }
+        syncFullscreenTitlebar()
+    }
+    onKeptInViewChanged: {
+        if (!hidesInFullscreen) {
+            comingOrGoing.stop()
+            inView = true
+            return
+        }
+        comingOrGoing.interval = keptInView
+            ? (hideMotion.show_delay_ms ?? 140)
+            : (hideMotion.hide_delay_ms ?? 280)
         comingOrGoing.restart()
     }
     Timer {
         id: comingOrGoing
-        onTriggered: panel.inView = panel.wantedInView
+        onTriggered: panel.inView = panel.keptInView
     }
+    onInViewChanged: syncFullscreenTitlebar()
+    onConcealedChanged: {
+        if (concealed && hidesInFullscreen) {
+            comingOrGoing.stop()
+            inView = false
+        }
+        syncFullscreenTitlebar()
+    }
+    onHeightChanged: syncFullscreenTitlebar()
+    onAtBottomChanged: syncFullscreenTitlebar()
+    onMenuShowingChanged: updateFullscreenLatch()
+
+    property string lastFullscreenBarState: ""
+    function syncFullscreenTitlebar() {
+        const screenName = panel.screen?.name ?? ""
+        const wanted = panel.hidesInFullscreen && panel.inView && !panel.concealed
+        const barHeight = panel.atBottom ? 0 : panel.height
+        const dur = panel.hideMotion.duration_ms ?? 220
+        const curve = panel.hideMotion.curve ?? "ease-in-out"
+        const key = `${screenName}|${wanted}|${barHeight}|${dur}|${curve}`
+        if (key === lastFullscreenBarState) {
+            return
+        }
+        lastFullscreenBarState = key
+        desktops.setFullscreenBar(screenName, wanted, barHeight, dur, curve)
+    }
+
     // 0 in view, 1 beyond the edge.
     property real sunk: inView ? 0 : 1
     Behavior on sunk {
         NumberAnimation {
-            duration: panel.hideMotion.duration_ms ?? 0
+            duration: panel.hideMotion.duration_ms ?? 220
             easing.type: ThemeValues.easing(panel.hideMotion.curve ?? "ease-in-out")
         }
     }
-    Binding {
-        target: panel.contentItem
-        property: "y"
-        value: panel.sunk * panel.height * (panel.atBottom ? 1 : -1)
+
+    Item {
+        id: screenEdge
+        readonly property real rows: 4
+        visible: panel.hidesInFullscreen && !panel.concealed
+        width: parent.width
+        height: rows
+        y: panel.atBottom ? parent.height - rows : 0
+
+        Rectangle {
+            anchors.fill: parent
+            color: "#01000000"
+        }
+        HoverHandler {
+            id: atScreenEdge
+        }
+        MouseArea {
+            id: edgeMouse
+            anchors.fill: parent
+            hoverEnabled: true
+            acceptedButtons: Qt.NoButton
+        }
     }
-    HoverHandler {
-        id: pointerOnPanel
-        parent: panel.contentItem
-        // The contents are moved away; the pointer is still on the window.
-        margin: panel.height
-    }
-    Region {
-        id: edgeOnly
-        y: panel.atBottom ? panel.height - 1 : 0
-        width: panel.width
-        height: panel.inView ? panel.height : 1
+
+    Item {
+        id: panelArea
+        x: 0
+        y: panel.atBottom ? panel.sunk * panel.height : -panel.sunk * panel.height
+        width: parent.width
+        height: parent.height
+        z: 1
+        HoverHandler {
+            id: panelHover
+        }
+
+        // A translucent bar is meant for the desktop's picture; over a window its
+        // text would show through.
+        Rectangle {
+            anchors.fill: background
+            visible: panel.hidesInFullscreen
+            color: ThemeValues.color(panel.looks.text_color).hslLightness < 0.5 ? "#d6d6d6" : "#1c1c1c"
+        }
+
+        Fill {
+            id: background
+            fill: panel.translucentMenuBar
+                  ? (panel.looks.background_translucent ?? panel.looks.background) : panel.looks.background
+            opacity: panel.translucentMenuBar
+                     ? Math.max(0, Math.min(1, panel.choices?.value("blur", "panel_opacity")
+                        ?? panel.settings.theme.blur?.panel_opacity ?? 1)) : 1
+            themeDirectory: panel.themeDirectory
+            anchors {
+                left: parent.left
+                right: parent.right
+                top: panel.atBottom ? separator.bottom : parent.top
+                bottom: panel.atBottom ? parent.bottom : separator.top
+            }
+        }
+
+        Column {
+            id: separator
+            anchors {
+                left: parent.left
+                right: parent.right
+                top: panel.atBottom ? parent.top : undefined
+                bottom: panel.atBottom ? undefined : parent.bottom
+            }
+
+            Repeater {
+                // Listed from the line next to the desktop; reversed for a top panel,
+                // since a column fills downwards.
+                model: panel.atBottom ? panel.separatorColors
+                                      : panel.separatorColors.slice().reverse()
+                Rectangle {
+                    required property string modelData
+                    width: separator.width
+                    height: 1
+                    color: ThemeValues.color(modelData)
+                }
+            }
+        }
+
+        Column {
+            id: highlight
+            anchors {
+                left: parent.left
+                right: parent.right
+                top: panel.atBottom ? undefined : parent.top
+                bottom: panel.atBottom ? parent.bottom : undefined
+            }
+
+            Repeater {
+                // Listed from the screen's edge; reversed for a bottom panel.
+                model: panel.atBottom ? panel.highlightColors.slice().reverse()
+                                      : panel.highlightColors
+                Rectangle {
+                    required property string modelData
+                    width: highlight.width
+                    height: 1
+                    color: ThemeValues.color(modelData)
+                }
+            }
+        }
+
+        PanelItems {
+            anchors {
+                left: parent.left
+                leftMargin: panel.looks.edge_padding
+                top: background.top
+                bottom: background.bottom
+            }
+            names: panel.itemsAt("left")
+            panel: panel
+            opacity: (panel.isActiveDisplay || panel.menuShowing || panel.openTitle !== null) ? 1.0 : 0.45
+            Behavior on opacity { NumberAnimation { duration: 120 } }
+        }
+
+        PanelItems {
+            anchors {
+                right: parent.right
+                rightMargin: leave.active ? leave.width + 6 : panel.looks.edge_padding
+                top: background.top
+                bottom: background.bottom
+            }
+            names: panel.itemsAt("right")
+            panel: panel
+            opacity: (panel.isActiveDisplay || panel.menuShowing || panel.openTitle !== null) ? 1.0 : 0.45
+            Behavior on opacity { NumberAnimation { duration: 120 } }
+        }
+
+        Loader {
+            id: leave
+            active: panel.overWindow && (panel.looks.leave_full_screen_button ?? true)
+            anchors {
+                right: parent.right
+                top: background.top
+                bottom: background.bottom
+            }
+            sourceComponent: LeaveFullScreen {
+                bar: panel
+                application: panel.fullScreen.application
+            }
+        }
     }
 
     readonly property bool translucentMenuBar:
         choices?.value("panel", "translucent_menu_bar") ?? layout.translucent_menu_bar ?? false
 
-    // A translucent bar is meant for the desktop's picture; over a window its
-    // text would show through.
-    Rectangle {
-        anchors.fill: background
-        visible: panel.overWindow
-        color: ThemeValues.color(panel.looks.text_color).hslLightness < 0.5 ? "#d6d6d6" : "#1c1c1c"
-    }
-
-    Fill {
-        id: background
-        fill: panel.translucentMenuBar
-              ? panel.looks.background_translucent ?? panel.looks.background : panel.looks.background
-        opacity: panel.translucentMenuBar
-                 ? Math.max(0, Math.min(1, panel.choices?.value("blur", "panel_opacity")
-                    ?? panel.settings.theme.blur?.panel_opacity ?? 1)) : 1
-        themeDirectory: panel.themeDirectory
-        anchors {
-            left: parent.left
-            right: parent.right
-            top: panel.atBottom ? separator.bottom : parent.top
-            bottom: panel.atBottom ? parent.bottom : separator.top
-        }
-    }
-
-    Column {
-        id: separator
-        anchors {
-            left: parent.left
-            right: parent.right
-            top: panel.atBottom ? parent.top : undefined
-            bottom: panel.atBottom ? undefined : parent.bottom
-        }
-
-        Repeater {
-            // Listed from the line next to the desktop; reversed for a top panel,
-            // since a column fills downwards.
-            model: panel.atBottom ? panel.separatorColors
-                                  : panel.separatorColors.slice().reverse()
-            Rectangle {
-                required property string modelData
-                width: separator.width
-                height: 1
-                color: ThemeValues.color(modelData)
-            }
-        }
-    }
-
-    Column {
-        id: highlight
-        anchors {
-            left: parent.left
-            right: parent.right
-            top: panel.atBottom ? undefined : parent.top
-            bottom: panel.atBottom ? parent.bottom : undefined
-        }
-
-        Repeater {
-            // Listed from the screen's edge; reversed for a bottom panel.
-            model: panel.atBottom ? panel.highlightColors.slice().reverse()
-                                  : panel.highlightColors
-            Rectangle {
-                required property string modelData
-                width: highlight.width
-                height: 1
-                color: ThemeValues.color(modelData)
-            }
-        }
-    }
-
-    PanelItems {
-        anchors {
-            left: parent.left
-            leftMargin: panel.looks.edge_padding
-            top: background.top
-            bottom: background.bottom
-        }
-        names: panel.itemsAt("left")
-        panel: panel
-    }
-
-    PanelItems {
-        anchors {
-            right: parent.right
-            rightMargin: leave.active ? leave.width + 6 : panel.looks.edge_padding
-            top: background.top
-            bottom: background.bottom
-        }
-        names: panel.itemsAt("right")
-        panel: panel
-    }
-
     Loader {
-        id: leave
-        active: panel.overWindow
-        anchors {
-            right: parent.right
-            top: background.top
-            bottom: background.bottom
-        }
-        sourceComponent: LeaveFullScreen {
-            bar: panel
-            application: panel.fullScreen.application
-        }
-    }
-
-    Loader {
-        active: panel.looks.shadow !== undefined && !panel.concealed && !panel.overWindow
+        active: panel.looks.shadow !== undefined
         sourceComponent: PanelShadow {
             screen: panel.screen
             forPanel: panel
@@ -251,6 +379,7 @@ PanelWindow {
         if (openTitle !== null) {
             shownTitle = openTitle
         }
+        updateFullscreenLatch()
     }
     readonly property bool menuShowing: titleMenu.visible
 
@@ -259,6 +388,8 @@ PanelWindow {
         target: ToplevelManager
         function onActiveToplevelChanged() {
             panel.closeMenu()
+            panel.updateFullscreenLatch()
+            panel.syncFullscreenTitlebar()
         }
     }
 

@@ -46,9 +46,12 @@ Item {
         }
         if (!installed && !confirming) {
             confirming = true
-        } else if (!installed || hasUpdate) {
+        } else if (!installed) {
             confirming = false
             store.install(app.name)
+        } else if (hasUpdate) {
+            confirming = false
+            store.update(app.name)
         } else {
             store.open(app.name)
         }

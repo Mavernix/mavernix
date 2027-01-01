@@ -24,6 +24,7 @@ import argparse
 import base64
 import configparser
 import io
+import os
 import re
 import shutil
 import sys
@@ -31,6 +32,10 @@ import tomllib
 import xml.etree.ElementTree as ElementTree
 from pathlib import Path
 
+from xml.sax.saxutils import escape as xml_escape
+
+from font_rendering import MODES as FONT_RENDERING_MODES
+from font_rendering import clearstem_missing_reason
 from themes import usable_icon_theme
 from write_interface_settings import wanted_interface_values
 
@@ -248,7 +253,7 @@ def use_stretching_picture(section, element, slice_edges):
     section["frame.expansion"] = "0"
 
 
-def write_kvantum_theme(theme, theme_directory, output_directory):
+def write_kvantum_theme(theme, theme_directory, output_directory, scroll_bars="when_scrolling"):
     """Writes the theme for Qt applications; returns whether it could."""
     controls = theme["controls"]
     base_name = controls.get("kvantum_base")
@@ -273,6 +278,8 @@ def write_kvantum_theme(theme, theme_directory, output_directory):
     general["translucent_windows"] = "false"
     general["blurring"] = "false"
     general["popup_blurring"] = "false"
+    general["iconless_pushbutton"] = "true"
+    general["transient_scrollbar"] = "true" if scroll_bars != "always" else "false"
 
     colors = settings["GeneralColors"]
     if "window_color" in controls:
@@ -1040,6 +1047,8 @@ def write_kde_settings(theme, output_directory):
     if not lines:
         return
 
+    lines += ["[KDE]", "ShowIconsOnPushButtons=false", ""]
+
     # KDE programs also build their palette from a named colour scheme,
     # light without Plasma, so write the colours as a scheme too.
     color_lines = [line for line in lines if not line.startswith(("[Icons]", "Theme="))]
@@ -1062,34 +1071,124 @@ def write_kde_settings(theme, output_directory):
     (settings_directory / "kdeglobals").write_text("\n".join(lines))
 
 
-def write_gtk_settings(theme, output_directory):
+def write_gtk_settings(theme, output_directory, scroll_bars="when_scrolling", font_rendering="stock"):
     """Writes GTK's settings.ini (read from every XDG config dir).
 
     GTK on Wayland reads font and pointer from dconf
     (write_interface_settings.py); on X11, with no XSETTINGS service, only
     from here, so they are written here too, the same."""
-    lines = ["[Settings]"]
+    common = []
     icon_theme = theme.get("icons", {}).get("theme")
     if icon_theme is not None:
-        lines.append(f"gtk-icon-theme-name={icon_theme}")
+        common.append(f"gtk-icon-theme-name={icon_theme}")
     sound_pack = theme.get("sounds", {}).get("pack")
     if sound_pack is not None:
-        lines.append(f"gtk-sound-theme-name={sound_pack}")
-        lines.append("gtk-enable-event-sounds=true")
+        common.append(f"gtk-sound-theme-name={sound_pack}")
+        common.append("gtk-enable-event-sounds=true")
     interface = wanted_interface_values(theme)
     for key, setting in (("font-name", "gtk-font-name"), ("cursor-theme", "gtk-cursor-theme-name"),
                          ("cursor-size", "gtk-cursor-theme-size")):
         if key in interface:
-            lines.append(f"{setting}={interface[key]}")
-    if theme["controls"].get("dark", False):
+            common.append(f"{setting}={interface[key]}")
+    if theme.get("controls", {}).get("dark", False):
         # Editors and terminals pick their own colours from this.
-        lines.append("gtk-application-prefer-dark-theme=true")
-    if len(lines) == 1:
-        return
+        common.append("gtk-application-prefer-dark-theme=true")
+    if "controls" in theme:
+        common.append(f"gtk-overlay-scrolling={'1' if scroll_bars != 'always' else '0'}")
+    if font_rendering != "stock":
+        common.extend([
+            "gtk-xft-antialias=1",
+            "gtk-xft-hinting=0",
+            "gtk-xft-hintstyle=hintnone",
+            "gtk-xft-rgba=none",
+        ])
     for version in GTK_BASE_IMPORT:
+        lines = list(common)
+        if font_rendering != "stock" and version == "gtk-4.0":
+            lines.extend([
+                "gtk-hint-font-metrics=0",
+                "gtk-font-rendering=manual",
+            ])
+        if not lines:
+            continue
         settings_directory = output_directory / "xdg" / version
         settings_directory.mkdir(parents=True, exist_ok=True)
-        (settings_directory / "settings.ini").write_text("\n".join(lines) + "\n")
+        (settings_directory / "settings.ini").write_text("\n".join(["[Settings]", *lines]) + "\n")
+
+
+def write_fontconfig_rendering(output_directory, font_rendering):
+    """Writes hintless grayscale AA fontconfig rules when Clearstem is enabled.
+
+    Does not override font family aliases so the active theme keeps its fonts.
+    """
+    if font_rendering == "stock":
+        return
+    conf = (
+        '<?xml version="1.0"?>\n'
+        '<!DOCTYPE fontconfig SYSTEM "fonts.dtd">\n'
+        "<fontconfig>\n"
+        '  <match target="font">\n'
+        '    <edit name="antialias" mode="assign"><bool>true</bool></edit>\n'
+        '    <edit name="rgba" mode="assign"><const>none</const></edit>\n'
+        '    <edit name="lcdfilter" mode="assign"><const>lcdnone</const></edit>\n'
+        '    <edit name="hinting" mode="assign"><bool>false</bool></edit>\n'
+        '    <edit name="hintstyle" mode="assign"><const>hintnone</const></edit>\n'
+        '    <edit name="autohint" mode="assign"><bool>false</bool></edit>\n'
+        '    <edit name="embeddedbitmap" mode="assign"><bool>false</bool></edit>\n'
+        "  </match>\n"
+        "</fontconfig>\n"
+    )
+    conf_dir = output_directory / "xdg" / "fontconfig" / "conf.d"
+    conf_dir.mkdir(parents=True, exist_ok=True)
+    (conf_dir / "60-mavernix-font-rendering.conf").write_text(conf)
+
+
+def write_fontconfig_wrapper(output_directory, base_fontconfig=""):
+    """Writes a session fonts.conf for FONTCONFIG_FILE when conf.d has rules.
+
+    Fontconfig ignores XDG_CONFIG_DIRS, so FONTCONFIG_FILE is required to load
+    session-scoped rules without touching the user's ~/.config/fontconfig.
+    """
+    conf_dir = output_directory / "xdg" / "fontconfig" / "conf.d"
+    if not conf_dir.is_dir() or not any(conf_dir.glob("*.conf")):
+        return
+    base = base_fontconfig or "/etc/fonts/fonts.conf"
+    conf = (
+        '<?xml version="1.0"?>\n'
+        '<!DOCTYPE fontconfig SYSTEM "fonts.dtd">\n'
+        "<fontconfig>\n"
+        f'  <include ignore_missing="yes">{xml_escape(base)}</include>\n'
+        f'  <include ignore_missing="yes">{xml_escape(str(conf_dir))}</include>\n'
+        "</fontconfig>\n"
+    )
+    (output_directory / "xdg" / "fontconfig" / "fonts.conf").write_text(conf)
+
+
+def write_fontconfig_isolation(theme, output_directory):
+    """Hides font folders listed under [fonts].exclude_font_dirs so inactive
+    theme fonts cannot collide with the active theme's font families."""
+    exclude = theme.get("fonts", {}).get("exclude_font_dirs")
+    if not isinstance(exclude, list) or not exclude:
+        return
+    fonts_root = Path(os.environ.get("XDG_DATA_HOME") or os.path.expanduser("~/.local/share")) / "fonts"
+    reject_dirs = [fonts_root / str(name) for name in exclude if str(name).strip()]
+    globs = "\n".join(f"      <glob>{d}/*</glob>" for d in reject_dirs if d.exists())
+    if not globs:
+        return
+    conf = (
+        '<?xml version="1.0"?>\n'
+        '<!DOCTYPE fontconfig SYSTEM "fonts.dtd">\n'
+        "<fontconfig>\n"
+        "  <selectfont>\n"
+        "    <rejectfont>\n"
+        f"{globs}\n"
+        "    </rejectfont>\n"
+        "  </selectfont>\n"
+        "</fontconfig>\n"
+    )
+    conf_dir = output_directory / "xdg" / "fontconfig" / "conf.d"
+    conf_dir.mkdir(parents=True, exist_ok=True)
+    (conf_dir / "99-mavernix-isolate.conf").write_text(conf)
 
 
 def write_gtk_themes(theme, theme_directory, output_directory):
@@ -1128,6 +1227,12 @@ def main():
     parser.add_argument("theme", type=Path, help="desktop theme directory, holding theme.toml")
     parser.add_argument("output", type=Path, help="directory to write the toolkit themes into")
     parser.add_argument("--icon-theme", default="", help="the icon theme the user picked, if any")
+    parser.add_argument("--scroll-bars", default="when_scrolling",
+                        choices=("when_scrolling", "always"), help="scrollbar visibility mode")
+    parser.add_argument("--font-rendering", default="stock",
+                        choices=FONT_RENDERING_MODES, help="font rendering preset")
+    parser.add_argument("--base-fontconfig", default="",
+                        help="pre-session FONTCONFIG_FILE to include before session rules")
     arguments = parser.parse_args()
 
     theme_file = arguments.theme / "theme.toml"
@@ -1136,18 +1241,35 @@ def main():
     with open(theme_file, "rb") as file:
         theme = usable_icon_theme(tomllib.load(file), arguments.theme, arguments.icon_theme)
 
-    if "controls" not in theme:
-        print(f"{theme_file} has no [controls] table; applications keep their own look")
-        return
-
     # Start clean, so nothing from an earlier theme lingers.
     if arguments.output.exists():
         shutil.rmtree(arguments.output)
 
-    wrote_qt = write_kvantum_theme(theme, arguments.theme, arguments.output)
+    font_rendering = arguments.font_rendering
+    if font_rendering != "stock":
+        reason = clearstem_missing_reason()
+        if reason:
+            print(f"make_app_theme: {reason} Falling back to stock.", file=sys.stderr)
+            font_rendering = "stock"
+
+    if "controls" not in theme:
+        if font_rendering != "stock":
+            write_gtk_settings(theme, arguments.output, scroll_bars=arguments.scroll_bars,
+                               font_rendering=font_rendering)
+        write_fontconfig_isolation(theme, arguments.output)
+        write_fontconfig_rendering(arguments.output, font_rendering)
+        write_fontconfig_wrapper(arguments.output, arguments.base_fontconfig)
+        print(f"{theme_file} has no [controls] table; applications keep their own look")
+        return
+
+    wrote_qt = write_kvantum_theme(theme, arguments.theme, arguments.output, scroll_bars=arguments.scroll_bars)
     write_gtk_themes(theme, arguments.theme, arguments.output)
-    write_gtk_settings(theme, arguments.output)
+    write_gtk_settings(theme, arguments.output, scroll_bars=arguments.scroll_bars,
+                       font_rendering=font_rendering)
     write_kde_settings(theme, arguments.output)
+    write_fontconfig_isolation(theme, arguments.output)
+    write_fontconfig_rendering(arguments.output, font_rendering)
+    write_fontconfig_wrapper(arguments.output, arguments.base_fontconfig)
     toolkits = "Qt and GTK" if wrote_qt else "GTK only"
     print(f"wrote toolkit themes named {APP_THEME_NAME} into {arguments.output} ({toolkits})")
 

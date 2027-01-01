@@ -25,6 +25,8 @@ Item {
     // An icon that is not the icon theme's own (0 to 1, 0 for any size) spans
     // at most this share of its square, as the theme's leave a margin.
     property real foreignIconFill: 0
+    property real restingIconSize: 0
+    property real maxIconSize: 0
     // For a running program that has no desktop entry: its windows' app ID.
     property string appId: ""
     property var minimizedWindow: null
@@ -194,9 +196,12 @@ Item {
         }
     }
 
+    readonly property bool showingTileIcon: !tile.hasStackPreview && tile.iconSource !== ""
+    readonly property bool useMagnifiedIcon: tile.drawnIconSize > 0 && magnifiedIcon.status === Image.Ready
+
     Image {
         id: icon
-        visible: !tile.hasStackPreview && tile.iconSource !== ""
+        visible: tile.showingTileIcon && !tile.useMagnifiedIcon
         x: tile.margin
         y: tile.height - height
         width: tile.iconSize
@@ -205,15 +210,40 @@ Item {
         scale: tile.smallestAppearScale + (1 - tile.smallestAppearScale) * tile.appeared
         opacity: tile.shownShare
 
-        // With magnification the picture is made once at the largest size
-        // and scaled; reloading it at every step stalls the dock.
-        readonly property real drawnSide: tile.drawnIconSize > 0 ? tile.drawnIconSize : width
-        sourceSize.width: drawnSide * Screen.devicePixelRatio
-        sourceSize.height: drawnSide * Screen.devicePixelRatio
-        // Avoids shimmering when scaled far down.
-        mipmap: tile.drawnIconSize > 0
+        readonly property real restSide: tile.restingIconSize > 0 ? tile.restingIconSize : width
+        sourceSize.width: Math.round(restSide * Screen.devicePixelRatio)
+        sourceSize.height: Math.round(restSide * Screen.devicePixelRatio)
+        smooth: true
 
         // Mixing with black by (1 - pressedDarken) multiplies by pressedDarken.
+        layer.enabled: press.pressed
+        layer.effect: MultiEffect {
+            colorization: 1 - tile.pressedDarken
+            colorizationColor: "black"
+        }
+    }
+
+    // Pre-decoded at the largest magnified size with fixed mipmap filtering so
+    // entering magnification never stalls or flips mipmap state mid-frame.
+    Image {
+        id: magnifiedIcon
+        visible: tile.showingTileIcon && tile.useMagnifiedIcon
+        x: tile.margin
+        y: tile.height - height
+        width: tile.iconSize
+        height: tile.iconSize
+        source: (tile.maxIconSize > 0 || tile.drawnIconSize > 0) ? tile.iconSource : ""
+        asynchronous: !source.toString().startsWith("image://icon/")
+        scale: tile.smallestAppearScale + (1 - tile.smallestAppearScale) * tile.appeared
+        opacity: tile.shownShare
+
+        readonly property real maxSide: tile.maxIconSize > 0 ? tile.maxIconSize
+            : (tile.drawnIconSize > 0 ? tile.drawnIconSize : width)
+        sourceSize.width: Math.round(maxSide * Screen.devicePixelRatio)
+        sourceSize.height: Math.round(maxSide * Screen.devicePixelRatio)
+        smooth: true
+        mipmap: true
+
         layer.enabled: press.pressed
         layer.effect: MultiEffect {
             colorization: 1 - tile.pressedDarken
@@ -228,7 +258,7 @@ Item {
     property string themeDirectory: ""
     DockBadge {
         z: 1
-        count: icon.visible ? tile.badgeCount : 0
+        count: tile.showingTileIcon ? tile.badgeCount : 0
         iconSize: tile.iconSize
         looks: tile.badgeLooks
         themeDirectory: tile.themeDirectory
@@ -248,7 +278,7 @@ Item {
         entries: tile.stackEntries
         icons: themeIcons
         previewFrame: tile.previewFrame
-        drawnWidth: icon.drawnSide
+        drawnWidth: tile.drawnIconSize > 0 ? tile.drawnIconSize : tile.iconSize
         scale: tile.smallestAppearScale + (1 - tile.smallestAppearScale) * tile.appeared
         opacity: tile.shownShare
         pressed: press.pressed

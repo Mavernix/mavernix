@@ -1,0 +1,14 @@
+api = 1
+title = "Overview Group Icons"
+summary = "Show application icons beneath grouped windows in the overview."
+area = "{string:window_overview}"
+
+[variants.on]
+title = "On"
+since = "10.7"
+usual_from = "10.7"
+set = { window_overview = { show_group_icons = true } }
+
+[variants.off]
+title = "Off"
+set = { window_overview = { show_group_icons = false } }

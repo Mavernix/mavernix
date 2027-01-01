@@ -1,0 +1,411 @@
+#!/usr/bin/env python3
+"""Mavernix background pause: gently throttles idle background app systemd units
+via cgroups v2 (CPUWeight/CPUQuota/IOWeight) while keeping notifications,
+sockets, and media playback responsive.
+"""
+
+import argparse
+import fcntl
+import json
+import os
+import re
+import shutil
+import subprocess
+import time
+from pathlib import Path
+
+BUILTIN_EXEMPT = {
+    "mavernix-shell",
+    "mavernix-settings",
+    "mavernix-app-store",
+    "mavernix-setups",
+    "mavernix-about",
+    "com.github.wwmm.easyeffects",
+    # Shell / compositor daemons (guard against inheriting an app cgroup).
+    "qs",
+    "quickshell",
+    "wayfire",
+    # Game launchers run child game processes with different window appIds
+    # inside the launcher's cgroup; throttling the launcher starves the game.
+    "steam",
+    "com.valvesoftware.Steam",
+    "lutris",
+    "net.lutris.Lutris",
+    "heroic",
+    "com.heroicgameslauncher.hgl",
+    "com.usebottles.bottles",
+}
+
+
+def norm(text: str) -> str:
+    return re.sub(r"[^a-z0-9]+", "", text.lower())
+
+
+def state_path() -> Path:
+    runtime = os.environ.get("XDG_RUNTIME_DIR") or f"/run/user/{os.getuid()}"
+    d = Path(runtime) / "mavernix"
+    d.mkdir(parents=True, exist_ok=True)
+    return d / "background-pause.json"
+
+
+def load_state() -> dict:
+    p = state_path()
+    try:
+        return json.loads(p.read_text())
+    except Exception:
+        return {"idle_since": {}, "paused": [], "protected": []}
+
+
+def save_state(state: dict) -> None:
+    p = state_path()
+    tmp = p.with_suffix(".tmp")
+    tmp.write_text(json.dumps(state))
+    tmp.replace(p)
+
+
+def running_app_units() -> list[str]:
+    res = subprocess.run(
+        [
+            "systemctl", "--user", "list-units", "app-mavernix-*.service",
+            "--state=running", "--plain", "--no-legend", "--no-pager",
+        ],
+        capture_output=True, text=True, check=False,
+    )
+    units = []
+    for line in res.stdout.splitlines():
+        parts = line.split()
+        if parts and parts[0].endswith(".service"):
+            units.append(parts[0])
+    return units
+
+
+def unit_has_matching_process(pids: set[str], target_norms: set[str], substring: bool = False) -> bool:
+    if not target_norms:
+        return False
+    for pid in pids:
+        candidates: list[str] = []
+        try:
+            comm = Path(f"/proc/{pid}/comm").read_text().strip()
+            if comm:
+                candidates.append(norm(comm))
+        except OSError:
+            pass
+        try:
+            exe = os.readlink(f"/proc/{pid}/exe")
+            base = os.path.basename(exe)
+            if base.endswith(" (deleted)"):
+                base = base[: -len(" (deleted)")]
+            if base:
+                candidates.append(norm(base))
+        except OSError:
+            pass
+        for cand in candidates:
+            if not cand:
+                continue
+            if substring:
+                if any(t and (t in cand or cand in t) for t in target_norms):
+                    return True
+            elif cand in target_norms:
+                return True
+    return False
+
+
+def is_unit_active(unit: str, pids: set[str], active_norms: set[str]) -> bool:
+    app_norm = norm(unit_app_name(unit))
+    if any(a and (a in app_norm or app_norm in a) for a in active_norms):
+        return True
+    return unit_has_matching_process(pids, active_norms, substring=True)
+
+
+def unit_app_name(unit: str) -> str:
+    m = re.match(r"^app-mavernix-(.+?)@[0-9a-f]+\.service$", unit)
+    raw = m.group(1) if m else unit
+    return re.sub(r"\\x([0-9a-fA-F]{2})", lambda g: chr(int(g.group(1), 16)), raw)
+
+
+def running_app_units_and_pids() -> dict[str, set[str]]:
+    uid = os.getuid()
+    app_slice = Path(f"/sys/fs/cgroup/user.slice/user-{uid}.slice/user@{uid}.service/app.slice")
+    if app_slice.is_dir():
+        found: dict[str, set[str]] = {}
+        try:
+            for root, dirs, _files in os.walk(app_slice):
+                for d in list(dirs):
+                    if d.startswith("app-mavernix-") and d.endswith(".service"):
+                        dirs.remove(d)
+                        procs = Path(root) / d / "cgroup.procs"
+                        try:
+                            pids = {p.strip() for p in procs.read_text().splitlines() if p.strip()}
+                        except OSError:
+                            continue
+                        if pids:
+                            found[d] = pids
+        except OSError:
+            pass
+        return found
+
+    units = running_app_units()
+    if not units:
+        return {}
+    res = subprocess.run(
+        ["systemctl", "--user", "show", "--property=Id,ControlGroup", *units],
+        capture_output=True, text=True, check=False,
+    )
+    found = {}
+    cur_id = ""
+    cur_cg = ""
+
+    def flush() -> None:
+        if not cur_id or not cur_cg:
+            return
+        procs = Path("/sys/fs/cgroup") / cur_cg.lstrip("/") / "cgroup.procs"
+        try:
+            pids = {p.strip() for p in procs.read_text().splitlines() if p.strip()}
+        except OSError:
+            return
+        if pids:
+            found[cur_id] = pids
+
+    for line in res.stdout.splitlines():
+        if not line:
+            flush()
+            cur_id = ""
+            cur_cg = ""
+        elif line.startswith("Id="):
+            cur_id = line.split("=", 1)[1].strip()
+        elif line.startswith("ControlGroup="):
+            cur_cg = line.split("=", 1)[1].strip()
+    flush()
+    return found
+
+
+def pactl_stream_pids_and_names(kind: str, header_prefix: str) -> tuple[set[str], set[str]]:
+    if not shutil.which("pactl"):
+        return set(), set()
+    res = subprocess.run(["pactl", "list", kind], capture_output=True, text=True, check=False)
+    pids: set[str] = set()
+    names: set[str] = set()
+    cur_corked = False
+    cur_pid = ""
+    cur_names: list[str] = []
+
+    def flush() -> None:
+        if not cur_corked:
+            if cur_pid:
+                pids.add(cur_pid)
+            for n in cur_names:
+                names.add(norm(n))
+
+    for raw in res.stdout.splitlines():
+        line = raw.strip()
+        if line.startswith(header_prefix):
+            flush()
+            cur_corked = False
+            cur_pid = ""
+            cur_names = []
+        elif line.startswith("Corked:"):
+            cur_corked = line.split(":", 1)[1].strip().lower() == "yes"
+        elif line.startswith("application.process.id ="):
+            cur_pid = line.split("=", 1)[1].strip().strip('"')
+        elif line.startswith("application.process.binary =") or line.startswith("application.name ="):
+            cur_names.append(line.split("=", 1)[1].strip().strip('"'))
+    flush()
+    return pids, names
+
+
+def pipewire_camera_pids_and_names() -> tuple[set[str], set[str]]:
+    if not shutil.which("pw-dump"):
+        return set(), set()
+    res = subprocess.run(["pw-dump"], capture_output=True, text=True, check=False)
+    if res.returncode != 0 or not res.stdout:
+        return set(), set()
+    try:
+        objs = json.loads(res.stdout)
+    except Exception:
+        return set(), set()
+    pids: set[str] = set()
+    names: set[str] = set()
+    for obj in objs:
+        if obj.get("type") != "PipeWire:Interface:Node":
+            continue
+        info = obj.get("info") or {}
+        if info.get("state") != "running":
+            continue
+        props = info.get("props") or {}
+        if props.get("media.class") != "Stream/Input/Video":
+            continue
+        pid = str(props.get("application.process.id") or "").strip()
+        if pid:
+            pids.add(pid)
+        for key in ("application.process.binary", "application.name"):
+            val = str(props.get(key) or "").strip()
+            if val:
+                names.add(norm(val))
+    return pids, names
+
+
+def using_v4l2_camera(pids: set[str]) -> bool:
+    for pid in pids:
+        fd_dir = Path(f"/proc/{pid}/fd")
+        try:
+            for fd in fd_dir.iterdir():
+                try:
+                    if os.readlink(fd).startswith("/dev/video"):
+                        return True
+                except OSError:
+                    continue
+        except OSError:
+            continue
+    return False
+
+
+def active_media_pids_and_names() -> tuple[set[str], set[str]]:
+    pids, names = pactl_stream_pids_and_names("sink-inputs", "Sink Input #")
+    mic_pids, mic_names = pactl_stream_pids_and_names("source-outputs", "Source Output #")
+    cam_pids, cam_names = pipewire_camera_pids_and_names()
+    return pids | mic_pids | cam_pids, names | mic_names | cam_names
+
+
+def set_paused(unit: str, paused: bool) -> None:
+    if paused:
+        props = ["CPUWeight=10", "CPUQuota=5%", "IOWeight=10", "MemoryLow=0"]
+    else:
+        props = ["CPUWeight=200", "CPUQuota=", "IOWeight=200", "MemoryLow=1G"]
+    subprocess.run(
+        ["systemctl", "--user", "set-property", unit, *props],
+        capture_output=True, check=False,
+    )
+
+
+def reset_unit(unit: str) -> None:
+    subprocess.run(
+        [
+            "systemctl", "--user", "set-property", unit,
+            "CPUWeight=100", "CPUQuota=", "IOWeight=100", "MemoryLow=0",
+        ],
+        capture_output=True, check=False,
+    )
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument("--active", default="", help="comma-separated visible/active appIds")
+    parser.add_argument("--wake", default="", help="comma-separated active appIds to unpause immediately")
+    parser.add_argument("--exclude", default="", help="comma-separated excluded appIds")
+    parser.add_argument("--grace", type=float, default=20.0, help="seconds idle before throttling")
+    parser.add_argument("--wake-all", action="store_true", help="restore all throttled units immediately")
+    args = parser.parse_args()
+
+    lock_path = state_path().with_suffix(".lock")
+    with lock_path.open("a+") as lock_file:
+        fcntl.flock(lock_file.fileno(), fcntl.LOCK_EX)
+        _run(args)
+
+
+def _run(args: argparse.Namespace) -> None:
+    state = load_state()
+    paused = set(state.get("paused", []))
+    protected = set(state.get("protected", []))
+    idle_since: dict[str, float] = state.get("idle_since", {})
+
+    if args.wake:
+        if not paused:
+            return
+        wake_norms = {norm(x) for x in args.wake.split(",") if x.strip()}
+        if not wake_norms:
+            return
+        units_and_pids = running_app_units_and_pids()
+        changed = False
+        for unit in list(paused):
+            pids = units_and_pids.get(unit)
+            if not pids:
+                continue
+            if is_unit_active(unit, pids, wake_norms):
+                set_paused(unit, False)
+                paused.discard(unit)
+                idle_since.pop(unit, None)
+                protected.add(unit)
+                changed = True
+        if changed:
+            save_state({
+                "idle_since": idle_since,
+                "paused": sorted(paused),
+                "protected": sorted(protected),
+            })
+        return
+
+    units_and_pids = running_app_units_and_pids()
+    unit_set = set(units_and_pids)
+
+    if args.wake_all:
+        for u in list(paused | protected):
+            if u in unit_set:
+                reset_unit(u)
+        save_state({"idle_since": {}, "paused": [], "protected": []})
+        return
+
+    active_norms = {norm(x) for x in args.active.split(",") if x.strip()}
+    exclude_norms = {norm(x) for x in args.exclude.split(",") if x.strip()}
+    exclude_norms |= {norm(x) for x in BUILTIN_EXEMPT}
+    media_info: tuple[set[str], set[str]] | None = None
+
+    def get_media() -> tuple[set[str], set[str]]:
+        nonlocal media_info
+        if media_info is None:
+            media_info = active_media_pids_and_names()
+        return media_info
+
+    now = time.time()
+
+    new_idle: dict[str, float] = {}
+    new_paused: set[str] = set()
+    new_protected: set[str] = set()
+
+    for unit, pids in units_and_pids.items():
+        app_norm = norm(unit_app_name(unit))
+        if app_norm in exclude_norms or unit_has_matching_process(pids, exclude_norms, substring=False):
+            if unit in paused or unit not in protected:
+                set_paused(unit, False)
+            new_protected.add(unit)
+            continue
+
+        if is_unit_active(unit, pids, active_norms):
+            if unit in paused or unit not in protected:
+                set_paused(unit, False)
+            new_protected.add(unit)
+            continue
+
+        since = idle_since.get(unit, now)
+        need_media = (unit not in paused and now - since >= args.grace) or (unit in protected)
+        has_media = False
+        if need_media:
+            media_pids, media_names = get_media()
+            has_media = (
+                (app_norm in media_names)
+                or bool(pids & media_pids)
+                or using_v4l2_camera(pids)
+            )
+
+        if has_media:
+            if unit in paused or unit not in protected:
+                set_paused(unit, False)
+            new_protected.add(unit)
+            continue
+
+        new_idle[unit] = since
+        if now - since >= args.grace:
+            if unit not in paused:
+                set_paused(unit, True)
+            new_paused.add(unit)
+        elif unit in protected:
+            new_protected.add(unit)
+
+    save_state({
+        "idle_since": new_idle,
+        "paused": sorted(new_paused),
+        "protected": sorted(new_protected),
+    })
+
+
+if __name__ == "__main__":
+    main()

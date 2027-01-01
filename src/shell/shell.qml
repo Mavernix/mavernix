@@ -30,6 +30,16 @@ ShellRoot {
         const screens = Quickshell.screens
         return screens.find(screen => screen.name === wanted) ?? screens[0] ?? null
     }
+    property var dockScreen: mainScreen
+    onMainScreenChanged: dockScreen = mainScreen
+
+    readonly property string focusedScreenName: {
+        const active = ToplevelManager.activeToplevel
+        if (active && active.screens && active.screens.length > 0) {
+            return active.screens[0].name
+        }
+        return mainScreen ? mainScreen.name : ""
+    }
 
     // X11 programs, games above all, take the main screen for their own.
     MainScreen {
@@ -45,8 +55,10 @@ ShellRoot {
             fill: shell.desktopFill
             onPictureFailed: shell.unreadablePicture = shell.chosenPicture
             showsFiles: modelData === shell.mainScreen
+            concealed: dashboardSlot.item?.active ?? false
             // (Not named `userChoices` there, which would shadow this id.)
             choices: userChoices
+            sounds: sounds
         }
     }
 
@@ -75,8 +87,12 @@ ShellRoot {
 
     ApplicationMenu {
         id: applicationMenu
-        service: activeWindow.menuService
-        path: activeWindow.menuPath
+        service: activeWindow.menuService !== ""
+            ? activeWindow.menuService
+            : (ToplevelManager.activeToplevel === null ? "org.mavernix.Finder" : "")
+        path: activeWindow.menuPath !== ""
+            ? activeWindow.menuPath
+            : (ToplevelManager.activeToplevel === null ? "/org/mavernix/Finder/DesktopMenu" : "")
     }
 
     ConfirmDialog {
@@ -118,6 +134,7 @@ ShellRoot {
         settings: shell.settings
         desktopFill: shell.desktopFill
         userChoices: userChoices
+        dashboardEnabled: !features.isOff("dashboard")
     }
 
     ProgramSwitcher {
@@ -150,6 +167,18 @@ ShellRoot {
             settings: shell.settings,
             banners: banners,
             fullScreen: fullScreen,
+            choices: userChoices
+        })
+    }
+
+    FeatureSlot {
+        id: dashboardSlot
+        feature: "dashboard"
+        features: features
+        given: ({
+            screen: Qt.binding(() => shell.mainScreen),
+            settings: shell.settings,
+            desktopFill: shell.desktopFill,
             choices: userChoices
         })
     }
@@ -199,19 +228,45 @@ ShellRoot {
         choices: userChoices
     }
 
-    Panel {
-        screen: shell.mainScreen
-        fullScreen: fullScreen
-        settings: shell.settings
-        applicationMenu: applicationMenu
-        confirmDialog: confirmDialog
-        outputVolume: outputVolume
-        shell: shell
-        extensions: extensions
-        features: features
-        choices: userChoices
-        // Out of sight while a full-screen overlay covers the screen.
-        concealed: appGrid.open || windowOverview.showing
+    Variants {
+        id: panelVariants
+        readonly property var rootShell: shell
+        readonly property var rootApplicationMenu: applicationMenu
+        readonly property var rootConfirmDialog: confirmDialog
+        readonly property var rootOutputVolume: outputVolume
+        readonly property var rootExtensions: extensions
+        readonly property var rootFeatures: features
+        readonly property var rootChoices: userChoices
+        readonly property var rootAppGrid: appGrid
+        readonly property var rootWindowOverview: windowOverview
+        model: Quickshell.screens
+        Scope {
+            required property var modelData
+            FullScreen {
+                id: screenFullScreen
+                screen: modelData
+                settings: panelVariants.rootShell.settings
+                choices: panelVariants.rootChoices
+            }
+            Panel {
+                screen: modelData
+                fullScreen: screenFullScreen
+                settings: panelVariants.rootShell.settings
+                applicationMenu: panelVariants.rootApplicationMenu
+                confirmDialog: panelVariants.rootConfirmDialog
+                outputVolume: panelVariants.rootOutputVolume
+                shell: panelVariants.rootShell
+                extensions: panelVariants.rootExtensions
+                features: panelVariants.rootFeatures
+                choices: panelVariants.rootChoices
+                isActiveDisplay: panelVariants.rootShell.focusedScreenName === ""
+                    ? (modelData === panelVariants.rootShell.mainScreen)
+                    : (modelData.name === panelVariants.rootShell.focusedScreenName)
+                // Out of sight while a full-screen overlay covers the main screen.
+                concealed: (modelData === panelVariants.rootShell.mainScreen)
+                    && (panelVariants.rootAppGrid.open || panelVariants.rootWindowOverview.showing)
+            }
+        }
     }
 
     AppGrid {
@@ -232,6 +287,7 @@ ShellRoot {
     LockScreen {
         id: lockScreen
         settings: shell.settings
+        choices: userChoices
         desktopFill: shell.desktopFill
     }
 
@@ -240,15 +296,27 @@ ShellRoot {
         lockScreen: lockScreen
     }
 
+    BackgroundPause {
+        settings: shell.settings
+        choices: userChoices
+    }
+
     ThemeSchedule {
         settings: shell.settings
         choices: userChoices
         banners: banners
     }
 
+    FingerprintDialog {
+        id: fingerprintDialog
+        settings: shell.settings
+    }
+
     Authentication {
         settings: shell.settings
+        choices: userChoices
         dialog: confirmDialog
+        fingerprintDialog: fingerprintDialog
     }
 
     BluetoothPairing {
@@ -297,6 +365,8 @@ ShellRoot {
             searchBox.toggle()
         } else if (action === "window_overview") {
             windowOverview.toggle()
+        } else if (action === "dashboard") {
+            dashboardSlot.item?.toggle()
         } else if (action === "switch_program") {
             programSwitcher.step(1)
         } else if (action === "switch_program_back") {
@@ -311,7 +381,7 @@ ShellRoot {
             console.warn("shell: the config asks for an action the shell does not have:", action,
                          "- known: app_grid, volume_up, volume_down, volume_mute, brightness_up, brightness_down,",
                          "media_play_pause, media_next, media_previous, lock, notification_list, search,",
-                         "window_overview, switch_program, switch_program_back, empty_trash, quit_app, force_quit")
+                         "window_overview, dashboard, switch_program, switch_program_back, empty_trash, quit_app, force_quit")
         }
     }
 
@@ -384,7 +454,7 @@ ShellRoot {
 
     Dock {
         id: dock
-        screen: shell.mainScreen
+        screen: shell.dockScreen ?? shell.mainScreen
         fullScreen: fullScreen
         settings: shell.settings
         shell: shell
@@ -393,5 +463,44 @@ ShellRoot {
         confirmDialog: confirmDialog
         // In front of overlays that reach down behind it.
         raised: appGrid.open || (notificationCenter.item?.showing ?? false) || windowOverview.showing
+    }
+
+    property var pendingDockScreen: null
+    Timer {
+        id: dockScreenSwap
+        interval: Math.max(16, dock.hideMotion.duration_ms ?? 250) + 20
+        onTriggered: {
+            if (shell.pendingDockScreen !== null) {
+                shell.dockScreen = shell.pendingDockScreen
+                shell.pendingDockScreen = null
+            }
+            dock.switchingScreen = false
+        }
+    }
+
+    Variants {
+        model: Quickshell.screens
+        PanelWindow {
+            required property var modelData
+            screen: modelData
+            visible: Quickshell.screens.length > 1 && modelData !== (shell.dockScreen ?? shell.mainScreen)
+            anchors { left: true; right: true; bottom: true }
+            implicitHeight: 2
+            exclusionMode: ExclusionMode.Ignore
+            exclusiveZone: 0
+            WlrLayershell.namespace: "mavernix-dock-edge"
+            WlrLayershell.layer: WlrLayer.Overlay
+            color: "transparent"
+            Rectangle { anchors.fill: parent; color: "#01000000" }
+            HoverHandler {
+                onHoveredChanged: {
+                    if (hovered && shell.dockScreen !== modelData && shell.pendingDockScreen !== modelData) {
+                        shell.pendingDockScreen = modelData
+                        dock.switchingScreen = true
+                        dockScreenSwap.restart()
+                    }
+                }
+            }
+        }
     }
 }

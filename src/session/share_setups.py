@@ -60,10 +60,13 @@ MOST_PICTURES = 2000
 PORTABLE = {
     "app_grid": {"own_order": "switch", "search_field": "switch"},
     "blur": {
-        "panel": "switch", "dock": "switch", "menu_bar": "switch", "dock_shelf": "switch", "overlays": "switch",
+        "panel": "switch", "dock": "switch", "menu_bar": "switch", "dock_shelf": "switch",
+        "overlays": "switch", "sidebars": "switch",
         "panel_opacity": (0, 1), "dock_opacity": (0, 1), "method": "text", "iterations": (0, 100),
         "degrade": (0, 100), "offset": (0, 100), "saturation": (0, 10), "alpha_threshold": (0, 1),
+        "alpha_exponent": (0, 100),
     },
+    "dashboard": {"backdrop": "text"},
     "desktop": {"picture": "picture"},
     "desktop_files": {"show": "switch"},
     "desktop_menus": {"name": "text"},
@@ -74,8 +77,10 @@ PORTABLE = {
         "window_reflections": "switch", "window_reflection_blur": (0, 12), "window_reflection_opacity": (0, 1),
         "window_reflection_compression": (0, 10),
     },
+    "fonts": {"family": "text", "rendering": "text"},
     "gtk": {"button_side": "text", "button_order": "texts", "use_theme": "switch"},
     "icons": {"programs": "text", "dock_and_menu_bar": "text"},
+    "interface": {"scroll_bars": "text"},
     "notifications": {"banner_seconds": (0, 3600)},
     "parts": {part: "theme" for part in PARTS},
     "panel": {"translucent_menu_bar": "switch", "hidden": "texts"},
@@ -83,6 +88,7 @@ PORTABLE = {
     "screenshot": {"flash": "switch"},
     "sounds": {"alert": "text", "pack": "text"},
     "window": {
+        "animations": "switch", "minimize_effect": "text",
         "button_side": "text", "button_order": "texts", "title_double_click": "text", "maximize_button": "text",
         "snap_to_edges": "switch", "snap_distance": (0, 500), "snap_corner_distance": (0, 1000),
         "snap_keys": "switch", "resize_reach": (0, 100), "shared_edges": "switch", "quit_closes_app": "switch",

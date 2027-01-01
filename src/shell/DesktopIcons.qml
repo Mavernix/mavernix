@@ -26,6 +26,7 @@ Item {
     required property var settings
     required property var userChoices
     required property var screen
+    property var sounds: null
 
     readonly property var looks: (settings.theme.desktop ?? ({})).icons ?? null
     readonly property var wishes: settings.config.desktop_files ?? ({})
@@ -239,6 +240,7 @@ Item {
     }
     function trashPicked() {
         if (pickedPaths.length > 0) {
+            sounds?.play("file-trash")
             run(wishes.trash_command, pickedPaths)
         }
     }
@@ -274,6 +276,7 @@ Item {
     }
     function takeIn(paths) {
         if (paths.length > 0) {
+            sounds?.play("file-move")
             run(wishes.move_in_command, [folder].concat(paths))
         }
     }
@@ -500,6 +503,7 @@ Item {
                         icons.launch(fileItem.modelData.path, paths)
                         drop.accept(Qt.CopyAction)
                     } else {
+                        icons.sounds?.play("file-move")
                         icons.run(icons.wishes.move_in_command, [fileItem.modelData.path].concat(paths))
                         drop.accept(Qt.MoveAction)
                     }

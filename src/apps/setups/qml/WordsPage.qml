@@ -28,6 +28,17 @@ Item {
             width: parent.width
             topPadding: 10
 
+            Text {
+                width: column.width - 36
+                x: 18
+                bottomPadding: 8
+                wrapMode: Text.Wrap
+                text: page.window.word("words_note", "System words for this setup. To rename individual apps, open Icons.")
+                color: page.window.secondaryColor
+                font.family: page.window.fontFamily
+                font.pixelSize: page.window.smallFontSize
+            }
+
             Repeater {
                 model: Object.keys(page.setup?.strings ?? ({}))
 

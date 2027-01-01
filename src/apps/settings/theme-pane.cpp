@@ -18,8 +18,6 @@
 // The session's command that makes the running session another desktop, and
 // the one that starts at the next login (src/session/bin/mavernix-switch).
 static const QString switch_command = QStringLiteral("mavernix-switch");
-// The program that makes more looks (src/apps/theme-installer/).
-static const QString installer_command = QStringLiteral("mavernix-theme-installer");
 // The gallery of whole desktops and their features (src/apps/setups/).
 static const QString setups_command = QStringLiteral("mavernix-setups");
 
@@ -125,15 +123,6 @@ ThemePane::ThemePane(Choices& choices, QWidget* parent) : QWidget(parent)
         }
     });
 
-    auto* more = new QPushButton(word("theme_more", "Get More Themes…"));
-    more->setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Fixed);
-    connect(more, &QPushButton::clicked, this, []() { QProcess::startDetached(installer_command, {}); });
-    auto* more_note = new QLabel;
-    more_note->setText(
-        in_lines_of(word("theme_more_note", "The Theme Installer can make more themes, such as Sea Lion, the look of "
-                                            "OS X 10.9, from Apple's installer files."),
-            more_note->fontMetrics(), note_width));
-
     auto* form = new QFormLayout(this);
     form->setLabelAlignment(Qt::AlignRight | Qt::AlignTop);
     form->setFormAlignment(Qt::AlignHCenter | Qt::AlignTop);
@@ -235,8 +224,6 @@ ThemePane::ThemePane(Choices& choices, QWidget* parent) : QWidget(parent)
 
     form->addRow(QString(), setups);
     form->addRow(QString(), setups_note);
-    form->addRow(QString(), more);
-    form->addRow(QString(), more_note);
     form->addRow(word("theme_schedule", "Schedule:"), night_row);
     form->addRow(QString(), hours_row);
     form->addRow(QString(), night_note);

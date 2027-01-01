@@ -591,7 +591,7 @@ class TestSetups(SessionTestCase):
         shared, count = result.stdout.splitlines()
         self.assertEqual(sorted(set(json.loads(shared))), [
             "app_grid_order", "dock_badges", "dock_click", "dock_hiding", "dock_magnification", "minimize_target",
-            "quit", "title_double_click"])
+            "overview_group_icons", "quit", "title_double_click", "window_drag_key"])
         self.assertGreater(int(count), 0)
         for shared_feature in set(json.loads(shared)):
             # All of it, or a pick would be torn in two.
@@ -1320,6 +1320,55 @@ class TestWindowAnimations(SessionTestCase):
         make_wayfire_config.shorten_open_and_close(sections, 120)
         self.assertIn(["[themed-open-close]", "pop_duration = 120ms circle"], sections)
 
+    def test_open_close_toggle_keeps_minimize_and_resize_animations(self):
+        sys.path[:0] = [self.folder.name, str(SESSION_SOURCE_DIR)]
+        try:
+            import make_wayfire_config
+        finally:
+            del sys.path[:2]
+        theme = {
+            "animation": {
+                "window_open": {"kind": "pop", "duration_ms": 200, "curve": "ease-out"},
+                "window_close": {"kind": "fade", "duration_ms": 120, "curve": "linear"},
+                "minimize": {"kind": "genie", "duration_ms": 500},
+                "window_resize": {"kind": "blend", "duration_ms": 320, "curve": "ease-in-out"},
+            }
+        }
+        sections, plugins = make_wayfire_config.animation_sections(theme, enabled=False)
+        self.assertIn("open_animation = none", sections[0])
+        self.assertIn("close_animation = none", sections[0])
+        self.assertNotIn("themed-open-close", plugins)
+        self.assertIn("minimize_animation = genie", sections[0])
+        self.assertIn("themed-minimize", plugins)
+        self.assertIn(["[themed-minimize]", "genie_duration = 500ms linear"], sections)
+        self.assertIn(["[grid]", "type = crossfade", "duration = 320ms sigmoid"], sections)
+
+    def test_minimize_effect_overrides_theme_independently(self):
+        sys.path[:0] = [self.folder.name, str(SESSION_SOURCE_DIR)]
+        try:
+            import make_wayfire_config
+        finally:
+            del sys.path[:2]
+        theme = {
+            "animation": {
+                "window_open": {"kind": "pop", "duration_ms": 200, "curve": "ease-out"},
+                "minimize": {"kind": "genie", "duration_ms": 500},
+            }
+        }
+        sections, plugins = make_wayfire_config.animation_sections(
+            theme, enabled=False, minimize_effect="scale")
+        self.assertIn("open_animation = none", sections[0])
+        self.assertIn("close_animation = none", sections[0])
+        self.assertIn("minimize_animation = scale", sections[0])
+        self.assertIn("themed-minimize", plugins)
+        self.assertIn(["[themed-minimize]", "scale_duration = 200ms linear"], sections)
+
+        sections_genie, _ = make_wayfire_config.animation_sections(
+            {"animation": {"minimize": {"kind": "scale", "duration_ms": 150}}},
+            enabled=True, minimize_effect="genie")
+        self.assertIn("minimize_animation = genie", sections_genie[0])
+        self.assertIn(["[themed-minimize]", "genie_duration = 500ms linear"], sections_genie)
+
 
 class TestUncoveredColour(SessionTestCase):
     def test_pushed_desktop_uncovers_the_lists_colour(self):
@@ -1973,6 +2022,20 @@ class TestShellBlur(SessionTestCase):
                         "desktop-program-switcher"):
             self.assertIn(f'app_id is "{surface}"', matcher)
 
+    def test_sidebar_blur_is_opt_in(self):
+        self.assertEqual(self.generator.blur_section({}, {"blur": {"sidebars": False}}), ([], []))
+        lines, plugins = self.generator.blur_section({}, {"blur": {"overlays": True, "sidebars": False}})
+        self.assertEqual(plugins, ["blur"])
+        matcher = next(line for line in lines if line.startswith("blur_by_default"))
+        self.assertNotIn('app_id is "mavernix-finder"', matcher)
+        lines, plugins = self.generator.blur_section({}, {"blur": {"sidebars": True}})
+        self.assertEqual(plugins, ["blur"])
+        matcher = next(line for line in lines if line.startswith("blur_by_default"))
+        for surface in ("mavernix-finder", "mavernix-mail", "mavernix-notes",
+                        "mavernix-itunes", "mavernix-preview", "mavernix-font-book",
+                        "mavernix-ical", "mavernix-app-store"):
+            self.assertIn(f'app_id is "{surface}"', matcher)
+
     def test_mojave_blur_avoids_full_res_passes(self):
         mojave_blur = tomllib.loads((LOOKS_DIR / "mojave" / "mojave.toml").read_text())["blur"]
         self.assertGreaterEqual(mojave_blur["degrade"], 2)
@@ -1985,7 +2048,7 @@ class TestShellBlur(SessionTestCase):
         kept_pos = folder_overlay.index("keptMade")
         # The root full-screen window keeps keptMade; desktop-folder must live on gridWindow below it.
         self.assertLess(kept_pos, ns_pos)
-        grid_block = folder_overlay[ns_pos:ns_pos + 300]
+        grid_block = folder_overlay[ns_pos:ns_pos + 400]
         self.assertIn('visible: overlay.showing && overlay.view === "grid"', grid_block)
         self.assertNotIn("keptMade", grid_block)
 
@@ -2367,14 +2430,14 @@ class TestMojaveTheme(SessionTestCase):
             self.assertEqual(cfg["panel"]["height"], 24)
             self.assertEqual(len(cfg["panel"]["separator"]), 1)
             self.assertNotEqual(cfg["window"]["frame"]["rim"][0][1:7], "ffffff")
-            self.assertEqual(cfg["dock"]["end_padding"], [0.0, 3])
-            self.assertEqual(cfg["dock"]["base"], [0.0, 5])
+            self.assertEqual(cfg["dock"]["end_padding"], [0.0, 4])
+            self.assertEqual(cfg["dock"]["base"], [0.0, 6])
             self.assertEqual(cfg["dock"]["headroom"], 1)
             self.assertEqual(cfg["volume_display"]["segments"]["width"], 9)
             self.assertIn("track_color", cfg["volume_display"]["segments"])
             self.assertEqual(cfg["lock"]["backdrop_veil"], {"color": "#00000000"})
             self.assertEqual(cfg["lock"]["box"]["fill"], {"color": "#00000000"})
-            self.assertEqual(cfg["dock"]["shelf"]["height_above_base"], [1.0, 1])
+            self.assertEqual(cfg["dock"]["shelf"]["height_above_base"], [1.0, 2])
             self.assertEqual(cfg["dock"]["indicator"]["center_height"], 3)
 
         # Look desktop configs validate via mojave.toml + mojave-dark.toml
@@ -2500,6 +2563,349 @@ class TestMojaveTheme(SessionTestCase):
         self.assertIn("binding_media_play_pause = KEY_PLAYPAUSE", lines)
         self.assertIn("binding_media_next = KEY_NEXTSONG", lines)
         self.assertIn("binding_media_previous = KEY_PREVIOUSSONG", lines)
+
+
+class TestFeatureModularity(SessionTestCase):
+    def test_all_features_valid_with_strings_and_no_shared_collision(self):
+        sys.path[:0] = [self.folder.name, str(SESSION_SOURCE_DIR)]
+        try:
+            import features
+            import user_choices
+        finally:
+            del sys.path[:2]
+        plain = tomllib.loads((CONFIG_DIR / "plain.toml").read_text())
+        strings = plain.get("strings", {})
+        features_dir = SHELL_SOURCE_DIR / "features"
+        shared_habit_features = {
+            "app_grid_order", "dock_badges", "dock_click", "dock_hiding", "dock_magnification",
+            "minimize_target", "overview_group_icons", "quit", "title_double_click", "window_drag_key",
+        }
+        for folder in sorted(features_dir.iterdir()):
+            manifest_path = folder / "feature.toml"
+            if not manifest_path.is_file():
+                continue
+            text = manifest_path.read_text()
+            manifest = tomllib.loads(text)
+            with self.subTest(feature=folder.name):
+                self.assertEqual(features.problems_of(manifest, folder), [])
+                for ref in re.findall(r"\{string:([a-z_]+)\}", text):
+                    self.assertIn(ref, strings)
+                for variant in manifest.get("variants", {}).values():
+                    if folder.name in shared_habit_features:
+                        self.assertEqual(sum(map(len, variant.get("set", {}).values())), 1)
+                        continue
+                    for table, keys in variant.get("set", {}).items():
+                        for key in keys:
+                            self.assertFalse(
+                                user_choices.is_shared(table, key),
+                                f"{folder.name} sets shared key {table}.{key}",
+                            )
+
+    def test_dashboard_feature_controls_vwidth(self):
+        sys.path[:0] = [self.folder.name, str(SESSION_SOURCE_DIR)]
+        try:
+            import make_wayfire_config
+        finally:
+            del sys.path[:2]
+        core_off, _, _ = make_wayfire_config.desktop_sections(
+            {"desktops": {"count": 3}, "features": {"dashboard": "off"}}, {}, []
+        )
+        core_default, _, _ = make_wayfire_config.desktop_sections(
+            {"desktops": {"count": 3}}, {}, []
+        )
+        core_on, _, _ = make_wayfire_config.desktop_sections(
+            {"desktops": {"count": 3}, "features": {"dashboard": "on"}}, {}, []
+        )
+        self.assertIn("vwidth = 3", core_off)
+        self.assertIn("vwidth = 3", core_default)
+        self.assertIn("vwidth = 4", core_on)
+
+    def test_computer_wide_settings_stay_shared(self):
+        sys.path[:0] = [self.folder.name, str(SESSION_SOURCE_DIR)]
+        try:
+            import user_choices
+        finally:
+            del sys.path[:2]
+        self.assertTrue(user_choices.is_shared("power", "background_pause"))
+        self.assertTrue(user_choices.is_shared("lock", "fingerprint_unlock"))
+        self.assertTrue(user_choices.is_shared("authentication", "fingerprint_unlock"))
+
+    def test_background_pause_exemptions(self):
+        import importlib.machinery
+        import importlib.util
+        from unittest import mock
+
+        script = SESSION_SOURCE_DIR / "bin" / "mavernix-background-pause"
+        loader = importlib.machinery.SourceFileLoader("mavernix_background_pause", str(script))
+        spec = importlib.util.spec_from_loader(loader.name, loader)
+        mod = importlib.util.module_from_spec(spec)
+        loader.exec_module(mod)
+
+        for app in ("mavernix-finder", "mavernix-terminal", "foot"):
+            self.assertNotIn(app, mod.BUILTIN_EXEMPT)
+        for app in ("mavernix-shell", "qs", "wayfire", "steam"):
+            self.assertIn(app, mod.BUILTIN_EXEMPT)
+
+        exempt_norms = {mod.norm(x) for x in mod.BUILTIN_EXEMPT}
+        with (
+            mock.patch.object(Path, "read_text", return_value="qs\n"),
+            mock.patch("os.readlink", side_effect=OSError),
+        ):
+            self.assertTrue(mod.unit_has_matching_process({"12345"}, exempt_norms))
+
+        # Truncated Linux comm falls back to exe basename.
+        with (
+            mock.patch.object(Path, "read_text", return_value="mavernix-termin\n"),
+            mock.patch("os.readlink", return_value="/usr/bin/mavernix-terminal"),
+        ):
+            self.assertTrue(
+                mod.unit_has_matching_process({"12345"}, {mod.norm("mavernix-terminal")}, substring=True)
+            )
+            self.assertFalse(mod.unit_has_matching_process({"12345"}, exempt_norms))
+
+        with (
+            mock.patch.object(Path, "read_text", return_value="mavernix-finder\n"),
+            mock.patch("os.readlink", return_value="/usr/bin/mavernix-finder"),
+        ):
+            self.assertTrue(
+                mod.unit_has_matching_process({"12345"}, {mod.norm("mavernix-finder")}, substring=True)
+            )
+            self.assertFalse(mod.unit_has_matching_process({"12345"}, exempt_norms))
+
+        bg_qml = (SHELL_SOURCE_DIR / "BackgroundPause.qml").read_text()
+        self.assertIn('"--wake"', bg_qml)
+        self.assertIn("controller.wakeActive(ids)", bg_qml)
+
+    def test_restart_shell_isolates_processes(self):
+        restart_script = (SESSION_SOURCE_DIR / "bin" / "mavernix-restart-shell").read_text()
+        self.assertIn("systemd-run", restart_script)
+        self.assertIn("--slice=session.slice", restart_script)
+        self.assertIn("start_detached mavernix-finder --dbus", restart_script)
+        self.assertIn('start_detached qs -p "$SHELL_DIR"', restart_script)
+
+    def test_dock_mask_and_hover_fallback(self):
+        dock_qml = (SHELL_SOURCE_DIR / "Dock.qml").read_text()
+        self.assertNotIn("item: pointerArea", dock_qml)
+        self.assertIn("y: Math.floor(dock.height - pointerArea.height)", dock_qml)
+        self.assertIn("id: pointerFallback", dock_qml)
+        self.assertIn("pointer.hovered || pointerFallback.containsMouse", dock_qml)
+        self.assertIn("pointerInside || menuHoldsPointer", dock_qml)
+        self.assertIn("trackedPointerX", dock_qml)
+        self.assertNotIn("pointerArea.x + pointerFallback.mouseX", dock_qml)
+
+    def test_dock_coalesces_desktop_entry_rescans(self):
+        dock_qml = (SHELL_SOURCE_DIR / "Dock.qml").read_text()
+        self.assertIn("property var installedApplications: []", dock_qml)
+        self.assertIn("function refreshInstalledApplications()", dock_qml)
+        self.assertIn("Qt.callLater(dock.refreshInstalledApplications)", dock_qml)
+        self.assertNotIn("const installed = DesktopEntries.applications.values", dock_qml)
+
+    def test_mirror_music_app_art_to_itunes(self):
+        import tempfile
+
+        backend_dir = str(Path(__file__).resolve().parent.parent / "src" / "apps" / "theme-installer" / "backend")
+        sys.path.insert(0, backend_dir)
+        try:
+            import make_app_assets
+        finally:
+            sys.path.pop(0)
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            music_dir = root / "images" / "apps" / "music"
+            music_dir.mkdir(parents=True)
+            (music_dir / "moj-play.png").write_bytes(b"1x")
+            (music_dir / "moj-play@2x.png").write_bytes(b"2x")
+            app_assets = root / "app-assets"
+            make_app_assets._mirror_generated_app_art(root / "images", app_assets)
+            self.assertEqual((app_assets / "itunes" / "moj-play@2x.png").read_bytes(), b"2x")
+            self.assertEqual((app_assets / "itunes" / "moj-play.png").read_bytes(), b"2x")
+
+    def test_window_overview_strip_shrinking_and_close_button(self):
+        qml = (SHELL_SOURCE_DIR / "WindowOverview.qml").read_text()
+        self.assertIn("readonly property real stripPictureGap:", qml)
+        self.assertIn("readonly property real stripScale:", qml)
+        self.assertIn("readonly property real scaleDown: overview.stripScale", qml)
+        self.assertIn("overview.stripScale * startScale", qml)
+        self.assertIn("margin: desktopItem.closeSize / 2 + 4", qml)
+        self.assertIn("closeCircle.hovered || closeArea.containsMouse", qml)
+        self.assertIn("property bool removingDesktop: false", qml)
+
+    def test_font_rendering_presets_and_env_lines(self):
+        sys.path[:0] = [self.folder.name, str(SESSION_SOURCE_DIR)]
+        try:
+            import font_rendering
+        finally:
+            del sys.path[:2]
+
+        self.assertEqual(font_rendering.MODES, ("stock", "clearstem", "oled", "accurate", "hidpi"))
+        self.assertEqual(font_rendering.normalize_mode("unknown"), "stock")
+        stock = font_rendering.preset_env("stock")
+        self.assertEqual(set(stock.keys()), set(font_rendering.ENV_NAMES))
+        self.assertTrue(all(v == "" for v in stock.values()))
+
+        clearstem = font_rendering.preset_env("clearstem", "/run/test/fonts.conf")
+        self.assertEqual(clearstem["FONTCONFIG_FILE"], "/run/test/fonts.conf")
+        self.assertEqual(clearstem["CLEARSTEM_MODE"], "linear:1.8,0.25")
+        self.assertEqual(clearstem["CLEARSTEM_CAIRO_GAMMA"], "linear:1.8,0.25")
+        self.assertEqual(clearstem["CLEARSTEM_GTK_GAMMA"], "linear:1.8,0.25")
+        self.assertEqual(clearstem["CLEARSTEM_DARKEN"], "1.0")
+        self.assertEqual(clearstem["QML_DISABLE_DISTANCEFIELD"], "1")
+        self.assertEqual(clearstem["QT_SCALE_FACTOR_ROUNDING_POLICY"], "PassThrough")
+        self.assertIn("truetype:no-stem-darkening=0", clearstem["FREETYPE_PROPERTIES"])
+
+        oled = font_rendering.preset_env("oled")
+        self.assertEqual(oled["CLEARSTEM_MODE"], "oled")
+        self.assertEqual(oled["CLEARSTEM_CAIRO_GAMMA"], "perceptual:1.45,0.90")
+
+        accurate = font_rendering.preset_env("accurate")
+        self.assertEqual(accurate["CLEARSTEM_MODE"], "accurate")
+        self.assertEqual(accurate["CLEARSTEM_DARKEN"], "0")
+        self.assertEqual(accurate["CLEARSTEM_CAIRO_GAMMA"], "linear:srgb,0.0")
+        self.assertIn("truetype:no-stem-darkening=1", accurate["FREETYPE_PROPERTIES"])
+
+        hidpi = font_rendering.preset_env("hidpi")
+        self.assertEqual(hidpi["CLEARSTEM_MODE"], "perceptual:1.35,0.92")
+        self.assertEqual(hidpi["CLEARSTEM_DARKEN"], "0.6")
+        self.assertIn("500,250,1000,175", hidpi["FREETYPE_PROPERTIES"])
+
+        lines = font_rendering.environment_lines("stock", before={"DESKTOP_BEFORE_FONTCONFIG_FILE": "/custom.conf"})
+        self.assertIn("export FONTCONFIG_FILE=/custom.conf", lines)
+        self.assertIn("unset CLEARSTEM_MODE", lines)
+
+    def test_make_app_theme_font_rendering(self):
+        self.environment["MAVERNIX_CLEARSTEM_AVAILABLE"] = "1"
+        output_on = self.home / "app-theme-on"
+        self.run_script("make_app_theme.py", THEMES_DIR / "plain", output_on,
+                        "--font-rendering", "clearstem", "--base-fontconfig", "/tmp/base.conf")
+        fc_rule = output_on / "xdg" / "fontconfig" / "conf.d" / "60-mavernix-font-rendering.conf"
+        fc_wrap = output_on / "xdg" / "fontconfig" / "fonts.conf"
+        self.assertTrue(fc_rule.is_file())
+        self.assertIn("<const>hintnone</const>", fc_rule.read_text())
+        self.assertIn("<const>none</const>", fc_rule.read_text())
+        self.assertTrue(fc_wrap.is_file())
+        self.assertIn("/tmp/base.conf", fc_wrap.read_text())
+        self.assertIn(str(fc_rule.parent), fc_wrap.read_text())
+
+        gtk3 = (output_on / "xdg" / "gtk-3.0" / "settings.ini").read_text().splitlines()
+        gtk4 = (output_on / "xdg" / "gtk-4.0" / "settings.ini").read_text().splitlines()
+        for key in ("gtk-xft-antialias=1", "gtk-xft-hinting=0", "gtk-xft-hintstyle=hintnone", "gtk-xft-rgba=none"):
+            self.assertIn(key, gtk3)
+            self.assertIn(key, gtk4)
+        self.assertNotIn("gtk-hint-font-metrics=0", gtk3)
+        self.assertNotIn("gtk-font-rendering=manual", gtk3)
+        self.assertIn("gtk-hint-font-metrics=0", gtk4)
+        self.assertIn("gtk-font-rendering=manual", gtk4)
+
+        output_off = self.home / "app-theme-off"
+        self.run_script("make_app_theme.py", THEMES_DIR / "plain", output_off, "--font-rendering", "stock")
+        self.assertFalse((output_off / "xdg" / "fontconfig" / "conf.d" / "60-mavernix-font-rendering.conf").exists())
+        self.assertFalse((output_off / "xdg" / "fontconfig" / "fonts.conf").exists())
+        self.assertNotIn("gtk-xft-hintstyle=hintnone",
+                         (output_off / "xdg" / "gtk-4.0" / "settings.ini").read_text())
+
+    def test_interface_settings_font_rendering(self):
+        sys.path[:0] = [self.folder.name, str(SESSION_SOURCE_DIR)]
+        try:
+            import write_interface_settings
+        finally:
+            del sys.path[:2]
+        theme = {"controls": {}}
+        self.assertNotIn("font-hinting", write_interface_settings.wanted_interface_values(theme))
+        self.assertNotIn("font-hinting",
+                         write_interface_settings.wanted_interface_values(theme, {"fonts": {"rendering": "stock"}}))
+        wanted = write_interface_settings.wanted_interface_values(theme, {"fonts": {"rendering": "clearstem"}})
+        self.assertEqual(wanted["font-antialiasing"], "grayscale")
+        self.assertEqual(wanted["font-hinting"], "none")
+        self.assertEqual(wanted["font-rendering"], "manual")
+
+    def test_setups_pick_font_rendering_requests_restart(self):
+        self.environment["XDG_CONFIG_HOME"] = str(self.home / "config")
+        self.environment["MAVERNIX_CLEARSTEM_AVAILABLE"] = "1"
+        result = self.run_script("setups.py", "pick", "plain", "font_rendering", "clearstem")
+        answer = json.loads(result)
+        self.assertTrue(answer["restart"])
+        self.assertNotIn("problem", answer)
+        chosen = json.loads((self.home / "config" / "mavernix" / "plain.json").read_text())
+        self.assertEqual(chosen["fonts"]["rendering"], "clearstem")
+
+    def test_clearstem_missing_reports_and_blocks(self):
+        sys.path[:0] = [self.folder.name, str(SESSION_SOURCE_DIR)]
+        try:
+            import font_rendering
+        finally:
+            del sys.path[:2]
+
+        with tempfile.TemporaryDirectory() as tmp:
+            with_marker = Path(tmp) / "libwith.so"
+            without_marker = Path(tmp) / "libwithout.so"
+            empty_file = Path(tmp) / "empty.so"
+            with_marker.write_bytes(b"\x7fELF\x00CLEARSTEM_DARKEN\x00")
+            without_marker.write_bytes(b"\x7fELF\x00STOCK\x00")
+            empty_file.write_bytes(b"")
+            self.assertTrue(font_rendering._binary_contains(with_marker, b"CLEARSTEM_DARKEN"))
+            self.assertFalse(font_rendering._binary_contains(without_marker, b"CLEARSTEM_DARKEN"))
+            self.assertFalse(font_rendering._binary_contains(empty_file, b"CLEARSTEM_DARKEN"))
+
+        self.environment["XDG_CONFIG_HOME"] = str(self.home / "config")
+        self.environment["MAVERNIX_CLEARSTEM_AVAILABLE"] = "0"
+
+        listed = json.loads(self.run_script("setups.py", "list"))
+        plain_setup = next(s for s in listed["setups"] if s["name"] == "plain")
+        self.assertEqual(
+            plain_setup["clearstem_missing"],
+            ["freetype2-clearstem", "cairo-clearstem", "gtk4-clearstem"],
+        )
+        fr = next(f for f in plain_setup["features"] if f["name"] == "font_rendering")
+        stock_variant = next(v for v in fr["variants"] if v["name"] == "stock")
+        clearstem_variant = next(v for v in fr["variants"] if v["name"] == "clearstem")
+        self.assertEqual(stock_variant["blocked"], "")
+        self.assertIn("freetype2-clearstem", clearstem_variant["blocked"])
+        self.assertIn("cairo-clearstem", clearstem_variant["blocked"])
+        self.assertIn("gtk4-clearstem", clearstem_variant["blocked"])
+
+        picked = json.loads(self.run_script("setups.py", "pick", "plain", "font_rendering", "clearstem"))
+        self.assertIn("problem", picked)
+        self.assertIn("freetype2-clearstem", picked["problem"])
+        self.assertFalse((self.home / "config" / "mavernix" / "plain.json").exists())
+
+        output_fallback = self.home / "app-theme-fallback"
+        theme_res = self.run_script("make_app_theme.py", THEMES_DIR / "plain", output_fallback,
+                                    "--font-rendering", "clearstem", may_fail=True)
+        self.assertEqual(theme_res.returncode, 0)
+        self.assertIn("Clearstem", theme_res.stderr)
+        self.assertFalse((output_fallback / "xdg" / "fontconfig" / "conf.d" / "60-mavernix-font-rendering.conf").exists())
+
+        env_res = self.run_script("font_rendering.py", "clearstem", may_fail=True)
+        self.assertEqual(env_res.returncode, 0)
+        self.assertIn("Clearstem", env_res.stderr)
+        self.assertIn("unset CLEARSTEM_MODE", env_res.stdout)
+
+    def test_native_text_rendering_enabled_with_disable_distancefield(self):
+        plugin_cpp = (SHELL_SOURCE_DIR / "native" / "plugin.cpp").read_text()
+        self.assertIn('qEnvironmentVariableIntValue("QML_DISABLE_DISTANCEFIELD")', plugin_cpp)
+        self.assertIn("QQuickWindow::setTextRenderType(QQuickWindow::NativeTextRendering)", plugin_cpp)
+
+    def test_menu_and_panel_text_snap_to_device_pixels(self):
+        menu_overlay = (SHELL_SOURCE_DIR / "MenuOverlay.qml").read_text()
+        menu_box = (SHELL_SOURCE_DIR / "MenuBox.qml").read_text()
+        panel_title = (SHELL_SOURCE_DIR / "PanelTitle.qml").read_text()
+        self.assertIn("overlay.devicePixelRatio", menu_overlay)
+        self.assertIn("function snap(value)", menu_overlay)
+        self.assertIn("dpr: overlay.dpr", menu_overlay)
+        self.assertIn("function snap(value)", menu_box)
+        self.assertIn("y: menu.snap(menu.looks.text_baseline_row - baselineOffset)", menu_box)
+        self.assertIn("y: menu.snap(menu.looks.padding + menu.topStrip)", menu_box)
+        self.assertIn("item.dpr = Qt.binding(() => menu.dpr)", menu_box)
+        self.assertIn("panel?.devicePixelRatio", panel_title)
+        self.assertIn("y: title.snap((parent.height - height) / 2)", panel_title)
+
+    def test_window_overview_fast_flick_preserves_windows(self):
+        qml = (SHELL_SOURCE_DIR / "WindowOverview.qml").read_text()
+        self.assertIn("if (commit && !open) {\n            open = true\n        }\n        scrubbing = false", qml)
+        self.assertIn("if (!showing && !pendingScrub && !pendingScrubEnded) {\n            allWindows = []", qml)
+        self.assertIn("if (overview.pendingScrub || overview.pendingScrubEnded)", qml)
+        self.assertIn("if (commit && !overview.open && overview.allWindows.length === 0)", qml)
 
 
 if __name__ == "__main__":
